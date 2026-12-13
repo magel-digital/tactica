@@ -11,7 +11,7 @@
 // Fase 7: versión 4 del guardado (niebla, lo explorado y los recuerdos del rival se comprueban) y clave nueva.
 
 import {
-  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, BENDICIONES, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
+  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, BENDICIONES, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES, IA,
 } from './datos.js';
 import { vestir } from './traje.js';
 import { construirMapaVertical } from './mapa.js';
@@ -43,6 +43,7 @@ export function motivoInvalido(e) {
   if (!BANDOS.includes(e.bandoJugador) || !BANDOS.includes(e.bandoMaquina) || e.bandoJugador === e.bandoMaquina) return 'bandos no válidos';
   if (!BANDOS.includes(e.bandoActivo) || !BANDOS.includes(e.primero)) return 'turno no válido';
   if (e.civs === undefined) e.civs = { [e.bandoJugador]: 'mexica', [e.bandoMaquina]: 'mexica' }; // fase 18: las partidas de antes de Japón son mexicas
+  if (e.dificultad !== undefined && !IA.dificultad[e.dificultad]) return 'dificultad imposible'; // sin el campo (guardados viejos): difícil, la máquina de siempre
   if (!e.civs || typeof e.civs !== 'object' || BANDOS.some((b) => !CIVILIZACIONES[e.civs[b]])) return 'civilización imposible';
   if (!entero(e.turno, 1, 100000)) return 'número de turno imposible';
   if (e.ganador !== null && !BANDOS.includes(e.ganador)) return 'ganador no válido';

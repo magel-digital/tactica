@@ -31,6 +31,6 @@ export async function abrirCiudad({ alSalir = () => {} } = {}) {
     window.__ciudad = interfaz;
     if (params.get('medir') === '1') import('./marcador.js').then((m) => m.activarMarcador(interfaz)); // &medir=1: cuadros por segundo, ms de pulso y de dibujo en una esquina
   }
-  interfaz.abrir({ semilla: Number(params.get('semilla')) || undefined, niebla: params.get('niebla') !== '0', vivo: params.get('vivo') === '1', civ: params.get('civ'), rival: params.get('rival') }); // &niebla=0 enseña todo el mapa como antes
+  interfaz.abrir({ semilla: Number(params.get('semilla')) || undefined, niebla: params.get('niebla') !== '0', vivo: params.get('vivo') === '1', civ: params.get('civ'), rival: params.get('rival'), dificultad: params.get('dificultad') }); // &niebla=0 enseña todo el mapa como antes
   return interfaz;
 }

@@ -488,6 +488,15 @@ export const IA = {
     presion: { prob: 0.4, umbral: [4, 5], casaGuerrerosCon: 4, aldeanosObjetivo: 7 },
     crece:   { prob: 0.6, umbral: [6, 9], casaGuerrerosCon: 6, aldeanosObjetivo: 10 },
   },
+  // Niveles de dificultad (v 2026-12-13-20). «dificil» es la máquina de siempre (sin tope de ejército ni esperas): una partida sin `dificultad` juega así.
+  // `tropa`: tope de soldados = tropa × (1 + 0.18 × turno), una curva parecida a lo que junta hoy (≈5 a los 10 min, ≈9 a los 20); con peligro en casa se permiten 2 más.
+  // `umbral`: se multiplica el nº de soldados con el que decide atacar (mín. 2). `noAtacarAntes`: turno (de economía) antes del cual no sale a atacar (defenderse sí).
+  // `retrasoAtaque`: se suma a los turnos de ataque forzado y total. `esperaEdad`: turnos que espera tras llegar a una edad antes de empezar a subir a la siguiente.
+  dificultad: {
+    facil:   { tropa: 0.38, umbral: 0.5, noAtacarAntes: 60, retrasoAtaque: 40, esperaEdad: 14 },
+    normal:  { tropa: 0.62, umbral: 0.7, noAtacarAntes: 40, retrasoAtaque: 20, esperaEdad: 6 },
+    dificil: { tropa: null, umbral: 1, noAtacarAntes: 0, retrasoAtaque: 0, esperaEdad: 0 },
+  },
   radioDefensa: 7,            // si un enemigo está a esta distancia de su edificio principal, todos defienden
   radioGuardiaCaza: 3,        // si un enemigo está a esta distancia de sus cazadores, la tropa acude
   reservaComida: 20,          // comida que guarda antes de gastar en mejoras

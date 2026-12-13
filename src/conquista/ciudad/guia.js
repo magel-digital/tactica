@@ -26,7 +26,7 @@ export function siguienteObjetivo(estado, bando) {
   // 1. El primer Campo
   if (!hay('milpa')) {
     if (rec.madera < (EDIFICIOS.milpa.coste.madera ?? 0)) {
-      return quienRecoge('madera') ? paso('esperar-madera', `Recoge madera: ${falta('milpa')} para ${edi('milpa')}.`) : paso('bosque', 'Toca un obrero y después un árbol del bosque: traerá madera cada turno.');
+      return quienRecoge('madera') ? paso('esperar-madera', `Recoge madera: ${falta('milpa')} para ${edi('milpa')}.`) : paso('bosque', 'Toca un obrero y después un árbol del bosque: traerá madera sin parar.');
     }
     return paso('campo', `Toca «+ Obra», elige ${edi('milpa')} (${costeTexto(EDIFICIOS.milpa.coste)}) y toca una casilla de hierba verde. Después manda un obrero a trabajarlo: sin obrero no da comida.`);
   }

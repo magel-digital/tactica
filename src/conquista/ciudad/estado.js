@@ -11,7 +11,7 @@
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
-  AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
+  AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, IA, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
 import { construirMapa, construirMapaVertical } from './mapa.js';
@@ -61,8 +61,10 @@ export function nuevoEdificio(estado, tipo, bando, [fila, columna], { terminado 
 }
 
 // Crea la partida. bandoJugador: 'turquesa' (por defecto) o 'granate'; el otro lo lleva la máquina. Empieza el jugador.
+// dificultad: 'facil' | 'normal' | 'dificil' (IA.dificultad); sin ella la máquina juega como siempre.
 // civ: civilización del jugador ('mexica' por defecto o 'japon'); rival: la de la máquina (por defecto, la misma que la del jugador).
-export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null, forma = 'cuadrado', lado = null } = {}) {
+export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null, dificultad = undefined, forma = 'cuadrado', lado = null } = {}) {
+  if (dificultad !== undefined && !IA.dificultad[dificultad]) throw new Error(`Dificultad no válida: "${dificultad}".`);
   if (!CIVILIZACIONES[civ] || (rival && !CIVILIZACIONES[rival])) throw new Error(`Civilización no válida: "${!CIVILIZACIONES[civ] ? civ : rival}".`);
   if (!BANDOS.includes(bandoJugador)) throw new Error(`Bando no válido: "${bandoJugador}". Debe ser "turquesa" o "granate".`);
   const semillaMapa = (Number(semilla) >>> 0) || 1;
@@ -80,6 +82,7 @@ export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = t
     // Lo que le ha pasado a cada bando desde que empezó su último turno (ataques, derribos) y el resumen que se le enseña al empezar el siguiente.
     registro: Object.fromEntries(BANDOS.map((b) => [b, []])), resumen: null,
   };
+  if (dificultad !== undefined) estado.dificultad = dificultad; // sin el campo (partidas viejas): la máquina de siempre (= difícil)
   if (vivo) estado.vivo = { pulso: 0, primeroDe: null }; // fase 12: partida en tiempo real (el reloj cuenta pulsos; ver pulso.js)
   for (const bando of BANDOS) {
     const ini = inicio[bando];

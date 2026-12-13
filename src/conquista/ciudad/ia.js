@@ -25,6 +25,10 @@ import { motivoNoReclutar, recursoQueRecoge, tieneMina, motivoNoEntrenar, obrero
 // ---------------------------------------------------------------
 // Personalidad de cada máquina (sale de la semilla de la partida; varía un poco entre partidas)
 // ---------------------------------------------------------------
+// Nivel de dificultad de la partida (sin campo = «dificil», la máquina de siempre).
+const nivelDe = (estado) => IA.dificultad[estado.dificultad] ?? IA.dificultad.dificil;
+// Tope de soldados del nivel en este momento (null = sin tope). Con enemigos junto a su casa se permiten dos más.
+const topeDeSoldados = (estado, peligro = false) => { const n = nivelDe(estado); return n.tropa == null ? null : Math.max(2, Math.floor(n.tropa * (1 + 0.18 * estado.turno))) + (peligro ? 2 : 0); };
 function perfil(estado, bando) {
   estado.ia ??= {};
   if (!estado.ia[bando]) {
@@ -213,15 +217,19 @@ function decidirEconomia(estado, bando) {
   const milpas = edificiosDe(estado, bando, 'milpa');
   const hayCasaTerminada = casas.some((e) => e.terminado);
   const hayGuerrerosTerminada = casasG.some((e) => e.terminado);
-  const queremosAvanzar = edad === 1 && !estado.jugadores[bando].avance;
+  const espera = nivelDe(estado).esperaEdad; // niveles fácil y normal: tardan unos turnos en empezar a subir de edad
+  if (espera > 0) { const q = perfil(estado, bando); if (q.edadVista !== edad) { q.edadVista = edad; q.edadDesde = estado.turno; } }
+  const tarda = espera > 0 && estado.turno - perfil(estado, bando).edadDesde < espera;
+  const topeMin = topeDeSoldados(estado), minEjercito = topeMin == null ? 4 : Math.min(4, topeMin);
+  const queremosAvanzar = edad === 1 && !estado.jugadores[bando].avance && !tarda;
   const paso = edad >= 2 && edad < EDADES_JUGABLES && estado.vivo ? avanceDe(edad) : null; // en el modo por turnos (el de antes) la máquina se queda en la 2.ª edad: con torres de la 3.ª las partidas máquina contra máquina se atascaban // fase 15: de la 2.ª edad en adelante, subir a la siguiente
-  const queremosSubir = !!paso && !estado.jugadores[bando].avance && soldados.length >= 4;
+  const queremosSubir = !!paso && !estado.jugadores[bando].avance && soldados.length >= minEjercito && !tarda;
   const prep = queremosAvanzar && hayCasaTerminada && hayGuerrerosTerminada; // ya solo faltan recursos para avanzar
 
   // Fase 15: con torre y mina terminadas y un ejército mínimo, la máquina ahorra para la 3.ª edad (no compra tropa, mejoras ni obras que no sean casas) mientras no haya peligro.
   const requisitosListos = !!paso && paso.requisitos.every((t) => edificiosDe(estado, bando, t).some((e) => e.terminado));
   const maravillaPropia = estado.maravilla?.bando === bando;
-  const ahorraMaravilla = edad >= EDADES_JUGABLES && !estado.maravilla && soldados.length >= 4; // fase 15: en la 4.ª edad ahorra para su Maravilla
+  const ahorraMaravilla = edad >= EDADES_JUGABLES && !estado.maravilla && soldados.length >= minEjercito; // fase 15: en la 4.ª edad ahorra para su Maravilla
   // Ahorrar no puede durar para siempre: si falta mineral y no entra nada (el yacimiento se agotó), o ya lleva `IA.ahorroMaxTurnos` turnos ahorrando, se vuelve a gastar en tropa y mejoras.
   const p0 = perfil(estado, bando);
   const objetivoAhorro = (queremosSubir && requisitosListos) ? costeDeAvance(estado, bando) : ahorraMaravilla ? EDIFICIOS.maravilla.coste : null;
@@ -247,7 +255,9 @@ function decidirEconomia(estado, bando) {
   const minimoObreros = peligro ? 3 : Math.max(4, Math.min(7, Math.ceil(objetivoAldeanos * 0.6)));
   const entrenadores = ['guerreros', 'puesto', 'dardos', 'cuadra'].flatMap((t) => edificiosDe(estado, bando, t)).filter((e) => e.terminado && !e.entrena);
   const preferido = elegirTropa(estado, bando, soldados);
+  const topeTropa = topeDeSoldados(estado, peligro);
   const ordenDeTropa = () => {
+    if (topeTropa != null && soldados.length >= topeTropa) return null; // niveles fácil y normal: ejército más corto
     for (const cg of entrenadores) {
       if (ahorrando || ahorra3) break;
       if (aldeanos.some((u) => u.destino?.tipo === 'entrenar' && u.destino.edificio === cg.id)) continue; // ya hay un obrero de camino a esa casa: no se manda otro ni se repite la orden
@@ -622,12 +632,14 @@ function decidirSoldado(estado, bando, u) {
   const ventaja = suPoder === 0 || miPoder >= IA.ventajaParaAtacar * suPoder;
   // Fase 13: antes de la Edad de la Obsidiana solo se ataca pasado el turno forzado (con el mapa grande y el principal con pocos pv, las incursiones de 2-3 soldados
   // acababan 1 de cada 4 partidas antes de los 9 minutos).
-  const listo = edadDe(estado, bando) >= 2 || estado.turno >= IA.turnoAtaqueForzado;
-  const modoAtaque = (listo && soldados.length >= p.umbral && ventaja)
-    || (listo && p.estilo === 'presion' && soldados.length >= p.umbral && miPoder >= 0.9 * suPoder)
-    || (estado.turno >= IA.turnoAtaqueForzado + p.prisa + (p.estilo === 'crece' ? 25 : 0) && soldados.length >= 2 && miPoder >= 0.9 * suPoder)
-    || (listo && rivales.length === 0 && soldados.length >= Math.max(3, p.umbral) && estado.turno > 10)
-    || (estado.turno >= IA.turnoAtaqueTotal && soldados.length >= 3); // sin esto, dos defensas parejas no acabarían nunca
+  const niv = nivelDe(estado), retraso = niv.retrasoAtaque;
+  const umbral = niv.umbral === 1 ? p.umbral : Math.max(2, Math.round(p.umbral * niv.umbral)); // fácil y normal salen con menos soldados (pero el tope también es menor)
+  const listo = edadDe(estado, bando) >= 2 || estado.turno >= IA.turnoAtaqueForzado + retraso;
+  const modoAtaque = estado.turno >= niv.noAtacarAntes && ((listo && soldados.length >= umbral && ventaja)
+    || (listo && p.estilo === 'presion' && soldados.length >= umbral && miPoder >= 0.9 * suPoder)
+    || (estado.turno >= IA.turnoAtaqueForzado + retraso + p.prisa + (p.estilo === 'crece' ? 25 : 0) && soldados.length >= 2 && miPoder >= 0.9 * suPoder)
+    || (listo && rivales.length === 0 && soldados.length >= Math.max(niv.umbral === 1 ? 3 : 2, umbral) && estado.turno > 10)
+    || (estado.turno >= IA.turnoAtaqueTotal + retraso && soldados.length >= 3)); // sin esto, dos defensas parejas no acabarían nunca
   const defendiendo = amenazas.length > 0 || amenazaCaza.length > 0;
 
   // Fase 15: si el rival levanta una Maravilla, la máquina va a derribarla antes que nada (si no, ganaría al acabar la cuenta atrás).

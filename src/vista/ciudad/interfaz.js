@@ -1048,29 +1048,33 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (estado.vivo && pausada) pista('Partida en pausa. Toca ▶ para seguir.', 4200);
   }
   let baseVista = -1; // con una segunda base, «Mi ciudad» salta de una a otra
+  const NIVELES_DIFICULTAD = [['facil', 'Fácil', 'La máquina hace pocos soldados y tarda mucho en atacar.'], ['normal', 'Normal', 'La máquina hace menos soldados y tarda más en atacar.'], ['dificil', 'Difícil', 'La máquina hace todos los soldados que puede y ataca pronto.']];
   const nombreCiv = (c) => `Ciudad ${CIVILIZACIONES[c]?.gentilicio ?? 'mexica'}`;
   let conNiebla = true; // la niebla está encendida salvo que la dirección lleve &niebla=0
+  let difElegida = 'normal'; // nivel de la máquina de las partidas nuevas: &dificultad=facil|normal|dificil en la dirección (sin él, normal)
   let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon|nordicos y &rival=mexica|japon|nordicos en la dirección
-  function partidaNueva(semilla) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo: true, civ: civElegida, rival: rivalElegida })); }
+  function partidaNueva(semilla) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo: true, civ: civElegida, rival: rivalElegida, dificultad: difElegida })); }
 
   // Pantalla para elegir civilización (y, si se quiere, la del rival) antes de empezar. `perdera`: avisa de que la partida en marcha se pierde.
-  const elige = { civ: 'mexica', rival: 'misma', vivo: false, perdera: false, semilla: undefined };
+  const elige = { civ: 'mexica', rival: 'misma', dificultad: 'normal', vivo: false, perdera: false, semilla: undefined };
   function abrirEleccion({ perdera = false, semilla, vivo = false, civ = 'mexica' } = {}) {
-    Object.assign(elige, { perdera, semilla, vivo, civ, rival: 'misma' });
+    Object.assign(elige, { perdera, semilla, vivo, civ, rival: 'misma', dificultad: difElegida });
     pintarEleccion();
   }
   function pintarEleccion() {
     const boton = (acc, k, texto, activo) => `<button type="button" class="ci-btn ci-btn--sec${activo ? ' ci-btn--on' : ''}" data-acc="${acc}" data-k="${k}" aria-pressed="${activo ? 'true' : 'false'}">${texto}</button>`;
     const propias = Object.keys(CIVILIZACIONES).map((k) => boton('elige-civ', k, CIVILIZACIONES[k].nombre ?? 'Mexicas', elige.civ === k)).join('');
     const rivales = [['misma', 'La misma']].concat(Object.keys(CIVILIZACIONES).map((k) => [k, CIVILIZACIONES[k].nombre ?? 'Mexicas'])).map(([k, t]) => boton('elige-rival', k, t, elige.rival === k)).join('');
+    const dificultades = NIVELES_DIFICULTAD.map(([k, t]) => boton('elige-dificultad', k, t, elige.dificultad === k)).join('');
     abrirModal(`<h2>Nueva partida</h2>
       ${elige.perdera ? '<p><b>Se perderá la partida actual.</b></p>' : ''}
       <p>Tu civilización</p><div class="ci-modal__bot">${propias}</div>
       <p>Civilización del rival</p><div class="ci-modal__bot">${rivales}</div>
+      <p>Dificultad de la máquina</p><div class="ci-modal__bot">${dificultades}</div><p class="ci-nota" data-dificultad-texto>${NIVELES_DIFICULTAD.find(([k]) => k === elige.dificultad)[2]}</p>
       <div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="elige-empezar">${elige.perdera ? 'Empezar y perder la actual' : 'Empezar'}</button>${elige.perdera ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">No, seguir con la actual</button>' : ''}</div>`, { cerrable: !!elige.perdera });
   }
   function empezarElegida() {
-    civElegida = elige.civ; rivalElegida = elige.rival === 'misma' ? null : elige.rival;
+    civElegida = elige.civ; difElegida = elige.dificultad; rivalElegida = elige.rival === 'misma' ? null : elige.rival;
     partidaNueva(elige.semilla);
     pista('El reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.', 4200);
   }
@@ -1085,21 +1089,22 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       <div class="ci-modal__bot ci-modal__bot--col">${g ? '<button type="button" class="ci-btn" data-acc="continuar">Continuar</button>' : ''}<button type="button" class="ci-btn${g ? ' ci-btn--sec' : ''}" data-acc="nueva-confirmar">Partida nueva</button><button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda-portada">Cómo se juega</button></div><p class="ci-version">${textoVersion()}</p>`, { cerrable: false });
     void d;
   }
-  function abrir({ semilla, niebla = true, civ = null, rival = null } = {}) {
+  function abrir({ semilla, niebla = true, civ = null, rival = null, dificultad = null } = {}) {
     conNiebla = niebla;
+    difElegida = NIVELES_DIFICULTAD.some(([k]) => k === dificultad) ? dificultad : 'normal';
     civElegida = CIVILIZACIONES[civ] ? civ : 'mexica'; rivalElegida = CIVILIZACIONES[rival] ? rival : null;
     el.hidden = false;
     vista.ajustar();
     let guardada = guardado.leer();
     avisoAntigua = false;
     if (guardada && !guardada.vivo) { guardado.borrar(); guardada = null; avisoAntigua = true; } // partida guardada por turnos: ya no se puede seguir (la ciudad solo va en tiempo real)
-    if (!semilla && !civ) { // sin nada en la dirección: portada
+    if (!semilla && !civ && !dificultad) { // sin nada en la dirección: portada
       guardadaPortada = guardada && !guardada.ganador ? guardada : null;
       if (guardadaPortada) { estado = guardadaPortada; J = estado.bandoJugador; reloj.vel = 'pausa'; refrescar(); }
       mostrarPortada();
       return;
     }
-    if (guardada && !guardada.ganador && !semilla && !(civ && civDe(guardada, guardada.bandoJugador) !== civElegida)) { // con &civ=otra se empieza una partida nueva
+    if (guardada && !guardada.ganador && !semilla && !(civ && civDe(guardada, guardada.bandoJugador) !== civElegida) && !(dificultad && (guardada.dificultad ?? 'dificil') !== difElegida)) { // con &civ=otra se empieza una partida nueva
       estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; empezar(estado, { pausada: true });
     } else { partidaNueva(semilla); pista('El reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.', 4200); }
   }
@@ -1295,6 +1300,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'rendirse': cerrarModal(); if (miTurno()) { sel = null; modo = null; await ejecutar({ tipo: 'rendirse' }); } break;
       case 'nueva-confirmar': abrirEleccion({ perdera: !!(estado && !estado.ganador), vivo: !!estado?.vivo, civ: estado ? civDe(estado, J) : 'mexica' }); break;
       case 'elige-civ': elige.civ = b.dataset.k; pintarEleccion(); break;
+      case 'elige-dificultad': elige.dificultad = b.dataset.k; pintarEleccion(); break;
       case 'elige-rival': elige.rival = b.dataset.k; pintarEleccion(); break;
             case 'elige-empezar': empezarElegida(); break;
       case 'salir': cerrarModal(); if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; alSalir(); break;
