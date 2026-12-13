@@ -14,7 +14,7 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, GRUPOS, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
+  ORDENES, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, esAtalaya,
@@ -298,6 +298,7 @@ function atacar(estado, u, orden) {
   const prev = preverAtaque(estado, u.id, objetivo);
   const antes = { atacante: u.pv, objetivo: rival.pv };
   u.actuado = true; u.movido = true;
+  if (UNIDADES[u.tipo].sigilo) u.descubierto = SIGILO.pulsosDescubierto; // fase 28: al atacar, el ninja queda a la vista
   rival.pv = prev.pvObjetivoFinal;
   if (!edificio) salpicar(estado, u, rival, antes.objetivo - rival.pv, sucesos);
   u.pv = prev.pvAtacanteFinal;
@@ -650,6 +651,7 @@ export function resolverGolpes(estado, intentos, primero) {
     u.pv -= antes.atacante - prev.pvAtacanteFinal;
     if (!edificio && rival.pv <= 0 && u.pv > 0) { const cura = bonoDe(estado, u.bando, 'curaAlMatar'); if (cura) u.pv = Math.min(u.pvMax, u.pv + Math.max(1, Math.round(u.pvMax * cura))); } // fase 25: Victoria
     u.actuado = true; u.movido = true; u.espera = TIEMPO_REAL.cadenciaGolpe;
+    if (UNIDADES[u.tipo].sigilo) u.descubierto = SIGILO.pulsosDescubierto; // fase 28: al atacar, el ninja queda a la vista
     estado.registro[rival.bando].push(`${edificio ? nombreEdificio(estado, edificio) : nombreU(rival)} ${rival.pv > 0 ? `recibió ${antes.objetivo - Math.max(0, rival.pv)} de daño de ${nombreU(u).toLowerCase()} enemigo` : 'fue derribado'}.`);
     sucesos.push({
       tipo: 'ataque', atacante: u.id, bando: u.bando, objetivo: i.objetivo, golpes: prev.golpes, desde: [u.fila, u.columna], hacia: [rival.fila, rival.columna],

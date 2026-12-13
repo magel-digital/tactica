@@ -67,6 +67,7 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
   const sucesos = [], resumenes = {};
   if (estado.ganador) return { pulso: v.pulso, sucesos, resumenes, movimientos: [], bajas: 0 };
   v.pulso += 1;
+  for (const u of estado.unidades) if (u.descubierto > 0) u.descubierto -= 1; // fase 28: el sigilo del ninja que atacó vuelve poco a poco
   const primero = primeroEnPulso(v.pulso);
   v.primeroDe = primero;
   const orden = primero === BANDOS[0] ? [...BANDOS] : [BANDOS[1], BANDOS[0]];

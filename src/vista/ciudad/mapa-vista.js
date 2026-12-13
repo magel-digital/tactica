@@ -532,7 +532,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     // Sombra de contacto pequeña y aro fino del color de la ciudad
     sombra(cx, base, s * 0.72, 0.6);
     ctx.strokeStyle = col.color; ctx.lineWidth = Math.max(1.5, s * 0.045); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.28, s * 0.085, 0, 0, 6.3); ctx.stroke();
-    ctx.globalAlpha = (v?.alfa ?? 1) * (esMia && u.actuado && u.movido ? 0.62 : 1) * (fantasma ? 0.7 : 1);
+    const oculto = esMia && !fantasma && UNIDADES[u.tipo].sigilo && estaEscondida(estado, u); // fase 28: tu ninja oculto, semitransparente y con un aro discontinuo
+    if (oculto) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#7fe6dc'; ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.4, s * 0.14, 0, 0, 6.3); ctx.stroke(); ctx.restore(); }
+    ctx.globalAlpha = (v?.alfa ?? 1) * (esMia && u.actuado && u.movido ? 0.62 : 1) * (fantasma ? 0.7 : 1) * (oculto ? 0.55 : 1);
     const sel = marcas.grupo?.has(u.id) || (marcas.seleccionUnidad ? marcas.seleccionUnidad === u.id : !!(marcas.seleccion && marcas.seleccion[0] === u.fila && marcas.seleccion[1] === u.columna));
     if (sel && !fantasma) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = Math.max(2.5, s * 0.07); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.36, s * 0.12, 0, 0, 6.3); ctx.stroke(); } // el anillo de selección va con la figura
     const recoge = esMia && typeof marcas.trabajo.get(u.id) === 'object' && !v;                      // trabajando: un gesto de subir y bajar (el golpe de la herramienta)
@@ -840,7 +842,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
         if (im) ctx.drawImage(im, x0, p.base - s * 0.98 - tam * 0.92, lado, lado);
         rotulo(ic.texto, x0 + (im ? lado + 3 : 0) + ancho / 2, p.base - s * 0.98, ic.carga ? '#fff0b8' : '#ffe9a0', tam);
       } else if (ic) rotulo(ic, p.cx, p.base - s * 0.98, '#ffe9a0', Math.max(11, s * 0.28));
-      if (p.u.bando === J && estaEscondida(estado, p.u)) etiqueta('Escondida', p.cx, p.base - s * 1.1, '#7fe6dc');
+      if (p.u.bando === J && estaEscondida(estado, p.u)) etiqueta(UNIDADES[p.u.tipo].sigilo ? 'Oculto' : 'Escondida', p.cx, p.base - s * 1.1, '#7fe6dc');
     }
     for (const { x, p } of rotulosSitio) { // nombre del sitio y, si hay alguien tuyo encima sin dueño tuyo, cómo va la toma
       if (s >= 28) etiqueta(SITIOS[x.tipo].nombre, p.cx, p.base + s * 0.12, x.dueno ? CIUDADES[x.dueno].color : '#d8c9a0');

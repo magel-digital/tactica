@@ -10,7 +10,7 @@
 
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
-  FILAS, COLUMNAS, BANDOS, VISION, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
+  FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
   AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
@@ -283,8 +283,17 @@ export function ponerTerreno(estado, f, c, codigo) {
 // ---------------------------------------------------------------
 
 // ¿Ve `bando` a esta unidad? Las propias siempre; las rivales, salvo que estén en un bosque y ninguna unidad o edificio de `bando` esté pegado.
+// Fase 28: sigilo. ¿Puede ver `bando` a esta unidad? Las que no tienen sigilo, siempre (aquí). Con sigilo (el ninja): las propias, o si está descubierta (acaba de atacar: `descubierto` pulsos
+// que quedan), o si `bando` tiene una unidad o un edificio a SIGILO.radio casillas o menos. Función pura: no cambia nada.
+export function ninjaVisiblePara(estado, u, bando) {
+  if (!UNIDADES[u.tipo]?.sigilo || u.bando === bando) return true;
+  if ((u.descubierto ?? 0) > 0) return true;
+  const cerca = (o) => Math.abs(o.fila - u.fila) + Math.abs(o.columna - u.columna) <= SIGILO.radio;
+  return estado.unidades.some((o) => o.bando === bando && cerca(o)) || estado.edificios.some((e) => e.bando === bando && cerca(e));
+}
 export function esVisiblePara(estado, u, bando, sinNiebla = false) {
   if (u.bando === bando) return true;
+  if (!ninjaVisiblePara(estado, u, bando)) return false; // oculto: ni aunque su casilla esté a la vista
   if (!sinNiebla && estado.niebla && !casillaVista(estado, bando, u.fila, u.columna)) return false; // fuera del alcance de la vista de `bando`: no se ve
   if (terrenoEn(estado, u.fila, u.columna) !== 'B') return true;
   const cerca = (o, extra) => distancia(o, u) <= BOSQUE.vision + extra;
@@ -305,7 +314,7 @@ const radioDe = (estado, o, esEdificio) => (esEdificio ? (o.tipo === 'atalaya' &
 // ¿Cae esta casilla dentro de la vista actual de `bando`? Sin niebla, todo se ve.
 export function casillaVista(estado, bando, f, c) {
   if (!estado.niebla) return true;
-  for (const u of estado.unidades) if (u.bando === bando && Math.abs(u.fila - f) + Math.abs(u.columna - c) <= VISION.unidad) return true;
+  for (const u of estado.unidades) if (u.bando === bando && Math.abs(u.fila - f) + Math.abs(u.columna - c) <= (UNIDADES[u.tipo]?.vision ?? VISION.unidad)) return true;
   for (const e of estado.edificios) if (e.bando === bando && Math.abs(e.fila - f) + Math.abs(e.columna - c) <= radioDe(estado, e, true)) return true;
   for (const x of sitiosDe(estado, bando, 'mirador')) if (Math.abs(x.fila - f) + Math.abs(x.columna - c) <= SITIOS.mirador.radio) return true;
   return false;
@@ -358,7 +367,7 @@ export function actualizarVision(estado, bando) {
       for (let c = Math.max(0, o.columna - resto); c <= Math.min(COLUMNAS - 1, o.columna + resto); c += 1) j.explorado[f][c] = 1;
     }
   };
-  for (const u of estado.unidades) if (u.bando === bando) marcar(u, VISION.unidad);
+  for (const u of estado.unidades) if (u.bando === bando) marcar(u, UNIDADES[u.tipo]?.vision ?? VISION.unidad);
   for (const e of estado.edificios) if (e.bando === bando) marcar(e, radioDe(estado, e, true));
   for (const x of sitiosDe(estado, bando, 'mirador')) marcar(x, SITIOS.mirador.radio);
   // Edificios rivales: los que se ven se recuerdan; los recordados cuya casilla se ve y ya no están, se olvidan.

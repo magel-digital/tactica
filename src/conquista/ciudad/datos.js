@@ -92,7 +92,7 @@ CIVILIZACIONES.japon = {
     edades: ['Edad de las Aldeas', 'Edad de los Clanes', 'Edad de la Corte', 'Edad de los Castillos'],
     recursos: { mineral: 'arena de hierro' },
     // Palabras mexicas que aparecen dentro de frases largas (papel de la unidad, frase del edificio, texto de la mejora): `traje.js` las cambia por estas al vestir a Japón. El orden importa (lo largo primero).
-    armas: { cazador: 'Arco corto', lanzador: 'Arco largo', guerrero_obs: 'Naginata', aguila: 'Naginata de monje', cuachic: 'Katana', sacerdote_tlaloc: 'Cohete de pólvora' },
+    armas: { cazador: 'Arco corto', lanzador: 'Arco largo', guerrero_obs: 'Naginata', aguila: 'Naginata de monje', cuachic: 'Katana', sacerdote_tlaloc: 'Cohete de pólvora', ninja: 'Daga ninja' },
     reemplazos: [[/Edad de la Obsidiana/g, 'Edad de los Clanes'], [/Edad de los Señoríos/g, 'Edad de la Corte'], [/Edad del Imperio/g, 'Edad de los Castillos'], [/guerreros de obsidiana/g, 'lanceros de hierro'], [/guerrero de obsidiana/g, 'lancero de hierro'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'arena de hierro'],
       [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'artificieros'], [/Sacerdote de Tláloc/g, 'Artificiero'], [/Rayo de Tláloc/g, 'Cohete'], [/guerreros águila/g, 'monjes guerreros'], [/Guerrero águila/g, 'Monje guerrero'],
       [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'arqueros de arco largo'], [/lanzador de dardos/g, 'arquero de arco largo'],
@@ -127,7 +127,7 @@ CIVILIZACIONES.japon = {
       canteria: { nombre: ['Cobertizo de bloques', 'Taller de piedra', 'Taller de canteros', 'Gran taller de canteros'], etiqueta: 'Cantería' },
     },
     unidades: { aldeano: 'Campesino', guerrero: 'Lancero', cazador: 'Arquero', guerrero_obs: 'Lancero de hierro', jaguar: 'Jinete', lanzador: 'Arquero de arco largo', aguila: 'Monje guerrero',
-      sacerdote: 'Monje sanador', cuachic: 'Samurái', sacerdote_tlaloc: 'Artificiero', jaguar_vet: 'Jinete veterano' },
+      sacerdote: 'Monje sanador', cuachic: 'Samurái', sacerdote_tlaloc: 'Artificiero', jaguar_vet: 'Jinete veterano', ninja: 'Ninja' },
     mejoras: { cestos: 'Cestos de bambú', hachas: 'Hachas de hierro', acequias: 'Acequias de arrozal', cria: 'Cría selecta', escudos: 'Escudos de tablas', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Arco largo lacado', muro: 'Empalizada reforzada', braseros: 'Faroles de vigía', calzadas: 'Caminos empedrados', armadura: 'Armadura de láminas', hierbas: 'Hierbas de curación',
       sierra1: 'Sierra de arco', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de arrozal', riego: 'Canales de arrozal', muelas: 'Ruedas de piedra',
@@ -135,7 +135,8 @@ CIVILIZACIONES.japon = {
   },
   // Figuras (arte-comic/japon/figuras/<tipo>-<rango>.png, preparadas con tools/preparar-figuras-japon.mjs): [tipo, rango]. El campesino alterna hombre y mujer según el número de la unidad.
   figuras: { aldeano: ['japon-campesino', 'japon-campesina'], guerrero: ['japon-lancero', 1], cazador: ['japon-arquero', 1], guerrero_obs: ['japon-lancero-hierro', 1], jaguar: ['japon-jinete', 1],
-    lanzador: ['japon-arco-largo', 1], aguila: ['japon-monje-guerrero', 1], sacerdote: ['japon-monje-sanador', 1], cuachic: ['japon-samurai', 1], sacerdote_tlaloc: ['japon-artificiero', 1], jaguar_vet: ['japon-jinete', 2] },
+    lanzador: ['japon-arco-largo', 1], aguila: ['japon-monje-guerrero', 1], sacerdote: ['japon-monje-sanador', 1], cuachic: ['japon-samurai', 1], sacerdote_tlaloc: ['japon-artificiero', 1], jaguar_vet: ['japon-jinete', 2], ninja: ['japon-ninja', 1] },
+  unidadesPropias: ['ninja'], // fase 28: tropas que solo esta civilización puede entrenar (cada una lleva `civ` en UNIDADES)
 };
 export const CIVS = Object.keys(CIVILIZACIONES);
 // Palabras sueltas que salen en las frases de la pantalla y de la guía y que cambian de una civilización a otra (`vestir` las pone según la civilización del jugador). Empieza con las mexicas.
@@ -170,6 +171,9 @@ export const MURO_MEJORA = { coste: [null, null, { madera: 8, piedra: 6 }, { mad
 export const GRUPOS = { maxUnidades: 40, radioReparto: 7 };
 export const MURO = { maxTramos: 40, obrerosMax: 2 };
 export const VISION = { unidad: 4, edificio: 3, atalaya: 7 };
+// Fase 28: sigilo de las unidades con `sigilo: true` (el ninja de Japón). Oculto para un bando mientras ese bando no tenga una unidad o un edificio a `radio` casillas o menos (en línea de casillas, como las demás distancias).
+// Si ataca, queda a la vista `pulsosDescubierto` pulsos aunque se aleje. Todo lo que decide objetivos y vista pasa por `esVisiblePara` (estado.js), que consulta `ninjaVisiblePara`.
+export const SIGILO = { radio: 2, pulsosDescubierto: 8 };
 export const BOSQUE = { vision: 1, atalayaExtra: 1 };
 
 // ---------------------------------------------------------------
@@ -322,6 +326,13 @@ export const UNIDADES = {
     arma: { categoria: 'lanza', nombre: 'Bastón de copal', facultad: null },
     stats: { pv: 14, fue: 1, def: 2, res: 3, vel: 4, mov: 4, alcance: 1 }, figura: ['sacerdote', 1],
   },
+  // Fase 28: unidad especial de Japón (`civ`: solo esa civilización puede entrenarla). Explorador: rapidísimo, ve lejos (`vision`), frágil y de golpe flojo; se esconde (`sigilo`, ver SIGILO).
+  ninja: { // el nombre de aquí es el base (nadie más que Japón la usa); Japón la llama «Ninja» (CIVILIZACIONES.japon.unidades)
+    papel: { rol: 'Explora y se esconde', fuerte: 'obreros y tiradores sueltos; ver el mapa lejos', debil: 'cualquiera que lo alcance: aguanta poco' },
+    nombre: 'Explorador sigiloso', edad: 2, reglas: 'triario', recoge: {}, pasos: 3, vision: 8, sigilo: true, civ: 'japon',
+    arma: { categoria: 'hacha', nombre: 'Daga ninja', facultad: null },
+    stats: { pv: 9, fue: 4, def: 1, res: 1, vel: 8, mov: 5, alcance: 1 }, figura: null,
+  },
   // Fase 15 (4.ª edad). El Cuachic: la élite cuerpo a cuerpo de la ciudad (la más dura y la que más pega; cara).
   cuachic: {
     papel: { rol: 'Élite: el mejor cuerpo a cuerpo', fuerte: 'guerreros, jinetes y lo que se le ponga delante', debil: 'los tiros desde lejos y su precio' },
@@ -352,6 +363,7 @@ export const UNIDADES = {
 export const ENTRENAMIENTO = {
   guerreros: [
     { unidad: 'guerrero', edad: 1, coste: { comida: 40, madera: 10 }, turnos: 1 },
+    { unidad: 'ninja', edad: 2, coste: { comida: 55, madera: 10, mineral: 12 }, turnos: 2, civ: 'japon' }, // solo Japón: no entra en TROPA_POR_EDAD (ni la máquina ni los mexicas la ven)
     { unidad: 'guerrero_obs', edad: 2, coste: { comida: 55, madera: 10, mineral: 8 }, turnos: 2, reentrena: { de: 'guerrero', coste: { comida: 25, mineral: 5 }, turnos: 1 } },
     { unidad: 'cuachic', edad: 4, coste: { comida: 120, madera: 20, mineral: 35 }, turnos: 3, reentrena: { de: 'aguila', coste: { comida: 60, mineral: 15 }, turnos: 2 } },
     { unidad: 'aguila', edad: 3, coste: { comida: 75, madera: 15, mineral: 15 }, turnos: 2, reentrena: { de: 'guerrero_obs', coste: { comida: 35, mineral: 8 }, turnos: 1 } },
@@ -380,7 +392,7 @@ for (const [edificio, filas] of Object.entries(ENTRENAMIENTO)) {
 // Así, sin obsidiana, un bando de la 2.ª edad sigue pudiendo hacer guerreros y cazadores solo con comida y madera.
 const EDADES_JUGABLES_TROPA = 4; // las 4 edades existen en las tablas (la 4.ª aún sin tropa propia)
 export const TROPA_POR_EDAD = {};
-const _filas = Object.values(ENTRENAMIENTO).flat();
+const _filas = Object.values(ENTRENAMIENTO).flat().filter((f) => !f.civ); // las filas con `civ` son de una sola civilización
 for (let edad = 1; edad <= EDADES_JUGABLES_TROPA; edad += 1) {
   TROPA_POR_EDAD[edad] = _filas.filter((f) => f.edad <= edad).sort((x, y) => y.edad - x.edad).map((f) => f.unidad);
 }

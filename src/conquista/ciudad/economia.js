@@ -14,7 +14,7 @@ import {
 } from './datos.js';
 import {
   unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
-  recursosDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, obreroDeCampo, topeDeCorral,
+  recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, obreroDeCampo, topeDeCorral,
 } from './estado.js';
 
 import { planDeMejoraMuro } from './muro.js';
@@ -291,7 +291,8 @@ export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
   const bando = edificio.bando;
   if (!def || def.esAldeano || def.en !== edificio.tipo) return 'Ese edificio no entrena eso.';
   if (!edificio.terminado) return 'La obra aún no está terminada.';
-  if (!TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
+  if (def.civ) { if (civDe(estado, bando) !== def.civ) return 'Esa tropa es de otra civilización: la tuya no puede entrenarla.'; if (edadDe(estado, bando) < def.edad) return 'Aún no se conoce esa tropa: falta avanzar de edad.'; } // unidad especial de una civilización (fase 28)
+  else if (!TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
   if (edificio.entrena && (edificio.cola?.length ?? 0) >= ENTRENAMIENTO_COLA) return `La cola está llena (${ENTRENAMIENTO_COLA} esperando).`;
   const coste = costeDeEntrenar(tipo, reentrena);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);

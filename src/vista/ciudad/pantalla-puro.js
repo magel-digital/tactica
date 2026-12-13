@@ -206,6 +206,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
   }
   if (ENTRENAMIENTO?.[e.tipo]) {
     for (const fila of ENTRENAMIENTO[e.tipo]) {
+      if (fila.civ && fila.civ !== R.civDe(estado, J)) continue; // fase 28: las tropas especiales de otra civilización ni se enseñan
       const t = fila.unidad, re = UNIDADES[t].reentrena, cerrada = fila.edad > edad;
       const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : (R.motivoNoEntrenar(estado, e, t, false) && !(re && !R.motivoNoEntrenar(estado, e, t, true)) ? R.motivoNoEntrenar(estado, e, t, false) : R.motivoNoHayObrero(estado, e, t));
       P({ acc: 'entrenar', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}${UNIDADES[t].nombre}`, sub: `${R.costeTexto(UNIDADES[t].coste)} · ${turnosTxt(R.turnosDeEntrenar(t, false, estado, J))}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.${re ? ` Desde un ${UNIDADES[re.de].nombre.toLowerCase()} que ya tengas: ${R.costeTexto(re.coste)}.` : ''} Toca el obrero que entrará (si está lejos, camina y entra al llegar).` });
@@ -358,7 +359,7 @@ export function fotogramaDeUnidad({ msDesdeAccion = null, atacar = true, ...rest
   return fotogramaDeAldeano(resto);
 }
 // ¿Tiene tiras de animación esta figura? Las de Japón con hoja: campesinos y tropas (la figura es [nombre, rango]).
-const ANIMADAS_JAPON = new Set(['japon-campesino', 'japon-campesina', 'japon-lancero', 'japon-lancero-hierro', 'japon-arquero', 'japon-arco-largo', 'japon-monje-guerrero', 'japon-monje-sanador', 'japon-samurai', 'japon-artificiero', 'japon-jinete']);
+const ANIMADAS_JAPON = new Set(['japon-campesino', 'japon-campesina', 'japon-lancero', 'japon-lancero-hierro', 'japon-arquero', 'japon-arco-largo', 'japon-monje-guerrero', 'japon-monje-sanador', 'japon-samurai', 'japon-artificiero', 'japon-jinete', 'japon-ninja']);
 export const figuraAnimada = (def) => !!def && ANIMADAS_JAPON.has(def[0]);
 export const urlTiraAldeano = (def, anim) => `arte-comic/japon/figuras/${def[0]}-${def[1]}-${anim}.png`; // japon-lancero-1-atacar.png
 // Ancho de un fotograma de la tira (en píxeles de la imagen): la tira tiene 4 fotogramas; si el arma no cabía en 128 px, los fotogramas son más anchos y se pintan centrados igual.

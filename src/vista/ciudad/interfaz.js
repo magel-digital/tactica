@@ -18,7 +18,7 @@ import {
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
   civDe, figuraDe, vestir, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
-  CURA, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
+  CURA, SIGILO, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
@@ -306,7 +306,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       else if (u.obra) estadoTxt = 'Construyendo.';
       else { const r = recursoQueRecoge(estado, u); estadoTxt = r ? `Recoge ${NOMBRE_RECURSO[r.recurso]}: +${r.cuanto} por turno.${u.carga?.cantidad > 0 ? ` ${textoCarga(u)}` : ''}` : (esAldeano(u) ? 'Libre: toca un recurso marcado o una casilla azul.' : 'Lista para moverse o atacar.'); }
     } else estadoTxt = `De ${CIUDADES[u.bando].nombre}.`;
-    const esc = mia && estaEscondida(estado, u) ? '<span class="ci-tag">Escondida</span>' : '';
+    const esc = mia && estaEscondida(estado, u) ? `<span class="ci-tag">${def.sigilo ? 'Oculto' : 'Escondida'}</span>` : '';
     const acciones = [];
     if (mia && miTurno()) {
       if (esAldeano(u)) {
@@ -330,7 +330,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       if (u.origen && u.movido && !u.actuado) acciones.push(btn('deshacer', 'Deshacer movimiento', '', '', '', { ico: glifo('↶') }));
       if (!u.actuado) acciones.push(btn('quieto', 'Quedarse', '', '', '', { ico: glifo('■') }));
     }
-    const notas = `${def.papel ? `<div class="ci-nota"><b>${def.papel.rol}.</b> Fuerte contra: ${def.papel.fuerte}. Débil contra: ${def.papel.debil}.</div>` : ''}${mia && !esAldeano(u) ? `<div class="ci-nota">Toca una casilla roja para atacar, o una azul para moverte.</div>` : ''}${mia && esAldeano(u) && !u.movido ? `<div class="ci-nota">Toca una casilla azul para moverlo, o un recurso marcado para que lo recoja.</div>` : ''}`;
+    const notaSigilo = def.sigilo ? `<div class="ci-nota"><b>Oculto:</b> el enemigo no lo ve hasta tenerlo a ${SIGILO.radio} casillas. Si ataca, se deja ver un rato aunque se aleje.</div>` : ''; // fase 28
+    const notas = `${notaSigilo}${def.papel ? `<div class="ci-nota"><b>${def.papel.rol}.</b> Fuerte contra: ${def.papel.fuerte}. Débil contra: ${def.papel.debil}.</div>` : ''}${mia && !esAldeano(u) ? `<div class="ci-nota">Toca una casilla roja para atacar, o una azul para moverte.</div>` : ''}${mia && esAldeano(u) && !u.movido ? `<div class="ci-nota">Toca una casilla azul para moverlo, o un recurso marcado para que lo recoja.</div>` : ''}`;
     return {
       titulo: miembrosVivos() ? tituloDeGrupo({ ejercito: !!sel.ejercito, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) === 'japon' ? 'Campesina' : 'Obrera') : def.nombre,
       sub: miembrosVivos() ? `${CIUDADES[u.bando].nombre} · toca o arrastra a una casilla para moverlos juntos` : `${CIUDADES[u.bando].nombre}`,
