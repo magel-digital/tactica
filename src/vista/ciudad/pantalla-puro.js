@@ -142,6 +142,7 @@ const USO = {
   mina: 'Saca mineral (y cobre u oro más adelante) si hay un obrero pegado.',
   mercado: 'Cambia un recurso por otro.',
   templo: 'Entrena sacerdotes y cura a los de al lado.',
+  magia: 'Entrena a la unidad mágica y vende las mejoras de magia.',
   granero: 'Aquí se entrega la comida (caza, cosecha y pesca).',
   lenera: 'Aquí se entrega la madera.',
   canteria: 'Aquí se entrega la piedra.',
@@ -189,6 +190,11 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
       if (peleando) P({ acc: 'trabajo', datos: {}, titulo: 'Volver al trabajo', sub: 'los obreros dejan de pelear', motivo: '', icono: { tipo: 'glifo', valor: '⛏' }, info: 'Los obreros que pelean vuelven a lo que hacían.' });
       else (hay ? P : M)({ acc: 'armas', datos: {}, titulo: '¡A las armas!', sub: 'los obreros de dentro pelean', motivo: hay ? '' : 'No hay enemigos dentro de la ciudad.', icono: { tipo: 'glifo', valor: '⚔' }, info: 'Los obreros que están en la ciudad van contra el enemigo que haya dentro, sin salir. Pegan poco: sirven para ayudar. Vuelven solos a lo suyo al acabar.' });
     }
+    if (estado.vivo && R.bonoDe(estado, J, 'guarnicionPrincipal')) { // v 13-25: Guarnición
+      const dentro = e.guarnicion?.length ?? 0;
+      M({ acc: 'refugiar', datos: { e: e.id }, titulo: 'Refugiar aldeanos', sub: `dentro ${dentro}/6`, motivo: dentro >= 6 ? 'Ya está lleno.' : '', icono: { tipo: 'glifo', valor: '⌂' }, info: 'Los obreros de la ciudad se meten en el edificio (hasta 6): no trabajan ni reciben daño, y cada uno suma un disparo flojo.' });
+      if (dentro) M({ acc: 'salir', datos: { e: e.id }, titulo: 'Que salgan', sub: `${dentro} dentro`, motivo: '', icono: { tipo: 'glifo', valor: '↦' }, info: 'Los obreros refugiados salen junto al edificio, sin tarea.' });
+    }
     P({ acc: 'reunion', datos: {}, titulo: pob.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: 'adónde van los nuevos', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una reserva o una casilla: los obreros nuevos irán allí.' });
   }
   if (e.tipo === 'empalizada' || e.tipo === 'puerta') { // fase 16: torre y puerta sobre un tramo, y mejora del muro (no es automática: se encarga, cuesta y tarda)
@@ -220,7 +226,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   }
   if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   const j = estado.jugadores[J];
-  for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo)) {
+  for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo || x.tambienEn?.includes(e.tipo))) {
     if (j.mejoras.includes(id)) continue;
     const antes = m.requiere && !j.mejoras.includes(m.requiere) ? MEJORAS[m.requiere].nombre : null, cerrada = m.edad > edad || !!antes;
     M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${antes ? `Antes: ${antes} · ` : m.edad > edad ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}<br><span class="ci-mtxt">${m.texto}</span>`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });

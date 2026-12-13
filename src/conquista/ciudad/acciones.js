@@ -14,7 +14,7 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, DEFENSA_CIUDAD, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
+  ORDENES, DEFENSA_CIUDAD, GUARNICION, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, combatiente, esAtalaya,
@@ -269,6 +269,10 @@ function derribarEdificio(estado, e, sucesos, { desmontar = false } = {}) {
     if (dentro) dentro.pv = Math.max(1, dentro.pv - DANO_AL_CAER_ATALAYA);
   }
   for (const u of estado.unidades) if (u.obra === e.id) u.obra = null;
+  if (e.guarnicion?.length) for (const u of e.guarnicion.splice(0)) { // v 13-25: los refugiados salen con daño, como quien cae de una atalaya
+    const sitio = casillaLibreCerca(estado, e); if (!sitio) continue;
+    u.fila = sitio[0]; u.columna = sitio[1]; u.pv = Math.max(1, u.pv - DANO_AL_CAER_ATALAYA); estado.unidades.push(u);
+  }
   if (e.tipo === 'principal' && !estado.ganador && !principales(estado, e.bando).some((x) => x.terminado)) { estado.ganador = otroBando(e.bando); estado.motivoFin = 'principal'; } // fase 19: se pierde al caer TODOS los principales // si caen los dos principales a la vez, vale el primero que se procesa
 }
 
@@ -547,6 +551,34 @@ export function pasoDeDefensaCiudad(estado, bando) {
     if (enemigos.length || u.destino?.tipo === 'perseguir') l.ultimo = ahora;
     else if (ahora - l.ultimo >= DEFENSA_CIUDAD.esperaPulsos) desarmar(estado, u);
   }
+}
+// v 13-25: Guarnición. Refugiar mete (al instante) a los obreros más cercanos de dentro de la ciudad hasta el tope; salir los saca junto al edificio, libres.
+function refugiar(estado, orden) {
+  const bando = estado.bandoActivo, e = edificioPorId(estado, orden.edificio);
+  if (!estado.vivo) falla('Esto solo vale en tiempo real.');
+  if (!e || e.bando !== bando || e.tipo !== 'principal' || !e.terminado) falla('Ese edificio no es tu edificio principal.');
+  if (!bonoDe(estado, bando, 'guarnicionPrincipal')) falla('Hace falta la mejora Guarnición.');
+  e.guarnicion ??= [];
+  const sitios = GUARNICION.max - e.guarnicion.length;
+  if (sitios <= 0) falla('Ya está lleno.');
+  const gente = unidadesDe(estado, bando).filter((u) => esAldeano(u) && enCiudad(estado, bando, u)).sort((a, b) => distancia(a, e) - distancia(b, e) || a.id.localeCompare(b.id)).slice(0, sitios);
+  if (!gente.length) falla('No hay obreros dentro de la ciudad.');
+  for (const u of gente) {
+    u.destino = null; u.postura = null; u.obra = null; u.repara = null; u.lucha = null; u.volverA = null; u.actuado = true; u.movido = true;
+    estado.unidades = estado.unidades.filter((x) => x.id !== u.id); e.guarnicion.push(u);
+  }
+  return gente.map((u) => ({ tipo: 'destino', unidad: u.id, bando }));
+}
+function sacarGuarnicion(estado, orden) {
+  const bando = estado.bandoActivo, e = edificioPorId(estado, orden.edificio);
+  if (!e || e.bando !== bando || !e.guarnicion?.length) falla('No hay nadie dentro.');
+  const fuera = [];
+  for (const u of e.guarnicion.slice()) {
+    const sitio = casillaLibreCerca(estado, e); if (!sitio) break;
+    e.guarnicion.splice(e.guarnicion.indexOf(u), 1); u.fila = sitio[0]; u.columna = sitio[1]; u.actuado = false; u.movido = false; estado.unidades.push(u); fuera.push(u);
+  }
+  if (!fuera.length) falla('No hay sitio para salir.');
+  return fuera.map((u) => ({ tipo: 'destino', unidad: u.id, bando }));
 }
 function alasArmas(estado) {
   const bando = estado.bandoActivo;
@@ -835,7 +867,7 @@ export function motivoNoInvestigar(estado, e, id) {
   const m = MEJORAS[id];
   if (!m || !e || !e.bando) return 'Esa mejora no existe.';
   const j = estado.jugadores[e.bando];
-  if (m.en !== e.tipo) return 'Esa mejora no se compra en este edificio.';
+  if (m.en !== e.tipo && !m.tambienEn?.includes(e.tipo)) return 'Esa mejora no se compra en este edificio.';
   if (!e.terminado) return 'La obra aún no está terminada.';
   if (j.mejoras.includes(id)) return 'Ya la tienes.';
   if (estado.edificios.some((x) => x.bando === e.bando && x.investiga?.id === id)) return 'Ya se está investigando.';
@@ -990,6 +1022,8 @@ function aplicarOrden(estado, orden) {
     case 'perseguir': return perseguir(estado, propia(estado, orden.unidad), orden);
     case 'amover': return atacarMover(estado, propia(estado, orden.unidad), orden);
     case 'defender': return defender(estado, propia(estado, orden.unidad));
+    case 'refugiar': return refugiar(estado, orden); // v 13-25
+    case 'salir': return sacarGuarnicion(estado, orden); // v 13-25
     case 'armas': return alasArmas(estado); // v 13-23
     case 'trabajo': return volverAlTrabajo(estado); // v 13-23
     case 'grupo': return darAlGrupo(estado, orden);

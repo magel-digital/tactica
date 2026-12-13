@@ -217,7 +217,7 @@ export const nombreEdad = (edad) => EDADES[edad - 1];
 const indiceEdad = (estado, bando) => Math.min(Math.max(edadDe(estado, bando), 1), POBLACION.techo.length) - 1;
 export function poblacion(estado, bando) {
   const enCola = estado.edificios.filter((e) => e.bando === bando && (e.produccion || e.entrena)).length + estado.edificios.filter((e) => e.bando === bando).reduce((s, e) => s + (e.cola?.length ?? 0), 0); // el que entrena o espera sigue contando
-  return unidadesDe(estado, bando).length + enCola;
+  return unidadesDe(estado, bando).length + enCola + estado.edificios.filter((e) => e.bando === bando).reduce((t, e) => t + (e.guarnicion?.length ?? 0), 0); // v 13-25: los refugiados también cuentan
 }
 export function topePoblacion(estado, bando) { return desglosePoblacion(estado, bando).maxima; }
 // El techo de población de la edad de ese bando (no se pasa por muchas casas que haya).

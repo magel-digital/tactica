@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -341,10 +341,11 @@ export const turnosDeEntrenar = (tipo, reentrena, estado = null, bando = null) =
 export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
   const def = UNIDADES[tipo];
   const bando = edificio.bando;
-  if (!def || def.esAldeano || def.en !== edificio.tipo) return 'Ese edificio no entrena eso.';
+  const fila = def && def.en !== edificio.tipo ? ENTRENAMIENTO[edificio.tipo]?.find((f) => f.unidad === tipo) : null; // v 13-25: la unidad mágica también se entrena en el edificio de la magia, desde la edad de su fila
+  if (!def || def.esAldeano || (def.en !== edificio.tipo && !fila)) return 'Ese edificio no entrena eso.';
   if (!edificio.terminado) return 'La obra aún no está terminada.';
   if (def.civ) { if (civDe(estado, bando) !== def.civ) return 'Esa tropa es de otra civilización: la tuya no puede entrenarla.'; if (edadDe(estado, bando) < def.edad) return 'Aún no se conoce esa tropa: falta avanzar de edad.'; } // unidad especial de una civilización (fase 28)
-  else if (!TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
+  else if (fila ? edadDe(estado, bando) < fila.edad : !TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
   if (edificio.entrena && (edificio.cola?.length ?? 0) >= ENTRENAMIENTO_COLA) return `La cola está llena (${ENTRENAMIENTO_COLA} esperando).`;
   const coste = costeDeEntrenar(tipo, reentrena);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
@@ -781,22 +782,32 @@ export function iniciarTurno(estado, bando) {
     }
   }
 
-  // 6b. v 13-23 (solo tiempo real): el edificio principal terminado también dispara solo, más flojo que una atalaya (ver datosPrincipal): a los enemigos visibles a su alcance, el más débil primero.
+  // 6b. v 13-23 (solo tiempo real): el edificio principal terminado también dispara solo, más flojo que una atalaya (ver datosPrincipal, con Guardia): a los enemigos visibles a su alcance,
+  // el más débil primero. v 13-25: cada obrero refugiado (Guarnición) suma un disparo flojo aunque no haya Guardia, y las Brasas queman a los pegados al edificio cada pocos pulsos.
   if (vivo) for (const t of edificiosDe(estado, bando, 'principal').filter((x) => x.terminado)) {
     t.espera = Math.max(0, (t.espera ?? 0) - 1);
-    if (t.espera > 0) continue;
-    const disparo = datosPrincipal(estado, bando);
-    if (!disparo) continue;
-    const blancos = estado.unidades.filter((x) => x.bando !== bando && distancia(x, t) <= disparo.alcance && esVisiblePara(estado, x, bando)).sort((a, b) => a.pv - b.pv);
+    const baja = (blanco, dano, texto) => {
+      blanco.pv -= dano;
+      const nombre = UNIDADES[blanco.tipo].nombre.toLowerCase();
+      if (blanco.pv <= 0) { estado.unidades = estado.unidades.filter((x) => x.id !== blanco.id); lineas.push(`Tu edificio principal ha derribado a ${nombre} enemigo.`); estado.registro[blanco.bando].push(`Un ${nombre} cayó bajo ${texto} del edificio principal enemigo.`); }
+      else { lineas.push(`Tu edificio principal ha herido a ${nombre} enemigo (−${dano}).`); estado.registro[blanco.bando].push(`Un ${nombre} recibió ${dano} de daño de ${texto} del edificio principal enemigo.`); }
+      disparos.push({ desde: [t.fila, t.columna], hacia: [blanco.fila, blanco.columna], principal: true });
+    };
+    if (bonoDe(estado, bando, 'brasasPrincipal')) { // Brasas
+      t.brasa = (t.brasa ?? 0) + 1;
+      if (t.brasa >= BRASAS.cadaPulsos) {
+        t.brasa = 0;
+        for (const blanco of estado.unidades.filter((x) => x.bando !== bando && distancia(x, t) <= BRASAS.radio && esVisiblePara(estado, x, bando))) baja(blanco, BRASAS.dano, 'las brasas');
+      }
+    }
+    const disparo = datosPrincipal(estado, bando), n = t.guarnicion?.length ?? 0;
+    if (t.espera > 0 || (!disparo && !n)) continue;
+    const alcance = disparo ? disparo.alcance : DEFENSA_PRINCIPAL.alcance;
+    const blancos = estado.unidades.filter((x) => x.bando !== bando && distancia(x, t) <= alcance && esVisiblePara(estado, x, bando)).sort((a, b) => a.pv - b.pv);
     if (!blancos.length) continue;
     t.espera = TIEMPO_REAL.cadenciaAtalaya;
-    for (const blanco of blancos.slice(0, disparo.tiros)) {
-      blanco.pv -= disparo.dano;
-      const nombre = UNIDADES[blanco.tipo].nombre.toLowerCase();
-      if (blanco.pv <= 0) { estado.unidades = estado.unidades.filter((x) => x.id !== blanco.id); lineas.push(`Tu edificio principal ha derribado a ${nombre} enemigo.`); estado.registro[blanco.bando].push(`Un ${nombre} cayó bajo los disparos del edificio principal enemigo.`); }
-      else { lineas.push(`Tu edificio principal ha disparado a ${nombre} enemigo (−${disparo.dano}).`); estado.registro[blanco.bando].push(`Un ${nombre} recibió ${disparo.dano} de daño del edificio principal enemigo.`); }
-      disparos.push({ desde: [t.fila, t.columna], hacia: [blanco.fila, blanco.columna], principal: true });
-    }
+    if (disparo) for (const blanco of blancos.slice(0, disparo.tiros)) baja(blanco, disparo.dano, 'los disparos');
+    for (let k2 = 0; k2 < n; k2 += 1) { const blanco = blancos.find((x) => x.pv > 0 && estado.unidades.includes(x)); if (blanco) baja(blanco, GUARNICION.dano, 'los disparos'); } // un disparo flojo por refugiado
   }
 
   if (sinTareaPulso) lineas.push(sinTareaPulso === 1 ? 'Aldeano sin tarea.' : `${sinTareaPulso} aldeanos sin tarea.`); // v 13-24: se quedan donde acabaron; cuentan como ociosos

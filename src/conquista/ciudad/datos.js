@@ -125,6 +125,7 @@ CIVILIZACIONES.japon = {
       maravilla: { nombre: [null, null, null, 'Gran pagoda de cinco pisos'] },
       mercado: { nombre: [null, null, 'Puestos con toldos', 'Calle de comerciantes'] },
       templo: { nombre: [null, null, 'Santuario con arco de entrada', 'Pagoda pequeña'], etiqueta: 'Santuario' },
+      magia: { nombre: [null, null, 'Pabellón de adivinos', 'Pabellón de adivinos'], etiqueta: 'Pabellón de adivinos', cuenta: 'Aquí un obrero se convierte en artificiero y se compran las mejoras de magia. Los artificieros hacen daño a varios enemigos juntos desde lejos.' },
       molino: { nombre: ['Molino de agua', 'Molino de agua para el arroz', 'Molino con rueda grande', 'Gran molino del señor'], etiqueta: 'Molino de agua',
         cuenta: 'Aquí se entrega lo que cosechan los obreros de los arrozales (arroz), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los arrozales.' },
       granero: { nombre: ['Almacén elevado de paja', 'Almacén elevado de madera', 'Almacén de tablas', 'Almacén encalado'], etiqueta: 'Almacén' },
@@ -136,7 +137,7 @@ CIVILIZACIONES.japon = {
     mejoras: { cestos: 'Cestos de bambú', hachas: 'Hachas de hierro', acequias: 'Acequias de arrozal', cria: 'Cría selecta', escudos: 'Escudos de tablas', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Arco largo lacado', muro: 'Empalizada reforzada', braseros: 'Faroles de vigía', calzadas: 'Caminos empedrados', armadura: 'Armadura de láminas', hierbas: 'Hierbas de curación',
       sierra1: 'Sierra de arco', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de arrozal', riego: 'Canales de arrozal', muelas: 'Ruedas de piedra',
-      trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del castillo', baluarte: 'Torreón' },
+      trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del castillo', baluarte: 'Torreón', brasas: 'Linternas ardientes', guarnicion: 'Cuartel de la guardia' },
   },
   // Figuras (arte-comic/japon/figuras/<tipo>-<rango>.png, preparadas con tools/preparar-figuras-japon.mjs): [tipo, rango]. El campesino alterna hombre y mujer según el número de la unidad.
   figuras: { aldeano: ['japon-campesino', 'japon-campesina'], guerrero: ['japon-lancero', 1], cazador: ['japon-arquero', 1], guerrero_obs: ['japon-lancero-hierro', 1], jaguar: ['japon-jinete', 1],
@@ -180,6 +181,7 @@ CIVILIZACIONES.nordicos = {
       maravilla: { nombre: [null, null, null, 'Gran templo de Upsala'] },
       mercado: { nombre: [null, null, 'Puestos con toldos', 'Casa de mercaderes'] },
       templo: { nombre: [null, null, 'Círculo de piedras', 'Templo de dragones'], etiqueta: 'Templo' },
+      magia: { nombre: [null, null, 'Casa de las runas', 'Casa de las runas'], etiqueta: 'Casa de las runas', cuenta: 'Aquí un obrero se convierte en maestro de runas y se compran las mejoras de magia. Los maestros de runas hacen daño a varios enemigos juntos desde lejos.' },
       molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino de agua'], etiqueta: 'Molino',
         cuenta: 'Aquí se entrega lo que cosechan los obreros de los campos (avena), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los campos.' },
       granero: { nombre: ['Granero de turba', 'Granero elevado', 'Granero de troncos', 'Gran granero con secadero'], etiqueta: 'Almacén' },
@@ -191,7 +193,7 @@ CIVILIZACIONES.nordicos = {
     mejoras: { cestos: 'Cestos de mimbre', hachas: 'Hachas de hierro', acequias: 'Zanjas de riego', cria: 'Cría selecta', escudos: 'Escudos de tilo', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Hachas de lanzar equilibradas', muro: 'Empalizada reforzada', braseros: 'Fuegos de vigía', calzadas: 'Caminos de troncos', armadura: 'Cota de malla', hierbas: 'Hierbas de curación',
       sierra1: 'Sierra de mano', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de avena', riego: 'Canales de turbera', muelas: 'Muelas de piedra',
-      trueque: 'Trueque justo', orden: 'Hermandad de guerreros', jinetes: 'Jinetes del jarl', tributo: 'Tributo', ofrenda: 'Ofrenda a los dioses', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del jarl', baluarte: 'Empalizada del salón' },
+      trueque: 'Trueque justo', orden: 'Hermandad de guerreros', jinetes: 'Jinetes del jarl', tributo: 'Tributo', ofrenda: 'Ofrenda a los dioses', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del jarl', baluarte: 'Empalizada del salón', brasas: 'Fuego del hogar', guarnicion: 'Casa de refugio' },
   },
   // Figuras (arte-comic/nordicos/figuras/nordicos-<nombre>-<rango>.png): [nombre, rango]. El campesino alterna hombre y mujer según el número de la unidad. Sin tiras de animación: figura fija con el saltito de siempre.
   figuras: { aldeano: ['nordicos-campesino', 'nordicos-campesina'], guerrero: ['nordicos-lancero', 1], cazador: ['nordicos-arquero', 1], guerrero_obs: ['nordicos-hachero', 1], jaguar: ['nordicos-jinete', 1],
@@ -293,6 +295,9 @@ export const EDIFICIOS = {
     cuenta: 'Cambia un recurso por otro: se entregan 20 y se reciben menos de otro. Sirve cuando se acaba la piedra o la caza.' },
   templo:     { nombre: [null, null, 'Templo menor', 'Templo del viento'], etiqueta: 'Templo menor', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
     cuenta: 'Aquí un obrero se convierte en sacerdote. Cura despacio a tus unidades pegadas a él. Para curar: descansar dentro de la ciudad (solos y despacio, el doble pegados al edificio principal o a este) o llevar un sanador a la tropa.' },
+  // v 13-25: el edificio de la magia (3.ª edad): aquí se entrena la unidad mágica (la de Tláloc o su equivalente) ya desde la 3.ª edad y se compran las mejoras de magia (`tambienEn`). Coste y vida como el templo menor.
+  magia:      { nombre: [null, null, 'Casa de hechiceros', 'Casa de hechiceros'], etiqueta: 'Casa de hechiceros', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
+    cuenta: 'Aquí un obrero se convierte en hechicero y se compran las mejoras de magia. Los hechiceros hacen daño a varios enemigos juntos desde lejos.' },
   // Fase 14: edificios de entrega (solo en tiempo real: ahí los obreros llevan lo que recogen). Se construyen desde la 1.ª edad y, como la mina, se pueden plantar
   // lejos (en terreno explorado) porque su gracia es ponerlos junto al recurso. Qué acepta cada uno: ver ENTREGA.
   // Fase 16: la Casa de molienda (clave genérica `molino`; el nombre y el cultivo salen de CIVILIZACIONES, hoy solo la mexica). Desde la 2.ª edad, solo tiempo real.
@@ -310,7 +315,7 @@ export const EDIFICIOS = {
 export const EDIFICIOS_CERRADOS = {
   almacen:    { etiqueta: 'Almacén', desde: 1, nombre: ['Cobertizo de cestos', 'Almacén de adobe', 'Petlacalli', 'Almacén real'], cuenta: 'Los recursos cercanos rinden más.' },
 };
-export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'maravilla', 'puerta', 'molino', 'principal'];
+export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'magia', 'maravilla', 'puerta', 'molino', 'principal'];
 // Fase 14 (solo tiempo real): qué recursos acepta cada edificio de entrega. El principal acepta todo; la mina, el mineral del yacimiento que tiene debajo.
 export const ENTREGA = { principal: ['comida', 'madera', 'piedra', 'mineral'], granero: ['comida'], lenera: ['madera'], canteria: ['piedra'], mina: ['mineral'], molino: ['comida'] };
 // Fase 16: hay edificios que solo reciben lo que sale de cierta fuente (la casa de molienda, solo la cosecha de los campos) y que pagan más por ella (`bonoPorEdad`, por edad).
@@ -328,6 +333,10 @@ export const ATALAYA_DISPARO = { alcance: 3, dano: 4 };
 // v 13-23: el edificio principal dispara solo, como las atalayas pero más flojo, una vez comprada la mejora Guardia: alcance `alcance` (+1 de Guardia) y daño de la fila de la edad anterior
 // de ATALAYA_POR_EDAD (la 1.ª repite la suya; +1 de Guardia). Baluarte suma +25 % de vida y un segundo disparo. Sin Guardia no dispara (así no cambian las partidas de antes).
 export const DEFENSA_PRINCIPAL = { alcance: 3 };
+// v 13-25: más defensa del principal. Brasas: cada `cadaPulsos` pulsos daña `dano` a todos los enemigos pegados al edificio (a `radio` casillas o menos). Guarnición: hasta `max` obreros se refugian
+// dentro (ni trabajan ni reciben daño) y cada uno suma un disparo flojo de `dano` aunque no haya Guardia; si derriban el edificio salen con `DANO_AL_CAER_ATALAYA` de daño.
+export const BRASAS = { cadaPulsos: 4, dano: 3, radio: 2 };
+export const GUARNICION = { max: 6, dano: 1 };
 export const ATALAYA_POR_EDAD = [{ alcance: 2, dano: 2 }, ATALAYA_DISPARO, { alcance: 4, dano: 5 }, { alcance: 5, dano: 6, tiros: 2 }];
 export const DANO_AL_CAER_ATALAYA = 3;     // quien estaba dentro de una atalaya derribada recibe esto
 export const AUMENTO_MAZA_A_OBRAS = 2;     // la maza hace el doble de daño a los edificios
@@ -442,20 +451,27 @@ export const ENTRENAMIENTO = {
     { unidad: 'sacerdote', edad: 3, coste: { comida: 60, madera: 10, mineral: 10 }, turnos: 2 },
     { unidad: 'sacerdote_tlaloc', edad: 4, coste: { comida: 90, madera: 15, mineral: 30 }, turnos: 3, reentrena: { de: 'sacerdote', coste: { comida: 40, mineral: 15 }, turnos: 2 } },
   ],
+  magia: [ // v 13-25: la misma unidad mágica que el templo, pero desde la 3.ª edad (el volcado de abajo la deja como «del templo» y apunta este edificio en `tambienEn`)
+    { unidad: 'sacerdote_tlaloc', edad: 3, coste: { comida: 90, madera: 15, mineral: 30 }, turnos: 3, extra: true },
+  ],
   dardos: [
     { unidad: 'lanzador', edad: 2, coste: { comida: 55, madera: 20, mineral: 5 }, turnos: 2, reentrena: { de: 'cazador', coste: { comida: 20, mineral: 4 }, turnos: 1 } },
   ],
 };
 // Lo anterior, volcado en cada unidad (en qué edificio se entrena, coste y turnos) para que el resto del código lo lea de la unidad.
 for (const [edificio, filas] of Object.entries(ENTRENAMIENTO)) {
-  for (const f of filas) Object.assign(UNIDADES[f.unidad], { en: edificio, coste: f.coste, turnos: f.turnos, reentrena: f.reentrena ?? null });
+  for (const f of filas) {
+    const u = UNIDADES[f.unidad];
+    if (u.en && u.en !== edificio) { (u.tambienEn ??= []).push(edificio); continue; } // v 13-25: la unidad ya tiene su edificio de siempre; este es otro sitio donde también se entrena
+    Object.assign(u, { en: edificio, coste: f.coste, turnos: f.turnos, reentrena: f.reentrena ?? null });
+  }
 }
 // Tropa que se entrena en cada edad (la vigente en esa edad).
 // Fase 13: pasar de edad AÑADE opciones y nunca quita: en cada edad se pueden entrenar todas las unidades de esa edad y de las anteriores (la más nueva primero).
 // Así, sin obsidiana, un bando de la 2.ª edad sigue pudiendo hacer guerreros y cazadores solo con comida y madera.
 const EDADES_JUGABLES_TROPA = 4; // las 4 edades existen en las tablas (la 4.ª aún sin tropa propia)
 export const TROPA_POR_EDAD = {};
-const _filas = Object.values(ENTRENAMIENTO).flat().filter((f) => !f.civ); // las filas con `civ` son de una sola civilización
+const _filas = Object.values(ENTRENAMIENTO).flat().filter((f) => !f.civ && !f.extra); // las filas con `civ` son de una sola civilización
 for (let edad = 1; edad <= EDADES_JUGABLES_TROPA; edad += 1) {
   TROPA_POR_EDAD[edad] = _filas.filter((f) => f.edad <= edad).sort((x, y) => y.edad - x.edad).map((f) => f.unidad);
 }
@@ -555,6 +571,7 @@ export const CALZADAS = { radio: 3, masMov: 1 };
 // ---------------------------------------------------------------
 // Mejoras de edificios (fase 9): decisiones de en qué gastar. Cada una se compra UNA vez, en un edificio de su tipo (`en`) terminado, cuesta recursos y
 // tarda `turnos` (el edificio queda ocupado investigando; las demás cosas no se paran). Las de edad 2 salen con candado hasta entonces.
+// tambienEn (v 13-25): otros edificios donde también se compra (la ofrenda, en el templo y en el edificio de la magia).
 // requiere (v 13-24): id de otra mejora que hay que tener antes (la básica antes de la avanzada; vale aunque estén en edificios distintos).
 // efecto: claves que suma `bonoDe()` (economia/estado): recogida (fracción de más para todo lo que recogen los obreros), recogidaBosque (fracción extra solo en el bosque),
 // comidaMilpa y comidaCorral (comida fija más por campo y por corral), defensaCuerpo y fuerzaCuerpo (soldados cuerpo a cuerpo), alcanceDist y fuerzaDist (tiradores),
@@ -594,11 +611,13 @@ export const MEJORAS = {
   orden:         { nombre: 'Orden de los guerreros', en: 'guerreros', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { entrenarRapido: 0.3 }, texto: 'Entrenar tropa en la Casa de guerreros tarda un 30 % menos.' },
   jinetes:       { nombre: 'Jinetes del señor', en: 'cuadra', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { fuerzaJinetes: 2 }, texto: 'Tus jinetes pegan más fuerte (+2 de fuerza).' },
   tributo:       { nombre: 'Tributo', en: 'principal', edad: 4, coste: { madera: 80, piedra: 80, mineral: 40 }, turnos: 3, efecto: { tributo: 4 }, texto: 'Sin hacer nada entran 4 de cada recurso cada medio minuto.' },
-  ofrenda:       { nombre: 'Ofrenda de lluvia', en: 'templo', edad: 4, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { areaTlaloc: 1, alcanceTlaloc: 1 }, texto: 'Los sacerdotes de Tláloc llegan una casilla más lejos y su rayo alcanza a más enemigos.' },
+  ofrenda:       { nombre: 'Ofrenda de lluvia', en: 'templo', tambienEn: ['magia'], edad: 4, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { areaTlaloc: 1, alcanceTlaloc: 1 }, texto: 'Los sacerdotes de Tláloc llegan una casilla más lejos y su rayo alcanza a más enemigos.' },
   granmuralla:   { nombre: 'Gran muralla', en: 'empalizada', edad: 4, coste: { madera: 70, piedra: 90, mineral: 30 }, turnos: 3, efecto: { pvDefensas: 0.5 }, texto: 'Murallas y torres aguantan un 50 % más.' },
   flechas:       { nombre: 'Flechas de fuego', en: 'atalaya', edad: 3, coste: { madera: 50, piedra: 40, mineral: 25 }, turnos: 3, efecto: { danoAtalaya: 2 }, texto: 'Las torres hacen más daño (+2 por disparo).' },
   // v 13-23: defensa del edificio principal (dispara solo, ver DEFENSA_PRINCIPAL).
   guardia:       { nombre: 'Guardia', en: 'principal', edad: 1, coste: { madera: 30, piedra: 20 }, turnos: 2, efecto: { guardiaPrincipal: 1, alcancePrincipal: 1, danoPrincipal: 1 }, texto: 'El edificio principal empieza a disparar solo a los enemigos que se acercan (alcance 4).' },
+  brasas:        { nombre: 'Brasas', en: 'principal', edad: 2, coste: { madera: 40, piedra: 40 }, turnos: 2, efecto: { brasasPrincipal: 1 }, texto: 'Las brasas del edificio principal queman cada pocos segundos a los enemigos pegados a él (3 de daño).' },
+  guarnicion:    { nombre: 'Guarnición', en: 'principal', edad: 2, coste: { madera: 50, piedra: 30 }, turnos: 2, efecto: { guarnicionPrincipal: 1 }, texto: 'Hasta 6 obreros se refugian dentro del edificio principal: no reciben daño y cada uno suma un disparo flojo.' },
   baluarte:      { nombre: 'Baluarte', en: 'principal', edad: 3, requiere: 'guardia', coste: { madera: 60, piedra: 60, mineral: 20 }, turnos: 3, efecto: { pvPrincipal: 0.25, tirosPrincipal: 1 }, texto: 'El edificio principal aguanta un 25 % más y dispara a dos enemigos a la vez.' },
 };
 

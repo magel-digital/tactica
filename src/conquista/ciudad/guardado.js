@@ -140,6 +140,11 @@ export function motivoInvalido(e) {
       if (b.mejora !== null && !(b.mejora && entero(b.mejora.aNivel, 2, 4) && numero(b.mejora.restante, -1, 10))) return 'mejora de muro imposible';
     }
     if (b.tipo === 'corral') { if (b.acumulado === undefined) b.acumulado = 0; if (!entero(b.acumulado, 0, 2000)) return 'comida del corral imposible'; } // fase 16: lo que ha criado y nadie ha recogido
+    if (b.guarnicion !== undefined) { // v 13-25: obreros refugiados en el edificio principal
+      if (b.tipo !== 'principal' || !Array.isArray(b.guarnicion) || b.guarnicion.length > 6) return 'guarnición imposible';
+      for (const g of b.guarnicion) if (!g || typeof g.id !== 'string' || ids.has(g.id) || g.tipo !== 'aldeano' || g.bando !== b.bando || !numero(g.pv, 1, 1000)) return 'guarnición imposible';
+      for (const g of b.guarnicion) ids.add(g.id);
+    }
     if (b.cuantos === undefined) b.cuantos = 0;
     if (!entero(b.cuantos, 0, 100)) return 'cola imposible';
     if (b.produccion && !b.terminado) return 'cola en una obra sin terminar';
