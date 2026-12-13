@@ -11,7 +11,7 @@
 // Fase 7: versión 4 del guardado (niebla, lo explorado y los recuerdos del rival se comprueban) y clave nueva.
 
 import {
-  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
+  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, BENDICIONES, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
 } from './datos.js';
 import { vestir } from './traje.js';
 import { construirMapaVertical } from './mapa.js';
@@ -65,6 +65,10 @@ export function motivoInvalido(e) {
     if (!Array.isArray(j.explorado) || j.explorado.length !== FILAS || j.explorado.some((fila) => !Array.isArray(fila) || fila.length !== COLUMNAS || fila.some((v) => v !== 0 && v !== 1))) return 'zona explorada imposible';
     if (!Array.isArray(j.recuerdos) || j.recuerdos.length > 100 || j.recuerdos.some((r) => !r || !EDIFICIOS[r.tipo] || !entero(r.fila, 0, FILAS - 1) || !entero(r.columna, 0, COLUMNAS - 1) || typeof r.id !== 'string')) return 'recuerdos imposibles';
     if (!Array.isArray(j.vistos) || !Array.isArray(j.avisos) || j.avisos.length > 20) return 'avisos imposibles';
+    if (j.bendiciones === undefined) j.bendiciones = []; // fase 25: las partidas anteriores no tienen bendiciones ni elección pendiente (nada retroactivo)
+    if (j.bendicionPendiente === undefined) j.bendicionPendiente = null;
+    if (!Array.isArray(j.bendiciones) || j.bendiciones.length > 3 || j.bendiciones.some((id) => !BENDICIONES[id]) || new Set(j.bendiciones).size !== j.bendiciones.length) return 'bendiciones imposibles';
+    if (j.bendicionPendiente !== null && ![2, 3, 4].includes(j.bendicionPendiente)) return 'elección de bendición imposible';
     if (j.mejoras === undefined) j.mejoras = [];
     if (!Array.isArray(j.mejoras) || j.mejoras.length > 30 || j.mejoras.some((id) => !MEJORAS[id]) || new Set(j.mejoras).size !== j.mejoras.length) return 'mejoras imposibles';
     if (j.reunion === undefined) j.reunion = null;

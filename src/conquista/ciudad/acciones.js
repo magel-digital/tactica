@@ -14,18 +14,19 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, GRUPOS, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
+  ORDENES, GRUPOS, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, esAtalaya,
   recursosDe, puedePagar, edadDe, otroBando, edificiosDe, unidadesDe, nuevoEdificio, principal, distancia, caminoHasta, pasoHaciaMetas,
-  esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
+  esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, costeDeMejora, costeDeAvance, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
 import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
 import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, metasDe, rebrotar, faltaTexto, recursoQueRecoge } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
+import { elegirBendicion } from './bendiciones.js';
 
 const falla = (texto) => { throw new Error(texto); };
 const nombreU = (u) => UNIDADES[u.tipo].nombre;
@@ -247,7 +248,12 @@ function moverA(estado, u, f, c) {
   return [{ tipo: 'mover', unidad: u.id, bando: u.bando, desde, camino, hasta: [f, c] }];
 }
 
-function retirarUnidad(estado, u, sucesos) {
+export function retirarUnidad(estado, u, sucesos) {
+  if (estado.vivo && !u.revivio && esSoldado(u) && bonoDe(estado, u.bando, 'resurreccion') && estado.edificios.some((e) => e.bando === u.bando && e.terminado && distancia(e, u) <= BENDICION.radioCiudad)) { // fase 25: Mictlantecuhtli
+    u.revivio = true; u.pv = Math.max(1, Math.round(u.pvMax * BENDICION.mictlanFraccion)); u.destino = null;
+    sucesos.push({ tipo: 'revive', clase: 'unidad', id: u.id, nombre: nombreU(u), bando: u.bando, fila: u.fila, columna: u.columna });
+    return;
+  }
   estado.unidades = estado.unidades.filter((x) => x.id !== u.id);
   sucesos.push({ tipo: 'cae', clase: 'unidad', id: u.id, nombre: nombreU(u), bando: u.bando, fila: u.fila, columna: u.columna });
 }
@@ -603,7 +609,7 @@ export function pasoDeSoldados(estado, bando, intentos, sucesos, lineas = []) {
   }
   for (const u of soldados) {
     if (estado.ganador) break;
-    if (!unidadPorId(estado, u.id)) continue;
+    if (!unidadPorId(estado, u.id) || u.aturdido > 0) continue; // fase 25: el aturdido por el trueno ni anda ni golpea
     const quieta = !u.destino && !u.postura; // sin orden: se defiende sola
     if (quieta) u.postura = 'defender';
     else if (!(u.destino && ['perseguir', 'amover'].includes(u.destino.tipo)) && u.postura !== 'defender') continue; // anda con un destino simple: ya lo ha dado el paso del turno
@@ -638,8 +644,11 @@ export function resolverGolpes(estado, intentos, primero) {
     const { i, u, edificio, rival, prev } = p;
     const antes = { atacante: u.pv, objetivo: rival.pv };
     rival.pv -= antes.objetivo - prev.pvObjetivoFinal;
+    const pct = bonoDe(estado, u.bando, 'danoPct'); // fase 25: Tezcatlipoca, Vulcano, Susanoo: más daño, con el resto guardado en la unidad para que no se pierda (sin azar)
+    if (pct > 0 && antes.objetivo - prev.pvObjetivoFinal > 0) { u.restoDano = (u.restoDano ?? 0) + (antes.objetivo - prev.pvObjetivoFinal) * pct; const extra = Math.floor(u.restoDano + 1e-9); if (extra > 0) { u.restoDano -= extra; rival.pv -= extra; } }
     if (!edificio) salpicar(estado, u, rival, antes.objetivo - prev.pvObjetivoFinal, null);
     u.pv -= antes.atacante - prev.pvAtacanteFinal;
+    if (!edificio && rival.pv <= 0 && u.pv > 0) { const cura = bonoDe(estado, u.bando, 'curaAlMatar'); if (cura) u.pv = Math.min(u.pvMax, u.pv + Math.max(1, Math.round(u.pvMax * cura))); } // fase 25: Victoria
     u.actuado = true; u.movido = true; u.espera = TIEMPO_REAL.cadenciaGolpe;
     estado.registro[rival.bando].push(`${edificio ? nombreEdificio(estado, edificio) : nombreU(rival)} ${rival.pv > 0 ? `recibió ${antes.objetivo - Math.max(0, rival.pv)} de daño de ${nombreU(u).toLowerCase()} enemigo` : 'fue derribado'}.`);
     sucesos.push({
@@ -721,8 +730,14 @@ export function motivoNoInvestigar(estado, e, id) {
   if (estado.edificios.some((x) => x.bando === e.bando && x.investiga?.id === id)) return 'Ya se está investigando.';
   if (e.investiga) return `Este edificio ya investiga «${MEJORAS[e.investiga.id].nombre}».`;
   if (m.edad > j.edad) return `Hace falta la ${EDADES[m.edad - 1]}.`;
-  if (!puedePagar(estado, e.bando, m.coste)) return faltaTexto(estado, e.bando, m.coste);
+  if (!puedePagar(estado, e.bando, costeDeMejora(estado, e.bando, id))) return faltaTexto(estado, e.bando, costeDeMejora(estado, e.bando, id));
   return null;
+}
+
+// Fase 25: elegir una de las dos bendiciones que se ofrecen al llegar a la 2.ª, 3.ª o 4.ª edad.
+function bendecir(estado, orden) {
+  const suceso = (() => { try { return elegirBendicion(estado, estado.bandoActivo, orden.id); } catch (e) { return falla(e.message); } })();
+  return [suceso];
 }
 
 function investigar(estado, orden) {
@@ -732,7 +747,7 @@ function investigar(estado, orden) {
   const motivo = motivoNoInvestigar(estado, e, orden.mejora);
   if (motivo) falla(motivo);
   const m = MEJORAS[orden.mejora];
-  for (const [r, n] of Object.entries(m.coste)) recursosDe(estado, e.bando)[r] -= n;
+  for (const [r, n] of Object.entries(costeDeMejora(estado, e.bando, orden.mejora))) recursosDe(estado, e.bando)[r] -= n;
   e.investiga = { id: orden.mejora, restante: m.turnos };
   return [{ tipo: 'investigar', edificio: e.id, bando: e.bando, mejora: orden.mejora, fila: e.fila, columna: e.columna }];
 }
@@ -777,7 +792,7 @@ export function motivoNoAvanzar(estado, bando) {
   const paso = avanceDe(j.edad);
   const faltan = paso.requisitos.filter((t) => !edificiosDe(estado, bando, t).some((e) => e.terminado));
   if (faltan.length) return `Para subir de edad hacen falta terminados: ${paso.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} (falta: ${faltan.map((t) => EDIFICIOS[t].etiqueta).join(' y ')}).`;
-  if (!puedePagar(estado, bando, paso.coste)) return faltaTexto(estado, bando, paso.coste);
+  if (!puedePagar(estado, bando, costeDeAvance(estado, bando))) return faltaTexto(estado, bando, costeDeAvance(estado, bando));
   return null;
 }
 
@@ -787,7 +802,7 @@ function avanzar(estado) {
   const motivo = motivoNoAvanzar(estado, bando);
   if (motivo) falla(motivo);
   const paso = avanceDe(edadDe(estado, bando));
-  for (const [r, n] of Object.entries(paso.coste)) recursosDe(estado, bando)[r] -= n;
+  for (const [r, n] of Object.entries(costeDeAvance(estado, bando))) recursosDe(estado, bando)[r] -= n;
   estado.jugadores[bando].avance = { restante: paso.turnos };
   return [{ tipo: 'avanzar', bando }];
 }
@@ -866,6 +881,7 @@ function aplicarOrden(estado, orden) {
     case 'avanzar': return avanzar(estado);
     case 'comerciar': return comerciar(estado, orden); // fase 15
     case 'investigar': return investigar(estado, orden);
+    case 'bendecir': return bendecir(estado, orden); // fase 25
     case 'esperar': { const u = propia(estado, orden.unidad); u.destino = null; u.postura = null; u.volverA = null; u.actuado = true; u.movido = true; return [{ tipo: 'esperar', unidad: u.id }]; }
     case 'terminar': return terminarTurno(estado);
     default: return falla(`No se entiende esa orden${typeof orden.tipo === 'string' ? `: ${orden.tipo}` : ''}.`);

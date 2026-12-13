@@ -182,7 +182,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺☺' }, info: 'Tres obreros seguidos, uno tras otro.' });
     if (!pob.avance && pob.edad < EDADES_JUGABLES && R.principal(estado, J)?.id === e.id) { // la segunda base no sube de edad: se sube desde la primera
       const AVANCE_EDAD = R.avanceDe(pob.edad);
-      P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(AVANCE_EDAD.coste)} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
+      P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(R.costeDeAvance(estado, J))} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
     }
     P({ acc: 'reunion', datos: {}, titulo: pob.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: 'adónde van los nuevos', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una reserva o una casilla: los obreros nuevos irán allí.' });
   }
@@ -217,7 +217,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
   for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo)) {
     if (j.mejoras.includes(id)) continue;
     const cerrada = m.edad > edad;
-    M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${cerrada ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(m.coste)} · ${turnosTxt(m.turnos)}`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
+    M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${cerrada ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
   }
   // Como mucho 4 grandes: si hubiera más, las últimas pasan a «más».
   let n = 0;

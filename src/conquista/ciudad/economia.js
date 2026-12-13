@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -69,7 +69,7 @@ export function recursoQueRecoge(estado, u) {
     const donde = POSICION[n.fuente];
     if (donde === 'encima' && !encima) return;
     if (donde === 'pegada' && encima) return;
-    candidatos.push({ recurso: n.tipo, fuente: n.fuente, nodo: n, cuanto: cuantoRinde(estado, u.bando, n.fuente, factor) });
+    candidatos.push({ recurso: n.tipo, fuente: n.fuente, nodo: n, cuanto: cuantoRinde(estado, u.bando, n.fuente, UNIDADES[u.tipo].esAldeano ? factor * (1 + bonoDe(estado, u.bando, 'recogidaAldeanos')) : factor) }); // fase 25: Amaterasu
   };
   probar(nodoEn(estado, u.fila, u.columna), true);
   for (const [f, c] of vecinos4(u.fila, u.columna)) probar(nodoEn(estado, f, c), false);
@@ -280,6 +280,7 @@ export const costeDeEntrenar = (tipo, reentrena) => (reentrena && UNIDADES[tipo]
 export const turnosDeEntrenar = (tipo, reentrena, estado = null, bando = null) => {
   let base = reentrena && UNIDADES[tipo].reentrena ? UNIDADES[tipo].reentrena.turnos : UNIDADES[tipo].turnos;
   if (estado && bando && UNIDADES[tipo].en === 'guerreros' && bonoDe(estado, bando, 'entrenarRapido')) base = Math.max(1, Math.round(base * (1 - bonoDe(estado, bando, 'entrenarRapido')))); // Orden de los guerreros
+  if (estado && bando && !UNIDADES[tipo].esAldeano && bonoDe(estado, bando, 'entrenarSoldados')) base = Math.max(0.5, base * (1 - bonoDe(estado, bando, 'entrenarSoldados'))); // fase 25: Huitzilopochtli, Marte, Hachiman: sin redondear (el tiempo puede llevar decimales)
   return estado && bando && sitiosDe(estado, bando, 'templo').length ? Math.max(1, base - SITIOS.templo.menosTurnos) : base; // el Templo antiguo acorta el entrenamiento (mínimo 1 turno)
 };
 
@@ -456,7 +457,7 @@ export function iniciarTurno(estado, bando) {
   let edadNueva = null;
 
   // Las unidades vuelven a poder moverse y actuar.
-  for (const u of propias) { u.movido = false; u.actuado = false; u.casillasMovidas = 0; u.origen = null; }
+  for (const u of propias) { u.movido = false; u.actuado = false; u.casillasMovidas = 0; u.origen = null; if (u.aturdido > 0) { u.movido = true; u.actuado = true; } } // fase 25: el aturdido por el trueno no hace nada
 
   // 0a. Sitios del mapa: quien ha pasado un turno completo encima de uno (sin enemigos pegados) lo toma; si era del rival, lo pierde. Se mira antes de que nadie se mueva.
   const sitiosTomados = tomarSitios(estado, bando, lineas);
@@ -624,6 +625,7 @@ export function iniciarTurno(estado, bando) {
         e.pvMax = nuevo;
       }
       lineas.push(`Tu pueblo entra en la ${EDADES[jugador.edad - 1]}.`);
+      if (jugador.edad >= 2 && jugador.edad <= 4 && !jugador.bendiciones?.some((id) => BENDICIONES[id]?.edad === jugador.edad)) jugador.bendicionPendiente = jugador.edad; // fase 25: toca elegir bendición
     }
   }
 

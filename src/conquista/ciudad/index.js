@@ -15,3 +15,4 @@ export { recursoQueRecoge, aldeanoLibre, puntos, motivoNoEntrenar, motivoNoHayOb
 export { siguienteObjetivo } from './guia.js';
 export { decidirOrden, jugarTurno } from './ia.js';
 export { avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, primeroEnPulso } from './pulso.js';
+export * from './bendiciones.js';

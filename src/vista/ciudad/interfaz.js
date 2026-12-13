@@ -18,7 +18,7 @@ import {
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
   civDe, figuraDe, vestir, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
-  MEJORAS, SITIOS, VOCAB, EDADES,
+  MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
@@ -59,7 +59,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     <div class="ci-barra">
       <div class="ci-recursos">${RECURSOS.map((r) => `<div class="ci-chip" data-acc="recurso" data-r="${r}" aria-label="${NOMBRE_RECURSO[r]}"><span class="ci-ico">${icoPng(ICONO_RECURSO[r] ?? r)}</span><b class="ci-num">0</b><span class="ci-mas"></span></div>`).join('')}</div>
       <button type="button" class="ci-redondo" data-acc="menu" aria-label="Menú">&#9776;</button>
-      <div class="ci-sub"><span data-s="turno"></span><span data-s="edad"></span><button type="button" class="ci-pob" data-acc="poblacion" aria-expanded="false" aria-label="Población"><span class="ci-ico">${icoPng('poblacion')}</span><span class="ci-pob__t">Población</span><b data-s="pob"></b></button></div>
+      <div class="ci-sub"><span data-s="turno"></span><span data-s="edad"></span><span class="ci-bends" data-s="bends"></span><button type="button" class="ci-pob" data-acc="poblacion" aria-expanded="false" aria-label="Población"><span class="ci-ico">${icoPng('poblacion')}</span><span class="ci-pob__t">Población</span><b data-s="pob"></b></button></div>
     </div>
     <div class="ci-pobmenu" hidden></div>
     <div class="ci-meta" hidden><span class="ci-meta__txt"></span><button type="button" class="ci-meta__x" data-acc="ocultar-meta" aria-label="Ocultar el objetivo">&times;</button></div>
@@ -592,6 +592,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const textoMar = mar ? ` · ${mar.bando === J ? 'Tu Maravilla' : 'Maravilla rival'}: ${mar.terminado ? `${vivo ? tiempoDe(segundosDeTurnos(mar.restante)) : `${Math.ceil(mar.restante)} turnos`}` : 'en obra'}` : '';
     q('[data-s="edad"]').textContent = (av ? `${nombreEdad(edadDe(estado, J))} · mejora: ${vivo ? `${segundosDeTurnos(av.restante)} s` : av.restante}` : nombreEdad(edadDe(estado, J))) + textoMar;
     q('[data-s="edad"]').classList.toggle('ci-mar', !!mar);
+    { // fase 25: bendiciones elegidas, como iconos pequeños junto a la era (al tocarlos, recuerdan qué dan)
+      const ids = bendicionesDeBando(estado, J), clave = ids.join(','), cont = q('[data-s="bends"]');
+      if (cont.dataset.k !== clave) { cont.dataset.k = clave; cont.innerHTML = ids.map((id) => `<button type="button" class="ci-bend" data-acc="ver-bendicion" data-id="${id}" aria-label="${BENDICIONES[id].nombre}" title="${BENDICIONES[id].nombre}" style="background-image:url('${srcDios(id)}')"></button>`).join(''); }
+    }
     vigilarMaravilla(); vigilarCerco();
     const dp = desglosePoblacionPantalla(estado, J);
     q('[data-s="pob"]').textContent = `${dp.actual} / ${dp.maxima}`;
@@ -875,6 +879,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         vista.destello(g.hacia[0], g.hacia[1]); vista.sacudir(g.hacia[0], g.hacia[1]);
       }, ms * (0.12 + 0.6 * (i / Math.max(1, golpes.length))));
     });
+    for (const x of r.sucesos.filter((y) => y.tipo === 'rayo' || y.tipo === 'trueno' || y.tipo === 'revive')) { // fase 25: bendiciones que saltan solas
+      const dios = x.tipo === 'revive' ? null : Object.keys(BENDICIONES).find((id) => (estado.jugadores[x.bando].bendiciones ?? []).includes(id) && BENDICIONES[id].efecto[x.tipo]);
+      const texto = x.tipo === 'rayo' ? `¡Rayo de ${BENDICIONES[dios]?.nombre ?? 'los dioses'}!` : x.tipo === 'trueno' ? `¡Trueno de ${BENDICIONES[dios]?.nombre ?? 'los dioses'}!` : '¡Se levanta!';
+      if (!seVe(x.fila, x.columna) && x.bando !== J) continue;
+      vista.destello(x.fila, x.columna); vista.brillo(x.fila, x.columna); vista.texto(x.fila, x.columna, texto, x.tipo === 'rayo' ? '#fff3a0' : x.tipo === 'trueno' ? '#bfe3ff' : '#d9f5b0');
+      for (const id of x.afectados ?? []) { const v = unidadPorId(estado, id) ?? null; if (v && seVe(v.fila, v.columna)) vista.destello(v.fila, v.columna); }
+      pista(x.bando === J ? `${texto} Tus dioses pelean por ti.` : `${texto} Los dioses del rival atacan.`, 2600);
+    }
     for (const x of r.sucesos.filter((y) => y.tipo === 'cae')) {
       if (!seVe(x.fila, x.columna)) continue;
       vista.texto(x.fila, x.columna, x.clase === 'edificio' ? '¡Derribado!' : '¡Cae!', '#ffd27a'); vista.destello(x.fila, x.columna);
@@ -928,6 +940,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const dt = ahora - reloj.ultimo; reloj.ultimo = ahora;
     if (estado && !el.hidden && !document.hidden) { const cm = mini.actualizar(estado, J, ahora); if (cm) (window.__costeMini ??= []).push(+cm.toFixed(2)); if (window.__costeMini?.length > 100) window.__costeMini.shift(); } else if (el.hidden) mini.ocultar();
     if (estado?.vivo && !el.hidden && !document.hidden && ahora - reloj.cuentas >= 100) { reloj.cuentas = ahora; actualizarCuentas(); } // las cuentas atrás bajan también con el reloj en pausa (se quedan quietas) o parado por un menú
+    if (estado?.vivo && !el.hidden && !estado.ganador && !reloj.bloqueado && q('.ci-modal').hidden && bendicionPendiente(estado, J)) abrirBendiciones(); // fase 25: con la partida parada tras subir de edad (o al volver a cargarla)
     if (!estado?.vivo || el.hidden || estado.ganador || reloj.vel === 'pausa' || reloj.bloqueado || !q('.ci-modal').hidden || document.hidden) return;
     reloj.acum += Math.min(dt, 120000);
     const { pulsos, resto } = pulsosQueToca(reloj.acum, msDeVel());
@@ -965,12 +978,38 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // ---------------------------------------------------------------
   // Ventanas (menú, ayuda, inicio y fin)
   // ---------------------------------------------------------------
+  // Fase 25: bendiciones. La imagen de cada dios se pide solo cuando hace falta (no va en la precarga).
+  const srcDios = (id) => `arte-comic/dioses/${id}.webp`;
+  let bendicionElegida = null;
+  function abrirBendiciones() {
+    const oferta = ofertaDe(estado, J);
+    if (!oferta.length) return;
+    bendicionElegida = null;
+    const carta = (id) => `<button type="button" class="ci-dios" data-acc="elegir-bendicion" data-id="${id}" aria-pressed="false"><img src="${srcDios(id)}" alt="" width="360" height="520" decoding="async"><b>${BENDICIONES[id].nombre}</b><span>${BENDICIONES[id].texto}</span></button>`;
+    abrirModal(`<h2>Los dioses te ofrecen su bendición</h2><p class="ci-dios__ayuda">Elige una: la otra se pierde en esta partida. Dura para siempre.</p><div class="ci-dioses">${oferta.map(carta).join('')}</div><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="confirmar-bendicion" disabled>Elige una carta</button></div>`, { cerrable: false });
+    q('.ci-modal').classList.add('ci-modal--dioses');
+    if (estado.vivo) guardado.guardar(estado); // la elección pendiente queda guardada: si se recarga ahora, se vuelve a preguntar
+  }
+  function elegirCarta(id) {
+    bendicionElegida = id;
+    for (const b of q('.ci-modal').querySelectorAll('.ci-dios')) { const si = b.dataset.id === id; b.setAttribute('aria-pressed', si ? 'true' : 'false'); b.classList.toggle('ci-dios--sel', si); }
+    const c = q('.ci-modal [data-acc="confirmar-bendicion"]'); c.disabled = false; c.textContent = `Confirmar: ${BENDICIONES[id].nombre}`;
+  }
+  function confirmarBendicion() {
+    if (!bendicionElegida) return;
+    const id = bendicionElegida; bendicionElegida = null;
+    let hechos; try { hechos = aplicar(estado, { tipo: 'bendecir', id }); } catch (e) { pista(e.message, 3600); return; }
+    q('.ci-modal').classList.remove('ci-modal--dioses'); cerrarModal();
+    const p0 = principal(estado, J); if (p0) { vista.texto(p0.fila, p0.columna, `¡${BENDICIONES[id].nombre} te bendice!`, '#ffe9a8'); vista.brillo(p0.fila, p0.columna); }
+    guardado.guardar(estado); vista.sincronizar(estado); reloj.acum = 0; refrescar();
+    return hechos;
+  }
   function abrirModal(html, { cerrable = true } = {}) {
     const m = q('.ci-modal');
     m.innerHTML = `<div class="ci-modal__caja">${cerrable ? '<button type="button" class="ci-x" data-acc="cerrar-modal" aria-label="Cerrar">&times;</button>' : ''}${html}</div>`;
     m.hidden = false;
   }
-  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; };
+  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses'); };
   function abrirMenu() {
     abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
       <div class="ci-modal__bot ci-modal__bot--col">
@@ -1232,6 +1271,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         break;
       }
       case 'cerrar-modal': cerrarModal(); break;
+      case 'elegir-bendicion': elegirCarta(b.dataset.id); break;
+      case 'confirmar-bendicion': confirmarBendicion(); break;
+      case 'ver-bendicion': pista(`${BENDICIONES[b.dataset.id].nombre}: ${BENDICIONES[b.dataset.id].texto}`, 4200); break;
       case 'ayuda-portada': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="portada">Volver</button></div>`); break;
       case 'portada': mostrarPortada(); break;
       case 'actualizar': if (estado?.vivo && !estado.ganador) guardado.guardar(estado); location.reload(); break;

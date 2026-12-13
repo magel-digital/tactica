@@ -18,7 +18,8 @@
 
 import { BANDOS, TIEMPO_REAL } from './datos.js';
 import { edificioEn, terrenoEn, actualizarVision, unidadPorId, esSoldado } from './estado.js';
-import { aplicar, pasoDeSoldados, resolverGolpes } from './acciones.js';
+import { aplicar, pasoDeSoldados, resolverGolpes, retirarUnidad } from './acciones.js';
+import { pasoDeBendiciones } from './bendiciones.js';
 import { iniciarTurno, rebrotar } from './economia.js';
 import { decidirOrden } from './ia.js';
 
@@ -74,6 +75,9 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
 
   // 1. La máquina decide (cada `cadaIA` pulsos, escalonada por bando para que no decidan en el mismo pulso).
   for (const b of ia) if ((v.pulso + BANDOS.indexOf(b)) % TIEMPO_REAL.cadaIA === 0) decidirMaquina(estado, b, sucesos);
+
+  // 1b. Fase 25: bendiciones (la máquina elige, se curan y reparan, rayo y trueno, aturdidos quietos).
+  sucesos.push(...pasoDeBendiciones(estado, v.pulso, ia, retirarUnidad));
 
   // 2. Economía y marcha.
   for (const b of orden) { if (estado.ganador) break; estado.bandoActivo = b; resumenes[b] = iniciarTurno(estado, b); }

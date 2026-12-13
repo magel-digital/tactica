@@ -11,7 +11,7 @@
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   FILAS, COLUMNAS, BANDOS, VISION, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
-  AVANCES_EDAD, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
+  AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
 import { construirMapa, construirMapaVertical } from './mapa.js';
@@ -34,7 +34,8 @@ export const otroBando = (bando) => (bando === BANDOS[0] ? BANDOS[1] : BANDOS[0]
 
 export function crearUnidad(estado, tipo, bando, [fila, columna]) {
   const st = UNIDADES[tipo].stats;
-  const u = { id: `u${estado.contador}`, tipo, bando, fila, columna, pv: st.pv, pvMax: st.pv, movido: false, actuado: false, casillasMovidas: 0, obra: null, destino: null, tarea: null, postura: null, volverA: null, carga: null, puesto: null };
+  const pv = UNIDADES[tipo].esAldeano ? st.pv : Math.round(st.pv * (1 + bonoDe(estado, bando, 'vidaPct'))); // fase 25: Vulcano
+  const u = { id: `u${estado.contador}`, tipo, bando, fila, columna, pv, pvMax: pv, movido: false, actuado: false, casillasMovidas: 0, obra: null, destino: null, tarea: null, postura: null, volverA: null, carga: null, puesto: null };
   estado.contador += 1;
   estado.unidades.push(u);
   return u;
@@ -44,7 +45,8 @@ export function crearUnidad(estado, tipo, bando, [fila, columna]) {
 export function pvMaxDe(estado, bando, tipo, nivel = null) { // `nivel`: el del muro o la puerta (fase 16: no suben solos con la edad); si no, la edad
   const base = EDIFICIOS[tipo].pv[(nivel ?? estado.jugadores[bando].edad) - 1];
   const mas = (tipo === 'empalizada' ? bonoDe(estado, bando, 'pvMuro') : 0) + (tipo === 'empalizada' || tipo === 'atalaya' || tipo === 'puerta' ? bonoDe(estado, bando, 'pvDefensas') : 0); // Muro reforzado y Gran muralla
-  return mas ? Math.round(base * (1 + mas)) : base;
+  const todo = mas + bonoDe(estado, bando, 'pvEdificios'); // fase 25: Tonatiuh
+  return todo ? Math.round(base * (1 + todo)) : base;
 }
 
 export function nuevoEdificio(estado, tipo, bando, [fila, columna], { terminado = true } = {}) {
@@ -72,7 +74,7 @@ export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = t
     bandoJugador, bandoMaquina: otroBando(bandoJugador), bandoActivo: bandoJugador, primero: bandoJugador,
     turno: 1, ganador: null, motivoFin: null,
     mapa, nodos, sitios, ...(distMinBases ? { distMinBases } : {}),
-    jugadores: Object.fromEntries(BANDOS.map((b) => [b, { recursos: { ...RECURSOS_INICIALES }, edad: 1, avance: null, cosechado: { comida: 0, madera: 0, piedra: 0, mineral: 0 }, reunion: null, mejoras: [], explorado: Array.from({ length: FILAS }, () => new Array(COLUMNAS).fill(0)), recuerdos: [], vistos: [], avisos: [] }])),
+    jugadores: Object.fromEntries(BANDOS.map((b) => [b, { recursos: { ...RECURSOS_INICIALES }, edad: 1, avance: null, cosechado: { comida: 0, madera: 0, piedra: 0, mineral: 0 }, reunion: null, mejoras: [], bendiciones: [], bendicionPendiente: null, explorado: Array.from({ length: FILAS }, () => new Array(COLUMNAS).fill(0)), recuerdos: [], vistos: [], avisos: [] }])),
     unidades: [], edificios: [], contador: 1,
     semilla: (Number(semilla) >>> 0) || 1,
     // Lo que le ha pasado a cada bando desde que empezó su último turno (ataques, derribos) y el resumen que se le enseña al empezar el siguiente.
@@ -103,6 +105,11 @@ export const statsDe = (u) => UNIDADES[u.tipo].stats;
 export function movDe(estado, u) {
   const def = UNIDADES[u.tipo];
   const base = estado?.vivo ? (def.pasos ?? (def.montada ? TIEMPO_REAL.pasosMontada : TIEMPO_REAL.pasos)) : def.stats.mov;
+  const extra = estado?.vivo && estado.jugadores?.[u.bando]?.bendiciones?.length ? bonoDe(estado, u.bando, def.esAldeano ? 'velAldeanos' : 'velSoldados') : 0; // fase 25: Amaterasu y Susanoo: un paso más cada pocos pulsos
+  if (extra > 0 && (estado.vivo.pulso + Number(String(u.id).slice(1))) % BENDICION.pasoExtraCada === 0) return movCalzadas(estado, u, base + 1);
+  return movCalzadas(estado, u, base);
+}
+function movCalzadas(estado, u, base) {
   if (!estado || !estado.jugadores?.[u.bando]?.mejoras?.length || !bonoDe(estado, u.bando, 'calzadas')) return base;
   const cerca = estado.edificios.some((e) => e.bando === u.bando && e.terminado && Math.abs(e.fila - u.fila) + Math.abs(e.columna - u.columna) <= CALZADAS.radio);
   return cerca ? base + CALZADAS.masMov : base;
@@ -111,6 +118,7 @@ export function movDe(estado, u) {
 export function bonoDe(estado, bando, clave) {
   let t = 0;
   for (const id of estado.jugadores[bando]?.mejoras ?? []) t += MEJORAS[id]?.efecto[clave] ?? 0;
+  for (const id of estado.jugadores[bando]?.bendiciones ?? []) t += BENDICIONES[id]?.efecto[clave] ?? 0; // fase 25: bendiciones de los dioses
   return t;
 }
 // Los números de una unidad con las mejoras de su bando puestas (defensa y fuerza de quien pega cuerpo a cuerpo, alcance y fuerza de los tiradores).
@@ -227,9 +235,13 @@ export function desglosePoblacion(estado, bando) {
 // ---------------------------------------------------------------
 // Edad desde la que se puede construir ese edificio: en tiempo real, la torre se levanta desde la 1.ª edad (`edadVivo`); en el modo por turnos, la de siempre.
 export const edadMinimaDe = (estado, tipo) => tipo === 'principal' ? SEGUNDA_BASE.edad : (estado?.vivo && EDIFICIOS[tipo].edadVivo ? EDIFICIOS[tipo].edadVivo : EDIFICIOS[tipo].edad);
+// Un coste con `fraccion` de descuento (nunca menos de 1 de cada recurso).
+export const rebajar = (coste, fraccion) => (fraccion ? Object.fromEntries(Object.entries(coste).map(([r, n]) => [r, Math.max(1, Math.round(n * (1 - fraccion)))])) : coste);
 // Coste y trabajo de ese edificio para ese bando (según su edad, si el edificio los tiene por edad; si no, los de siempre).
 export function costeDeEdificio(estado, bando, tipo, sobreMuro = false) {
-  const base = tipo === 'principal' ? SEGUNDA_BASE.coste : EDIFICIOS[tipo].costePorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].costePorEdad.length) - 1] ?? EDIFICIOS[tipo].coste;
+  const base0 = tipo === 'principal' ? SEGUNDA_BASE.coste : EDIFICIOS[tipo].costePorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].costePorEdad.length) - 1] ?? EDIFICIOS[tipo].coste;
+  const dd = (tipo === 'atalaya' || tipo === 'empalizada' || tipo === 'puerta') && bando ? bonoDe(estado, bando, 'descuentoDefensas') : 0; // fase 25: Minerva
+  const base = dd ? rebajar(base0, dd) : base0;
   if (!(sobreMuro && tipo === 'atalaya')) return base;
   return Object.fromEntries(Object.entries(base).map(([r, n]) => [r, Math.max(1, Math.round(n * TORRE_SOBRE_MURO.coste))])); // fase 16: la torre sobre un tramo ya tiene cimiento
 }
@@ -247,6 +259,9 @@ export function datosAtalaya(estado, bando) {
 }
 // Fase 15: lo que cuesta subir DESDE la edad `edad` (null si es la última), y la tasa del mercado de un bando (con Trueque justo).
 export const avanceDe = (edad) => AVANCES_EDAD[edad - 1] ?? null;
+// Fase 25: lo que cuesta de verdad una mejora o subir de edad para ese bando (con el descuento de Quetzalcóatl).
+export const costeDeMejora = (estado, bando, id) => rebajar(MEJORAS[id].coste, bonoDe(estado, bando, 'descuento'));
+export const costeDeAvance = (estado, bando, edad = estado.jugadores[bando].edad) => rebajar(avanceDe(edad).coste, bonoDe(estado, bando, 'descuento'));
 export const tasaMercado = (estado, bando) => MERCADO.tasa + bonoDe(estado, bando, 'trueque');
 export const recibeDelMercado = (estado, bando) => Math.floor(MERCADO.lote * tasaMercado(estado, bando) + 1e-9);
 // ¿Acepta este tipo de edificio ese recurso como entrega? (solo tiempo real; ver ENTREGA en datos.js)
@@ -285,7 +300,7 @@ export function esVisiblePara(estado, u, bando, sinNiebla = false) {
 export const sitioEn = (estado, f, c) => (estado.sitios ?? []).find((x) => x.fila === f && x.columna === c) ?? null;
 export const sitiosDe = (estado, bando, tipo) => (estado.sitios ?? []).filter((x) => x.dueno === bando && (!tipo || x.tipo === tipo));
 // Radio de vista de una cosa propia (la atalaya terminada ve más lejos: sirve para avisar).
-const radioDe = (estado, o, esEdificio) => (esEdificio ? (o.tipo === 'atalaya' && o.terminado ? VISION.atalaya + bonoDe(estado, o.bando, 'vistaAtalaya') : VISION.edificio) : VISION.unidad);
+const radioDe = (estado, o, esEdificio) => (esEdificio ? (o.tipo === 'atalaya' && o.terminado ? VISION.atalaya + bonoDe(estado, o.bando, 'vistaAtalaya') : VISION.edificio) : VISION.unidad) + bonoDe(estado, o.bando, 'vistaTodo'); // fase 25: Tezcatlipoca
 
 // ¿Cae esta casilla dentro de la vista actual de `bando`? Sin niebla, todo se ve.
 export function casillaVista(estado, bando, f, c) {

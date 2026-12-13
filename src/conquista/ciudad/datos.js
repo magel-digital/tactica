@@ -536,3 +536,44 @@ export const TIEMPO_REAL = {
   // (con la entrega a 3-4 casillas sale parecido al ritmo de antes; a 8 o más, claramente peor); `esperaMax`: pulsos que espera junto a la entrega llena antes de rendirse.
   carga: { max: 10, factor: 1.25, esperaMax: 8 },
 };
+
+// ---------------------------------------------------------------
+// Fase 25: bendiciones de los dioses. Al llegar a las edades 2, 3 y 4 cada bando elige UNA de dos bendiciones de su cultura (A: aguantar y crecer; B: pelear); la otra se pierde en esa
+// partida. El efecto es permanente desde que se elige. `efecto` usa las mismas claves que las mejoras (`bonoDe`) más: descuento (mejoras y subida de edad), descuentoDefensas (torres y muros),
+// entrenarSoldados (fracción menos de tiempo, sin redondear), vistaTodo, danoPct, vidaPct, velAldeanos, velSoldados, recogidaAldeanos (fracciones), pvEdificios, reparar, resurreccion, curaAlMatar, curaCiudad, rayo, trueno (1 = lo tiene).
+// La cultura «roma» queda lista en los datos aunque el juego aún no tenga esa civilización jugable.
+// ---------------------------------------------------------------
+const B = (cultura, edad, lado, nombre, texto, efecto) => ({ cultura, edad, lado, nombre, texto, efecto });
+export const BENDICIONES = {
+  tlaloc:           B('mexica', 2, 'A', 'Tláloc', 'Los campos dan un 25 % más de comida.', { comidaMilpaPct: 0.25 }),
+  huitzilopochtli:  B('mexica', 2, 'B', 'Huitzilopochtli', 'Tus soldados se entrenan un 30 % más rápido.', { entrenarSoldados: 0.3 }),
+  quetzalcoatl:     B('mexica', 3, 'A', 'Quetzalcóatl', 'Las mejoras y subir de edad cuestan un 25 % menos.', { descuento: 0.25 }),
+  tezcatlipoca:     B('mexica', 3, 'B', 'Tezcatlipoca', 'Todo lo tuyo ve 2 casillas más lejos y tus soldados pegan un 15 % más.', { vistaTodo: 2, danoPct: 0.15 }),
+  tonatiuh:         B('mexica', 4, 'A', 'Tonatiuh', 'Edificios y muros aguantan un 30 % más y se reparan solos poco a poco.', { pvEdificios: 0.3, reparar: 1 }),
+  mictlantecuhtli:  B('mexica', 4, 'B', 'Mictlantecuhtli', 'Cada soldado que cae cerca de tu ciudad se levanta una vez con la mitad de vida.', { resurreccion: 1 }),
+  ceres:            B('roma', 2, 'A', 'Ceres', 'Los campos dan un 25 % más de comida.', { comidaMilpaPct: 0.25 }),
+  marte:            B('roma', 2, 'B', 'Marte', 'Tus soldados se entrenan un 30 % más rápido.', { entrenarSoldados: 0.3 }),
+  minerva:          B('roma', 3, 'A', 'Minerva', 'Torres y muros cuestan un 25 % menos y las torres llegan una casilla más lejos.', { descuentoDefensas: 0.25, alcanceAtalaya: 1 }),
+  vulcano:          B('roma', 3, 'B', 'Vulcano', 'Tus soldados pegan un 15 % más y tienen un 15 % más de vida.', { danoPct: 0.15, vidaPct: 0.15 }),
+  jupiter:          B('roma', 4, 'A', 'Júpiter', 'De vez en cuando cae un rayo, solo sobre un grupo enemigo dentro de tu ciudad.', { rayo: 1 }),
+  victoria:         B('roma', 4, 'B', 'Victoria', 'Tus soldados recuperan vida al derribar a un enemigo.', { curaAlMatar: 0.3 }),
+  inari:            B('japon', 2, 'A', 'Inari', 'Los arrozales dan un 25 % más de arroz.', { comidaMilpaPct: 0.25 }),
+  hachiman:         B('japon', 2, 'B', 'Hachiman', 'Tus soldados se entrenan un 30 % más rápido.', { entrenarSoldados: 0.3 }),
+  amaterasu:        B('japon', 3, 'A', 'Amaterasu', 'Tus obreros caminan y recogen un 15 % más rápido.', { velAldeanos: 0.15, recogidaAldeanos: 0.15 }),
+  susanoo:          B('japon', 3, 'B', 'Susanoo', 'Tus soldados andan más deprisa y pegan un 15 % más.', { velSoldados: 0.15, danoPct: 0.15 }),
+  kannon:           B('japon', 4, 'A', 'Kannon', 'Tus unidades heridas se curan solas dentro de tu ciudad.', { curaCiudad: 1 }),
+  raijin:           B('japon', 4, 'B', 'Raijin', 'De vez en cuando un trueno aturde unos segundos a los enemigos cercanos a tu edificio principal.', { trueno: 1 }),
+};
+// Las dos bendiciones [A, B] (ids) de una cultura en una edad.
+export const bendicionesDe = (cultura, edad) => ['A', 'B'].map((l) => Object.keys(BENDICIONES).find((id) => BENDICIONES[id].cultura === cultura && BENDICIONES[id].edad === edad && BENDICIONES[id].lado === l)).filter(Boolean);
+// Números de las bendiciones con efecto propio. Radios en casillas desde los edificios propios terminados (ciudad) o desde el edificio principal (trueno).
+export const BENDICION = {
+  radioCiudad: 8,          // «dentro de tu ciudad» / «cerca de tu ciudad»: a esta distancia o menos de cualquier edificio propio terminado
+  rayoCada: 60,            // pulsos entre rayos (90 s a velocidad normal)
+  rayoDano: 10, rayoRadio: 1, rayoMinimo: 2, // daño a cada enemigo del grupo, radio del grupo alrededor del blanco y enemigos mínimos para que caiga
+  truenoCada: 50, truenoRadio: 7, truenoPulsos: 3, // el trueno aturde 3 pulsos (unos 4 s) a los enemigos a este radio del edificio principal
+  repararCada: 4, repararFraccion: 0.03,           // Tonatiuh: cada tantos pulsos, un 3 % de la vida máxima a cada edificio herido
+  curarCada: 3, curarFraccion: 0.06,               // Kannon: cada tantos pulsos, un 6 % de la vida máxima a cada unidad herida en la ciudad
+  mictlanFraccion: 0.5,                            // Mictlantecuhtli: vuelve con la mitad de vida
+  pasoExtraCada: 3,                                // Amaterasu y Susanoo: un paso más cada tantos pulsos (≈ +15-17 %)
+};

@@ -15,7 +15,7 @@ import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA,
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   unidadesDe, edificiosDe, principal, otroBando, rivalConocido, edificiosRivalesConocidos, esAldeano, esSoldado, esAtalaya, distancia, alcanzables, unidadEn, edificioEn, vecinos4,
-  movDe, recursosDe, puedePagar, poblacion, topePoblacion, techoPoblacion, edadDe, avanceDe, edificioPorId, azar, armaDe, statsDe, statsEfectivos, terrenoEn, rivalesVisibles, esOrilla, casillaExplorada, sitiosDe,
+  movDe, recursosDe, puedePagar, poblacion, topePoblacion, techoPoblacion, edadDe, avanceDe, costeDeAvance, costeDeMejora, edificioPorId, azar, armaDe, statsDe, statsEfectivos, terrenoEn, rivalesVisibles, esOrilla, casillaExplorada, sitiosDe,
   TablaCostes, pasoHaciaMetas
 } from './estado.js';
 import { aplicar, sitiosDeObra, motivoNoConstruir, motivoNoAvanzar, motivoNoInvestigar, objetivosDe, obrasParaAyudar } from './acciones.js';
@@ -224,7 +224,7 @@ function decidirEconomia(estado, bando) {
   const ahorraMaravilla = edad >= EDADES_JUGABLES && !estado.maravilla && soldados.length >= 4; // fase 15: en la 4.ª edad ahorra para su Maravilla
   // Ahorrar no puede durar para siempre: si falta mineral y no entra nada (el yacimiento se agotó), o ya lleva `IA.ahorroMaxTurnos` turnos ahorrando, se vuelve a gastar en tropa y mejoras.
   const p0 = perfil(estado, bando);
-  const objetivoAhorro = (queremosSubir && requisitosListos) ? paso.coste : ahorraMaravilla ? EDIFICIOS.maravilla.coste : null;
+  const objetivoAhorro = (queremosSubir && requisitosListos) ? costeDeAvance(estado, bando) : ahorraMaravilla ? EDIFICIOS.maravilla.coste : null;
   if (p0.ahorroEdad !== edad) { p0.ahorroEdad = edad; p0.ahorroDesde = null; }
   if (!objetivoAhorro) p0.ahorroDesde = null; else p0.ahorroDesde ??= estado.turno;
   const sinMineral = !!objetivoAhorro && (objetivoAhorro.mineral ?? 0) > rec.mineral && ingresosPorTurno(estado, bando).mineral <= 0;
@@ -387,7 +387,7 @@ function comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales }, 
     const casa = edificiosDe(estado, bando, m.en).find((e) => e.terminado && !motivoNoInvestigar(estado, e, id));
     if (!casa) continue;
     const reserva = soloRecogida ? IA.reservaRecogida : IA.mejoraReserva;
-    if (Object.entries(m.coste).some(([r, n]) => rec[r] < n + (r === 'mineral' ? 0 : reserva))) continue;
+    if (Object.entries(costeDeMejora(estado, bando, id)).some(([r, n]) => rec[r] < n + (r === 'mineral' ? 0 : reserva))) continue;
     return { tipo: 'investigar', edificio: casa.id, mejora: id };
   }
   return null;
