@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -348,6 +348,26 @@ export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
   if (edificio.entrena && (edificio.cola?.length ?? 0) >= ENTRENAMIENTO_COLA) return `La cola está llena (${ENTRENAMIENTO_COLA} esperando).`;
   const coste = costeDeEntrenar(tipo, reentrena);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
+  return null;
+}
+// Ascenso (v 13-22): el ascenso barato de una unidad (`reentrena` en ENTRENAMIENTO) hecho visible. Devuelve null si esa unidad no tiene ascenso para su civilización, o
+// { tipo, coste, edificio (el terminado más cercano que puede ahora, o null), motivo (null si se puede; si no, por qué no) }.
+export function ascensoDe(estado, u) {
+  if (!u || esAldeano(u)) return null;
+  const civ = civDe(estado, u.bando);
+  for (const [clave, filas] of Object.entries(ENTRENAMIENTO)) for (const f of filas) {
+    if (f.reentrena?.de !== u.tipo || (f.civ && f.civ !== civ) || (UNIDADES[f.unidad].civ && UNIDADES[f.unidad].civ !== civ)) continue;
+    const coste = f.reentrena.coste;
+    const edificios = edificiosDe(estado, u.bando, clave).filter((e) => e.terminado).sort((a, b) => distancia(a, u) - distancia(b, u));
+    if (!edificios.length) return { tipo: f.unidad, coste, edificio: null, motivo: `No tienes ${EDIFICIOS[clave].etiqueta.toLowerCase()} terminado.` };
+    let motivo = null;
+    for (const e of edificios) {
+      const m = motivoNoEntrenar(estado, e, f.unidad, true) ?? (obrerosParaEntrenar(estado, e, f.unidad, true).some((o) => o.obrero.id === u.id) ? null : 'No puede llegar hasta allí.');
+      if (!m) return { tipo: f.unidad, coste, edificio: e, motivo: null };
+      motivo ??= m;
+    }
+    return { tipo: f.unidad, coste, edificio: null, motivo };
+  }
   return null;
 }
 // Además de lo anterior, hace falta alguien que llegue: la frase de por qué no hay nadie (null si hay alguien).
