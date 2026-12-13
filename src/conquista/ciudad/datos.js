@@ -55,6 +55,11 @@ export const ETIQUETA_FUENTE = { cobre: 'Mina', oro: 'Mina', venado: 'Caza', gua
 // Órdenes que duran (fase 6): a cuántas casillas cuenta como «cercano» un soldado para darle una orden al grupo de un toque; y cuántos obreros seguidos se pueden encargar.
 export const ORDENES = { radioGrupo: 4, obrerosSeguidosMax: 5 };
 export const DESTINO = { radioEnemigo: 5, radioSeguro: 3 };
+// v 13-23: cuando se agota lo que recogía un obrero de un jugador, solo va solo a otra reserva explorada y a `lejos` casillas (a pie) o menos de un edificio propio donde entregar; si no, queda libre y se avisa.
+export const REPARTO = { lejos: 12 }; // en casillas a pie (se cuentan en horizontal + vertical: 12 son unas 8 en diagonal)
+// v 13-23: aldeanos que defienden la ciudad («¡A las armas!»): los que están a `radioCiudad` casillas o menos de un edificio propio terminado van contra el enemigo que haya dentro;
+// no persiguen fuera y, tras `esperaPulsos` sin enemigos a la vista dentro de la ciudad (unos 10 s), vuelven solos a lo que hacían.
+export const DEFENSA_CIUDAD = { radioCiudad: 8, esperaPulsos: 7 };
 export const ENTRENAMIENTO_COLA = 3;   // cuántos obreros pueden esperar dentro de un edificio de entrenamiento además del que entrena
 // Fase 14: la población máxima sale del edificio principal y de las casas, y cada edad tiene su techo (la lista va por edad: 1.ª, 2.ª, 3.ª y 4.ª).
 export const POBLACION = { principal: [8, 10, 12, 15], casa: [2, 3, 4, 5], techo: [20, 35, 50, 60] };
@@ -131,7 +136,7 @@ CIVILIZACIONES.japon = {
     mejoras: { cestos: 'Cestos de bambú', hachas: 'Hachas de hierro', acequias: 'Acequias de arrozal', cria: 'Cría selecta', escudos: 'Escudos de tablas', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Arco largo lacado', muro: 'Empalizada reforzada', braseros: 'Faroles de vigía', calzadas: 'Caminos empedrados', armadura: 'Armadura de láminas', hierbas: 'Hierbas de curación',
       sierra1: 'Sierra de arco', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de arrozal', riego: 'Canales de arrozal', muelas: 'Ruedas de piedra',
-      trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego' },
+      trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del castillo', baluarte: 'Torreón' },
   },
   // Figuras (arte-comic/japon/figuras/<tipo>-<rango>.png, preparadas con tools/preparar-figuras-japon.mjs): [tipo, rango]. El campesino alterna hombre y mujer según el número de la unidad.
   figuras: { aldeano: ['japon-campesino', 'japon-campesina'], guerrero: ['japon-lancero', 1], cazador: ['japon-arquero', 1], guerrero_obs: ['japon-lancero-hierro', 1], jaguar: ['japon-jinete', 1],
@@ -186,7 +191,7 @@ CIVILIZACIONES.nordicos = {
     mejoras: { cestos: 'Cestos de mimbre', hachas: 'Hachas de hierro', acequias: 'Zanjas de riego', cria: 'Cría selecta', escudos: 'Escudos de tilo', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Hachas de lanzar equilibradas', muro: 'Empalizada reforzada', braseros: 'Fuegos de vigía', calzadas: 'Caminos de troncos', armadura: 'Cota de malla', hierbas: 'Hierbas de curación',
       sierra1: 'Sierra de mano', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de avena', riego: 'Canales de turbera', muelas: 'Muelas de piedra',
-      trueque: 'Trueque justo', orden: 'Hermandad de guerreros', jinetes: 'Jinetes del jarl', tributo: 'Tributo', ofrenda: 'Ofrenda a los dioses', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego' },
+      trueque: 'Trueque justo', orden: 'Hermandad de guerreros', jinetes: 'Jinetes del jarl', tributo: 'Tributo', ofrenda: 'Ofrenda a los dioses', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego', guardia: 'Guardia del jarl', baluarte: 'Empalizada del salón' },
   },
   // Figuras (arte-comic/nordicos/figuras/nordicos-<nombre>-<rango>.png): [nombre, rango]. El campesino alterna hombre y mujer según el número de la unidad. Sin tiras de animación: figura fija con el saltito de siempre.
   figuras: { aldeano: ['nordicos-campesino', 'nordicos-campesina'], guerrero: ['nordicos-lancero', 1], cazador: ['nordicos-arquero', 1], guerrero_obs: ['nordicos-hachero', 1], jaguar: ['nordicos-jinete', 1],
@@ -320,6 +325,9 @@ export const BONO_ATALAYA = { alcance: 2, defensa: 2, coste: 2 };
 export const ATALAYA_DISPARO = { alcance: 3, dano: 4 };
 // Fase 14: en tiempo real el disparo depende de la edad de su dueño (la 1.ª es la torre de vigía de madera: no para sola ni a dos guerreros; la 2.ª es la de siempre).
 // `tiros`: a cuántos enemigos dispara a la vez (si falta, a uno; la de la 4.ª edad, a dos).
+// v 13-23: el edificio principal dispara solo, como las atalayas pero más flojo, una vez comprada la mejora Guardia: alcance `alcance` (+1 de Guardia) y daño de la fila de la edad anterior
+// de ATALAYA_POR_EDAD (la 1.ª repite la suya; +1 de Guardia). Baluarte suma +25 % de vida y un segundo disparo. Sin Guardia no dispara (así no cambian las partidas de antes).
+export const DEFENSA_PRINCIPAL = { alcance: 3 };
 export const ATALAYA_POR_EDAD = [{ alcance: 2, dano: 2 }, ATALAYA_DISPARO, { alcance: 4, dano: 5 }, { alcance: 5, dano: 6, tiros: 2 }];
 export const DANO_AL_CAER_ATALAYA = 3;     // quien estaba dentro de una atalaya derribada recibe esto
 export const AUMENTO_MAZA_A_OBRAS = 2;     // la maza hace el doble de daño a los edificios
@@ -588,6 +596,9 @@ export const MEJORAS = {
   ofrenda:       { nombre: 'Ofrenda de lluvia', en: 'templo', edad: 4, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { areaTlaloc: 1, alcanceTlaloc: 1 }, texto: 'Los sacerdotes de Tláloc llegan una casilla más lejos y su rayo alcanza a más enemigos.' },
   granmuralla:   { nombre: 'Gran muralla', en: 'empalizada', edad: 4, coste: { madera: 70, piedra: 90, mineral: 30 }, turnos: 3, efecto: { pvDefensas: 0.5 }, texto: 'Murallas y torres aguantan un 50 % más.' },
   flechas:       { nombre: 'Flechas de fuego', en: 'atalaya', edad: 3, coste: { madera: 50, piedra: 40, mineral: 25 }, turnos: 3, efecto: { danoAtalaya: 2 }, texto: 'Las torres hacen más daño (+2 por disparo).' },
+  // v 13-23: defensa del edificio principal (dispara solo, ver DEFENSA_PRINCIPAL).
+  guardia:       { nombre: 'Guardia', en: 'principal', edad: 1, coste: { madera: 30, piedra: 20 }, turnos: 2, efecto: { guardiaPrincipal: 1, alcancePrincipal: 1, danoPrincipal: 1 }, texto: 'El edificio principal empieza a disparar solo a los enemigos que se acercan (alcance 4).' },
+  baluarte:      { nombre: 'Baluarte', en: 'principal', edad: 3, coste: { madera: 60, piedra: 60, mineral: 20 }, turnos: 3, efecto: { pvPrincipal: 0.25, tirosPrincipal: 1 }, texto: 'El edificio principal aguanta un 25 % más y dispara a dos enemigos a la vez.' },
 };
 
 // ---------------------------------------------------------------

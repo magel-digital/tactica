@@ -14,10 +14,10 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
+  ORDENES, DEFENSA_CIUDAD, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
 } from './datos.js';
 import {
-  alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, esAtalaya,
+  alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, combatiente, esAtalaya,
   recursosDe, puedePagar, edadDe, otroBando, edificiosDe, unidadesDe, nuevoEdificio, principal, distancia, caminoHasta, pasoHaciaMetas,
   esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, costeDeMejora, costeDeAvance, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
@@ -193,7 +193,7 @@ export function obrasParaAyudar(estado, u) {
 // A quién puede atacar un soldado: [{ clase, id, fila, columna, desdeAqui, desde }] donde «desde» es la casilla desde la que atacaría.
 // Solo cuentan las unidades rivales que se ven (una escondida en el bosque no se puede atacar hasta que alguien se pegue a ella) y los edificios rivales.
 export function objetivosDe(estado, u) {
-  if (!esSoldado(u) || noPelea(u) || u.actuado) return [];
+  if (!combatiente(u) || noPelea(u) || u.actuado) return [];
   const candidatos = [
     ...unidadesDe(estado, otroBando(u.bando)).filter((x) => esVisiblePara(estado, x, u.bando)).map((x) => ({ clase: 'unidad', id: x.id, fila: x.fila, columna: x.columna })),
     ...estado.edificios.filter((e) => e.bando === otroBando(u.bando) && edificioVisiblePara(estado, e, u.bando)).map((e) => ({ clase: 'edificio', id: e.id, fila: e.fila, columna: e.columna })),
@@ -502,13 +502,78 @@ function acercarse(estado, u, metas) {
   return moverA(estado, u, paso[0], paso[1]);
 }
 
+// ---------------------------------------------------------------
+// v 13-23: aldeanos que defienden la ciudad. `u.lucha` = { ultimo (pulso con enemigos a la vista), ciudad (sale de «¡A las armas!»), vuelta (lo que hacía) }.
+// ---------------------------------------------------------------
+const pulsoDe = (estado) => estado.vivo?.pulso ?? 0;
+export const enCiudad = (estado, bando, o, radio = DEFENSA_CIUDAD.radioCiudad) => estado.edificios.some((e) => e.bando === bando && e.terminado && distancia(e, o) <= radio);
+// Enemigos (unidades que se ven) dentro de la ciudad de `bando`, el más cercano al edificio principal primero.
+export function enemigosEnCiudad(estado, bando) {
+  const p = estado.edificios.find((e) => e.bando === bando && e.tipo === 'principal');
+  return estado.unidades.filter((x) => x.bando !== bando && esVisiblePara(estado, x, bando) && enCiudad(estado, bando, x))
+    .sort((a, b) => (p ? distancia(a, p) - distancia(b, p) : 0) || a.pv - b.pv || a.id.localeCompare(b.id));
+}
+function armarse(estado, u, ciudad) {
+  if (u.lucha) { if (ciudad) u.lucha.ciudad = true; u.lucha.ultimo = pulsoDe(estado); return; }
+  const trabaja = !!(recursoQueRecoge(estado, u) || u.tarea || u.campo);
+  u.lucha = { ultimo: pulsoDe(estado), ciudad, vuelta: { puesto: trabaja ? [u.fila, u.columna] : null, tarea: u.tarea ?? null, obra: u.obra ?? null, repara: u.repara ?? null } };
+  u.obra = null; u.repara = null; u.postura = null; u.volverA = null; if (u.cadena) u.cadena = null;
+}
+// Termina la pelea de un aldeano: se acuerda de su tarea y vuelve a ella.
+export function desarmar(estado, u) {
+  const v = u.lucha?.vuelta; u.lucha = null;
+  u.destino = null; u.postura = null;
+  if (!v) return;
+  if (v.obra && estado.edificios.some((e) => e.id === v.obra && !e.terminado)) u.obra = v.obra;
+  else if (v.repara && edificioPorId(estado, v.repara)) u.repara = v.repara;
+  else if (v.puesto) { u.tarea = v.tarea ?? u.tarea; if (u.fila !== v.puesto[0] || u.columna !== v.puesto[1]) u.destino = { tipo: 'ir', fila: v.puesto[0], columna: v.puesto[1], metas: [[v.puesto[0], v.puesto[1]]] }; }
+}
+// Un paso por pulso de los aldeanos en pelea: los de «¡A las armas!» eligen enemigo dentro de la ciudad, no salen de ella, y todos vuelven a lo suyo tras `esperaPulsos` sin enemigos.
+export function pasoDeDefensaCiudad(estado, bando) {
+  const ahora = pulsoDe(estado);
+  const enemigos = enemigosEnCiudad(estado, bando);
+  for (const u of unidadesDe(estado, bando).filter((x) => esAldeano(x) && x.lucha)) {
+    const l = u.lucha;
+    if (l.ciudad) {
+      const d = u.destino?.tipo === 'perseguir' ? u.destino.objetivo : null;
+      const vivo = d && d.clase === 'unidad' && enemigos.some((x) => x.id === d.id);
+      if (!vivo) { // su enemigo cayó o salió de la ciudad: otro de dentro, el más cercano a él
+        u.destino = null;
+        const otro = enemigos.slice().sort((a, b) => distancia(a, u) - distancia(b, u))[0];
+        if (otro) u.destino = { tipo: 'perseguir', objetivo: { clase: 'unidad', id: otro.id }, metas: [] };
+      }
+      if (!enCiudad(estado, bando, u, DEFENSA_CIUDAD.radioCiudad + 1)) { desarmar(estado, u); continue; } // no persigue fuera
+    }
+    if (enemigos.length || u.destino?.tipo === 'perseguir') l.ultimo = ahora;
+    else if (ahora - l.ultimo >= DEFENSA_CIUDAD.esperaPulsos) desarmar(estado, u);
+  }
+}
+function alasArmas(estado) {
+  const bando = estado.bandoActivo;
+  if (!estado.vivo) falla('Esto solo vale en tiempo real.');
+  if (!enemigosEnCiudad(estado, bando).length) falla('No hay enemigos dentro de la ciudad.');
+  const gente = unidadesDe(estado, bando).filter((u) => esAldeano(u) && enCiudad(estado, bando, u));
+  if (!gente.length) falla('No hay obreros dentro de la ciudad.');
+  for (const u of gente) armarse(estado, u, true);
+  pasoDeDefensaCiudad(estado, bando);
+  return gente.map((u) => ({ tipo: 'destino', unidad: u.id, bando }));
+}
+function volverAlTrabajo(estado) {
+  const bando = estado.bandoActivo;
+  const gente = unidadesDe(estado, bando).filter((u) => u.lucha);
+  if (!gente.length) falla('Nadie está peleando.');
+  for (const u of gente) desarmar(estado, u);
+  return gente.map((u) => ({ tipo: 'destino', unidad: u.id, bando }));
+}
+
 // Atacar a un objetivo y seguir persiguiéndolo cada turno hasta que caiga o se dé otra orden.
 function perseguir(estado, u, orden) {
-  if (!esSoldado(u)) falla('Los obreros no atacan.');
+  if (!esSoldado(u) && !estado.vivo) falla('Los obreros no atacan.');
   if (noPelea(u)) falla('El sacerdote no pelea: cura a quien tiene cerca.');
   if (u.actuado) falla(`${nombreU(u)} ya ha actuado este turno.`);
   const o = orden.objetivo;
   if (!o || !objetivoVivo(estado, u, o)) falla('Ese objetivo no se puede atacar.');
+  if (!esSoldado(u)) armarse(estado, u, false); // v 13-23: un obrero al que mandas atacar pelea con lo suyo (poco) y luego vuelve a lo que hacía
   return ejecutarLarga(estado, u, { tipo: 'perseguir', objetivo: { clase: o.clase, id: o.id }, metas: [] });
 }
 
@@ -587,7 +652,7 @@ function hacerLaLarga(estado, u, sucesos, lineas, intentos = null) {
 // Al empezar el turno de `bando`: sus soldados con orden larga o en postura de defensa hacen lo suyo. Devuelve los sucesos (para animar).
 function ordenesLargas(estado, bando) {
   const sucesos = [], lineas = [];
-  for (const u of unidadesDe(estado, bando).filter((x) => esSoldado(x) && ((x.destino && ['perseguir', 'amover'].includes(x.destino.tipo)) || x.postura))) {
+  for (const u of unidadesDe(estado, bando).filter((x) => combatiente(x) && ((x.destino && ['perseguir', 'amover'].includes(x.destino.tipo)) || x.postura))) {
     if (estado.ganador) break;
     if (!unidadPorId(estado, u.id)) continue;
     const antes = sucesos.length;
@@ -605,7 +670,7 @@ function ordenesLargas(estado, bando) {
 // Los soldados de `bando` con orden larga, o quietos (que se defienden solos de lo que les llegue a tiro) dan su paso y apuntan los golpes que pueden dar.
 // Entre soldados del mismo bando va primero el de número más bajo. `intentos` recoge los golpes: { unidad, objetivo }.
 export function pasoDeSoldados(estado, bando, intentos, sucesos, lineas = []) {
-  const soldados = unidadesDe(estado, bando).filter((x) => esSoldado(x)).sort((a, b) => (Number(a.id.slice(1)) - Number(b.id.slice(1))));
+  const soldados = unidadesDe(estado, bando).filter((x) => combatiente(x)).sort((a, b) => (Number(a.id.slice(1)) - Number(b.id.slice(1))));
   for (const u of soldados) { // la recarga baja un pulso; el primer golpe de cada unidad se reparte por su número para que no peguen todos a la vez
     if (u.espera === undefined) u.espera = Number(u.id.slice(1)) % TIEMPO_REAL.cadenciaGolpe;
     else if (u.espera > 0) u.espera -= 1;
@@ -924,6 +989,8 @@ function aplicarOrden(estado, orden) {
     case 'perseguir': return perseguir(estado, propia(estado, orden.unidad), orden);
     case 'amover': return atacarMover(estado, propia(estado, orden.unidad), orden);
     case 'defender': return defender(estado, propia(estado, orden.unidad));
+    case 'armas': return alasArmas(estado); // v 13-23
+    case 'trabajo': return volverAlTrabajo(estado); // v 13-23
     case 'grupo': return darAlGrupo(estado, orden);
     case 'rendirse': return rendirse(estado);
     case 'avanzar': return avanzar(estado);

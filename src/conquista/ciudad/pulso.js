@@ -18,7 +18,7 @@
 
 import { BANDOS, TIEMPO_REAL } from './datos.js';
 import { edificioEn, terrenoEn, actualizarVision, unidadPorId, esSoldado } from './estado.js';
-import { aplicar, pasoDeSoldados, resolverGolpes, retirarUnidad } from './acciones.js';
+import { aplicar, pasoDeSoldados, resolverGolpes, retirarUnidad, pasoDeDefensaCiudad } from './acciones.js';
 import { pasoDeBendiciones } from './bendiciones.js';
 import { iniciarTurno, rebrotar } from './economia.js';
 import { decidirOrden } from './ia.js';
@@ -67,6 +67,7 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
   const sucesos = [], resumenes = {};
   if (estado.ganador) return { pulso: v.pulso, sucesos, resumenes, movimientos: [], bajas: 0 };
   v.pulso += 1;
+  v.ia = [...ia]; // v 13-23: qué bandos mueve la máquina (los demás son de un jugador: sus obreros no se van lejos solos)
   for (const u of estado.unidades) if (u.descubierto > 0) u.descubierto -= 1; // fase 28: el sigilo del ninja que atacó vuelve poco a poco
   const primero = primeroEnPulso(v.pulso);
   v.primeroDe = primero;
@@ -82,6 +83,9 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
 
   // 2. Economía y marcha.
   for (const b of orden) { if (estado.ganador) break; estado.bandoActivo = b; resumenes[b] = iniciarTurno(estado, b); }
+
+  // 2b. v 13-23: los aldeanos mandados a defender la ciudad eligen enemigo, no salen de ella y vuelven a lo suyo cuando acaba.
+  for (const b of orden) pasoDeDefensaCiudad(estado, b);
 
   // 3. Soldados y 4. golpes a la vez.
   const intentos = [];

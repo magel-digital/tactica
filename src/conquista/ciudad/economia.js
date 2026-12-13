@@ -10,11 +10,11 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
-  unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
-  recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, obreroDeCampo, topeDeCorral,
+  casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
+  recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, datosPrincipal, obreroDeCampo, topeDeCorral,
 } from './estado.js';
 
 import { planDeMejoraMuro } from './muro.js';
@@ -116,7 +116,7 @@ function volverAlPuesto(estado, u, lineas) {
       return;
     }
   }
-  if (u.tarea && !buscarSiguienteReserva(estado, u, u.tarea, lineas)) u.tarea = null;
+  if (u.tarea && !buscarSiguienteReserva(estado, u, u.tarea, lineas, limitaReparto(estado, u.bando))) { if (motivoSinReserva === 'lejos') lejosPulso.push(u.tarea); u.tarea = null; }
 }
 
 // Un paso de quien lleva su carga: camina hacia el edificio y, al quedar pegado a él, entrega (devuelve { recurso, n }) y se vuelve a su puesto. null si aún no ha entregado.
@@ -423,13 +423,21 @@ function darPasoDeDestino(estado, u, lineas) {
 }
 export const darPasoDestino = darPasoDeDestino;
 
+// v 13-23: ¿se le pone límite de distancia a quien busca otra reserva? Solo a los jugadores (no a la máquina que mueve ese bando) en tiempo real.
+const limitaReparto = (estado, bando) => !!estado.vivo && !(estado.vivo.ia ?? []).includes(bando);
 // Cuando se agota lo que recogía, busca la reserva más cercana del mismo tipo, segura y alcanzable, y manda allí a la unidad. true si encontró una.
-function buscarSiguienteReserva(estado, u, fuente, lineas) {
+// v 13-23: con `limitar` (solo obreros de un jugador, en tiempo real) la reserva tiene que estar explorada y a `REPARTO.lejos` casillas o menos de un edificio propio que acepte lo que da;
+// si hay reservas pero todas quedan más lejos, no va (la unidad se queda libre) y `motivoSinReserva` queda en 'lejos' para avisar al jugador. La máquina no limita.
+let motivoSinReserva = null, lejosPulso = []; // lejosPulso: de qué fuente se quedó sin trabajo cada obrero en este pulso (se avisa junto, una vez)
+function buscarSiguienteReserva(estado, u, fuente, lineas, limitar = false) {
+  motivoSinReserva = null;
   const { coste } = alcanzables(estado, u, 60);
-  let mejor = null;
+  let mejor = null, hayLejos = false;
   for (const n of estado.nodos.filter((x) => x.cantidad > 0 && grupoDe(x.fuente) === grupoDe(fuente))) {
     if (FUENTES_YACIMIENTO.includes(n.fuente) && !tieneMina(estado, u.bando, n)) continue;
     if (rivalesVisibles(estado, u.bando).some((x) => esSoldado(x) && distancia(x, n) <= DESTINO.radioSeguro)) continue;
+    if (limitar && (!casillaExplorada(estado, u.bando, n.fila, n.columna)
+      || !estado.edificios.some((e) => e.bando === u.bando && e.terminado && aceptaEntrega(e.tipo, n.tipo, n.fuente) && distancia(e, n) <= REPARTO.lejos))) { hayLejos = true; continue; }
     for (const [f, c] of [[n.fila, n.columna], ...vecinos4(n.fila, n.columna)]) {
       if (!pisableMeta(estado, f, c) || !coste.has(`${f},${c}`)) continue;
       if (unidadEn(estado, f, c) && !(f === u.fila && c === u.columna)) continue;
@@ -438,7 +446,7 @@ function buscarSiguienteReserva(estado, u, fuente, lineas) {
       if (!mejor || g < mejor.g) mejor = { g, f, c };
     }
   }
-  if (!mejor) return false;
+  if (!mejor) { if (hayLejos) motivoSinReserva = 'lejos'; return false; }
   u.destino = { tipo: 'ir', fila: mejor.f, columna: mejor.c, metas: [[mejor.f, mejor.c]] };
   if (!(mejor.f === u.fila && mejor.c === u.columna)) darPasoDeDestino(estado, u, lineas);
   return true;
@@ -521,6 +529,7 @@ function tomarSitios(estado, bando, lineas) {
 export function iniciarTurno(estado, bando) {
   const entra = Object.fromEntries(RECURSOS.map((r) => [r, 0]));
   const lineas = [];
+  lejosPulso = [];
   // Fase 12 (tiempo real): un pulso vale 1/pulsosPorTurno de turno. `k` es esa fracción (1 en el modo por turnos) y `porPulso` reparte una cifra por turno
   // en cantidades enteras: guarda el resto en `dueno[clave]` y entrega el entero cuando se completa (así los recursos siempre son números enteros).
   const vivo = !!estado.vivo, k = vivo ? 1 / TIEMPO_REAL.pulsosPorTurno : 1;
@@ -578,7 +587,7 @@ export function iniciarTurno(estado, bando) {
   if (vivo) pasoDeReparacion(estado, bando, propias, lineas);
 
   // 2. Recolección: cada unidad junto a una fuente produce sola. Las reservas se agotan (el bosque y la cantera vaciados pasan a llano; la pesca no se agota).
-  const agotadas = [], sinReserva = [];
+  const agotadas = [], sinReserva = [], lejos = lejosPulso;
   const agotar = (u, r) => { // la reserva se vacía: el bosque y la cantera pasan a llano y se apunta cuándo, para que renazca
     if (['bosque', 'cantera'].includes(r.fuente) && terrenoEn(estado, r.nodo.fila, r.nodo.columna) !== '.') ponerTerreno(estado, r.nodo.fila, r.nodo.columna, '.');
     agotadas.push(r.fuente); r.nodo.agotadoEn = estado.turno;
@@ -621,7 +630,7 @@ export function iniciarTurno(estado, bando) {
       const e = edificioDeEntrega(estado, u, u.carga.recurso);
       if (e) { u.puesto = [u.fila, u.columna]; u.destino = { tipo: 'entregar', edificio: e.id, fila: e.fila, columna: e.columna, metas: [], espera: 0 }; return; }
     }
-    if (agotada && !buscarSiguienteReserva(estado, u, r.fuente, lineas)) { u.tarea = null; sinReserva.push(r.fuente); }
+    if (agotada && !buscarSiguienteReserva(estado, u, r.fuente, lineas, limitaReparto(estado, bando))) { u.tarea = null; (motivoSinReserva === 'lejos' ? lejos : sinReserva).push(r.fuente); }
   };
   for (const u of propias) {
     if (vivo) { cosechaViva(u); continue; }
@@ -638,7 +647,7 @@ export function iniciarTurno(estado, bando) {
   }
   if (agotadas.length) {
     const nombre = { bosque: 'madera', cantera: 'piedra', silvestre: 'comida', venado: 'caza', guajolote: 'caza', yacimiento: VOCAB.yacimiento, cobre: 'cobre', oro: 'oro' };
-    lineas.push(`Se ha agotado ${agotadas.length === 1 ? 'una reserva' : `${agotadas.length} reservas`} de ${[...new Set(agotadas.map((t) => nombre[t]))].join(' y ')}: ${sinReserva.length ? 'no queda otra del mismo tipo: hay gente libre.' : 'sigue solo hacia la siguiente.'}`);
+    lineas.push(`Se ha agotado ${agotadas.length === 1 ? 'una reserva' : `${agotadas.length} reservas`} de ${[...new Set(agotadas.map((t) => nombre[t]))].join(' y ')}: ${sinReserva.length ? 'no queda otra del mismo tipo: hay gente libre.' : lejos.length ? 'las que quedan están lejos.' : 'sigue solo hacia la siguiente.'}`);
   }
 
   // 3. Campos, chinampas y corrales terminados: comida fija, sin obrero.
@@ -666,7 +675,7 @@ export function iniciarTurno(estado, bando) {
     if (!jugador.mejoras.includes(id)) jugador.mejoras.push(id);
     mejorasListas.push(id);
     lineas.push(`Mejora lista: ${MEJORAS[id].nombre}.`);
-    for (const tipo of ['empalizada', 'atalaya', 'puerta']) for (const m of edificiosDe(estado, bando, tipo)) { const nuevo = pvMaxDe(estado, bando, tipo, m.nivel ?? null); if (nuevo !== m.pvMax && (tipo === 'empalizada' || m.terminado)) { m.pv += nuevo - m.pvMax; m.pvMax = nuevo; } } // el Muro reforzado y la Gran muralla alcanzan también a lo ya hecho
+    for (const tipo of ['empalizada', 'atalaya', 'puerta', 'principal']) for (const m of edificiosDe(estado, bando, tipo)) { const nuevo = pvMaxDe(estado, bando, tipo, m.nivel ?? null); if (nuevo !== m.pvMax && (tipo === 'empalizada' || m.terminado)) { m.pv += nuevo - m.pvMax; m.pvMax = nuevo; } } // el Muro reforzado y la Gran muralla alcanzan también a lo ya hecho
   }
 
   // 3a. Toda la muralla de una vez: los tramos que esperaban recursos para subir de nivel se cobran en cuanto se puede (avisa una vez de que esperan).
@@ -766,6 +775,29 @@ export function iniciarTurno(estado, bando) {
     else { lineas.push(`Tu atalaya ha disparado a ${nombre} enemigo (−${disparo.dano}).`); estado.registro[blanco.bando].push(`Un ${nombre} recibió ${disparo.dano} de daño de una atalaya enemiga.`); }
     disparos.push({ desde: [t.fila, t.columna], hacia: [blanco.fila, blanco.columna] });
     }
+  }
+
+  // 6b. v 13-23 (solo tiempo real): el edificio principal terminado también dispara solo, más flojo que una atalaya (ver datosPrincipal): a los enemigos visibles a su alcance, el más débil primero.
+  if (vivo) for (const t of edificiosDe(estado, bando, 'principal').filter((x) => x.terminado)) {
+    t.espera = Math.max(0, (t.espera ?? 0) - 1);
+    if (t.espera > 0) continue;
+    const disparo = datosPrincipal(estado, bando);
+    if (!disparo) continue;
+    const blancos = estado.unidades.filter((x) => x.bando !== bando && distancia(x, t) <= disparo.alcance && esVisiblePara(estado, x, bando)).sort((a, b) => a.pv - b.pv);
+    if (!blancos.length) continue;
+    t.espera = TIEMPO_REAL.cadenciaAtalaya;
+    for (const blanco of blancos.slice(0, disparo.tiros)) {
+      blanco.pv -= disparo.dano;
+      const nombre = UNIDADES[blanco.tipo].nombre.toLowerCase();
+      if (blanco.pv <= 0) { estado.unidades = estado.unidades.filter((x) => x.id !== blanco.id); lineas.push(`Tu edificio principal ha derribado a ${nombre} enemigo.`); estado.registro[blanco.bando].push(`Un ${nombre} cayó bajo los disparos del edificio principal enemigo.`); }
+      else { lineas.push(`Tu edificio principal ha disparado a ${nombre} enemigo (−${disparo.dano}).`); estado.registro[blanco.bando].push(`Un ${nombre} recibió ${disparo.dano} de daño del edificio principal enemigo.`); }
+      disparos.push({ desde: [t.fila, t.columna], hacia: [blanco.fila, blanco.columna], principal: true });
+    }
+  }
+
+  if (lejosPulso.length) { // v 13-23: no se van lejos solos; se avisa una vez por cada tanda que se queda sin trabajo
+    const que = { bosque: 'la madera', cantera: 'la piedra', silvestre: 'la comida', venado: 'la caza', guajolote: 'la caza', yacimiento: VOCAB.yacimiento, cobre: 'el cobre', oro: 'el oro' };
+    for (const f of [...new Set(lejosPulso)]) { const n = lejosPulso.filter((x) => x === f).length; lineas.push(`Se acabó ${que[f] ?? 'lo que había'} cerca: ${n === 1 ? '1 aldeano sin trabajo' : `${n} aldeanos sin trabajo`}.`); }
   }
 
   return { bando, turno: estado.turno, entra, lineas, disparos, atacado: estado.registro[bando].splice(0), edadNueva, sitios: sitiosTomados, mejoras: mejorasListas, recogidas };

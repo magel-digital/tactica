@@ -184,6 +184,11 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
       const AVANCE_EDAD = R.avanceDe(pob.edad);
       P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(R.costeDeAvance(estado, J))} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
     }
+    if (estado.vivo) { // v 13-23: obreros que defienden la ciudad (los de dentro, contra los enemigos de dentro) y vuelta al trabajo
+      const peleando = estado.unidades.some((u) => u.bando === J && u.lucha), hay = R.enemigosEnCiudad(estado, J).length > 0;
+      if (peleando) P({ acc: 'trabajo', datos: {}, titulo: 'Volver al trabajo', sub: 'los obreros dejan de pelear', motivo: '', icono: { tipo: 'glifo', valor: '⛏' }, info: 'Los obreros que pelean vuelven a lo que hacían.' });
+      else (hay ? P : M)({ acc: 'armas', datos: {}, titulo: '¡A las armas!', sub: 'los obreros de dentro pelean', motivo: hay ? '' : 'No hay enemigos dentro de la ciudad.', icono: { tipo: 'glifo', valor: '⚔' }, info: 'Los obreros que están en la ciudad van contra el enemigo que haya dentro, sin salir. Pegan poco: sirven para ayudar. Vuelven solos a lo suyo al acabar.' });
+    }
     P({ acc: 'reunion', datos: {}, titulo: pob.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: 'adónde van los nuevos', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una reserva o una casilla: los obreros nuevos irán allí.' });
   }
   if (e.tipo === 'empalizada' || e.tipo === 'puerta') { // fase 16: torre y puerta sobre un tramo, y mejora del muro (no es automática: se encarga, cuesta y tarda)

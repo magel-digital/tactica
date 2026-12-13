@@ -10,7 +10,7 @@
 
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
-  FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
+  FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, DEFENSA_PRINCIPAL, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
   AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, IA, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
@@ -45,7 +45,7 @@ export function crearUnidad(estado, tipo, bando, [fila, columna]) {
 export function pvMaxDe(estado, bando, tipo, nivel = null) { // `nivel`: el del muro o la puerta (fase 16: no suben solos con la edad); si no, la edad
   const base = EDIFICIOS[tipo].pv[(nivel ?? estado.jugadores[bando].edad) - 1];
   const mas = (tipo === 'empalizada' ? bonoDe(estado, bando, 'pvMuro') : 0) + (tipo === 'empalizada' || tipo === 'atalaya' || tipo === 'puerta' ? bonoDe(estado, bando, 'pvDefensas') : 0); // Muro reforzado y Gran muralla
-  const todo = mas + bonoDe(estado, bando, 'pvEdificios'); // fase 25: Tonatiuh
+  const todo = mas + (tipo === 'principal' ? bonoDe(estado, bando, 'pvPrincipal') : 0) + bonoDe(estado, bando, 'pvEdificios'); // v 13-23: Baluarte // fase 25: Tonatiuh
   return todo ? Math.round(base * (1 + todo)) : base;
 }
 
@@ -260,6 +260,14 @@ export function datosAtalaya(estado, bando) {
   const extra = bonoDe(estado, bando, 'danoAtalaya'); // Flechas de fuego
   return extra ? { ...base, dano: base.dano + extra } : base;
 }
+// v 13-23: disparo del edificio principal (null si no tiene Guardia): alcance fijo y el daño de la fila de la edad anterior de las atalayas (mín. la 1.ª), más lo que den Guardia y Baluarte.
+export function datosPrincipal(estado, bando) {
+  if (!bonoDe(estado, bando, 'guardiaPrincipal')) return null; // sin la mejora Guardia no dispara
+  const fila = ATALAYA_POR_EDAD[Math.max(0, Math.min(edadDe(estado, bando), ATALAYA_POR_EDAD.length) - 2)];
+  return { alcance: DEFENSA_PRINCIPAL.alcance + bonoDe(estado, bando, 'alcancePrincipal'), dano: fila.dano + bonoDe(estado, bando, 'danoPrincipal'), tiros: 1 + bonoDe(estado, bando, 'tirosPrincipal') };
+}
+// v 13-23: un aldeano que ha sido mandado a pelear (`lucha`) cuenta como combatiente mientras dure.
+export const combatiente = (u) => !!u && (!UNIDADES[u.tipo].esAldeano || !!u.lucha);
 // Fase 15: lo que cuesta subir DESDE la edad `edad` (null si es la última), y la tasa del mercado de un bando (con Trueque justo).
 export const avanceDe = (edad) => AVANCES_EDAD[edad - 1] ?? null;
 // Fase 25: lo que cuesta de verdad una mejora o subir de edad para ese bando (con el descuento de Quetzalcóatl).

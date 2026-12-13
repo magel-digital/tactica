@@ -67,7 +67,7 @@ export function distanciasDe(estado, u) {
 
 // ¿Llega el atacante al objetivo desde donde está? objetivo: { clase: 'unidad' | 'edificio', id }.
 export function enAlcance(estado, atacante, objetivo) {
-  if (esAldeano(atacante) || UNIDADES[atacante.tipo].noPelea) return false;
+  if ((esAldeano(atacante) && !atacante.lucha) || UNIDADES[atacante.tipo].noPelea) return false; // v 13-23: el obrero mandado a pelear (`lucha`) sí pega
   // Fase 20 (lag): antes se montaba la partida de batalla con TODAS las unidades para cada pareja (atacante, objetivo). El alcance solo mira el mapa y esas dos piezas.
   const ua = unidadPorId(estado, atacante.id);
   const a = ua ? aUnidadDeBatalla(estado, ua) : null;
@@ -100,7 +100,7 @@ export function mapaDeBatalla(estado) {
 // Los edificios del rival y las unidades rivales que el atacante VE son objetivo; una unidad escondida en el bosque, no (hasta que alguien se pegue a ella).
 // Ojo: la visibilidad se mira con el atacante donde está; si se acerca para atacar, el que mueve ya la verá al llegar pegado (ver acciones.js).
 export function esObjetivoValido(estado, atacante, objetivo) {
-  if (esAldeano(atacante) || UNIDADES[atacante.tipo].noPelea) return false;
+  if ((esAldeano(atacante) && !atacante.lucha) || UNIDADES[atacante.tipo].noPelea) return false; // v 13-23: el obrero mandado a pelear (`lucha`) sí pega
   if (objetivo.clase === 'edificio') {
     const e = edificioPorId(estado, objetivo.id);
     return !!e && !!e.bando && e.bando !== atacante.bando && edificioVisiblePara(estado, e, atacante.bando);

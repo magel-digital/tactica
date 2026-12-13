@@ -7,7 +7,7 @@ export * from './datos.js';
 export * from './estado.js';
 export { vestir, trajeActual, figuraDe } from './traje.js';
 export { crearGuardado, motivoInvalido, descripcionPartida } from './guardado.js';
-export { devolucionDeDesmantelar, motivoNoDesmantelar } from './acciones.js';
+export { devolucionDeDesmantelar, motivoNoDesmantelar, enemigosEnCiudad, enCiudad } from './acciones.js';
 export { ascensoDe } from './economia.js';
 export { motivoNoReparar, costeReparacionMadera, golpeadoHace } from './economia.js';
 export { aplicar, libresDe, motivoNoSolar, sitiosDeObra, obrasParaAyudar, objetivosDe, motivoNoConstruir, motivoNoAvanzar, motivoNoComerciar, motivoNoInvestigar, pendientesDe, soldadosCercanos, obreroParaObra } from './acciones.js';

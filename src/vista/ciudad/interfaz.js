@@ -16,7 +16,7 @@ import {
   soldadosCercanos, seleccionarSoldados, turnosDeMarcha, obreroDeCampo, topeDeCorral, crearPartida, crearGuardado, descripcionPartida, aplicar, decidirOrden, sitiosDeObra, motivoNoSolar, obrasParaAyudar, objetivosDe, pendientesDe,
   motivoNoConstruir, planearMuro, motivoNoAvanzar, motivoNoEntrenar, motivoNoHayObrero, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, motivoNoReclutar, recursoQueRecoge, ingresosPorTurno, costeTexto,
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
-  avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
+  avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL, enemigosEnCiudad, enCiudad,
   civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
@@ -46,6 +46,7 @@ const ayuda = () => `
 <p><b>Defensa.</b> Las empalizadas cierran el paso a todos, también a los tuyos: para salir pon una Puerta (tu gente pasa por ella; el rival tiene que derribarla). La torre y la puerta se pueden poner sobre un tramo tuyo ya hecho. Las atalayas disparan solas al enemigo que tengan a tiro.</p>
 <p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada minuto. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
 <p><b>Tu gente.</b> Toca a un obrero y luego una casilla azul para moverlo. Pegado a un recurso, lo recoge solo sin parar, y si se agota va solo al siguiente del mismo tipo. Si tocas una casilla lejana, camina solo hasta allí. Desde la tarjeta puede construir.</p>
+<p><b>Defender la ciudad.</b> Tus obreros pegan poco, pero ayudan: elige un obrero y toca a un enemigo para que lo ataque. Si entran en tu ciudad, pulsa «¡A las armas!» (junto al aviso «¡Te atacan!» o en el edificio principal) y los obreros de dentro irán contra el enemigo sin salir de ella; luego vuelven solos a lo que hacían, o pulsa «Volver al trabajo». Con la mejora «Guardia» (en el edificio principal) este dispara solo a quien se acerca; «Baluarte» le da más vida y un segundo disparo. Si se agota una reserva y las demás quedan lejos, tus obreros no se van solos: se quedan sin trabajo y te avisa.</p>
 <p><b>Curar y reparar.</b> Un soldado herido que lleva un rato sin pelear y está dentro de tu ciudad se cura solo, despacio (el doble pegado al edificio principal o al templo). Fuera de la ciudad cura el sanador, que se entrena en el templo menor desde la 3.ª edad (el triple a quien no pelea). Para reparar un edificio dañado toca un obrero y después el edificio, o pulsa «Reparar» en su tarjeta: gasta algo de madera. Con «Desmantelar» deshaces un edificio tuyo y recuperas la mitad de lo que costó, menos si está dañado (no vale para el principal ni mientras lo golpean).</p>
 <p><b>Ascender.</b> Toca un soldado: si tiene una clase mejor, el botón «Ascender» lo manda al edificio y paga solo la parte proporcional (menos que una unidad nueva). Con varios elegidos, asciende a todos los que se pueda pagar.</p>
 <p><b>Bosque.</b> Quien está dentro de un bosque no se ve desde más de una casilla. Tu gente escondida lleva el rótulo «Escondida».</p>
@@ -69,6 +70,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     <div class="ci-procesos" hidden></div>
     <div class="ci-pausa" role="status" hidden>En pausa · toca ▶ para seguir</div>
     <button type="button" class="ci-alerta" data-acc="alerta" hidden>¡Te atacan! ›</button>
+    <button type="button" class="ci-armas" data-acc="armas" hidden>¡A las armas!</button>
     <div class="ci-hoja" hidden></div>
     <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div></div>
     <div class="ci-rival" hidden><span>Turno de la ciudad rival…</span><button type="button" data-acc="rapido">Más rápido</button></div>
@@ -749,7 +751,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     vista.sincronizar(estado);
     await animar(sucesos);
     avisarVision(sucesos);
-    for (const d of (ini?.resumen.disparos ?? []).filter((x) => seVe(x.hacia[0], x.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], '¡Atalaya!', '#ffd27a'); await vista.esperar(150); } // disparos de las atalayas
+    for (const d of (ini?.resumen.disparos ?? []).filter((x) => seVe(x.hacia[0], x.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], d.principal ? '¡Disparo!' : '¡Atalaya!', '#ffd27a'); await vista.esperar(150); } // disparos de las atalayas
     for (const t of ini?.resumen.sitios ?? []) { // un sitio cambia de dueño: se ve si es tuyo, si lo pierdes o si pasa donde miras
       if (ini.bando === J) { vista.brillo(t.fila, t.columna); vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} tomado!`, '#d9f5b0'); await vista.esperar(160); }
       else if (t.antes === J) { vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} perdido!`, '#ff8d7a'); await vista.esperar(160); }
@@ -887,7 +889,17 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   }
 
   // Lo que se enseña de un pulso: deslizamientos, golpes repartidos dentro del pulso, números de recogida que flotan, avisos y celebraciones.
+  // v 13-23: botón «¡A las armas!» (hay enemigos dentro de tu ciudad) o «Volver al trabajo» (tus obreros están peleando), junto al aviso «¡Te atacan!».
+  function actualizarArmas() {
+    const b = q('.ci-armas'); if (!b) return;
+    const peleando = !!estado?.vivo && estado.unidades.some((u) => u.bando === J && u.lucha);
+    const hay = !!estado?.vivo && !estado.ganador && enemigosEnCiudad(estado, J).length > 0 && estado.unidades.some((u) => u.bando === J && esAldeano(u) && enCiudad(estado, J, u));
+    b.hidden = !(peleando || hay);
+    b.dataset.acc = peleando ? 'trabajo' : 'armas';
+    b.textContent = peleando ? 'Volver al trabajo' : '¡A las armas!';
+  }
   function mostrarPulso(r, ms) {
+    actualizarArmas();
     for (const m of r.movimientos) {
       const u = unidadPorId(estado, m.unidad);
       if (u && (u.bando === J || esVisiblePara(estado, u, J))) vista.deslizar(m.unidad, m.desde, m.camino, ms);
@@ -930,7 +942,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     (mio?.recogidas ?? []).slice(0, 16).forEach((g, i) => setTimeout(() => { const ed = estado.vivo ? edificiosDe(estado, J).find((x) => x.terminado && Math.abs(x.fila - g.fila) + Math.abs(x.columna - g.columna) === 1 && aceptaEntrega(x.tipo, g.recurso)) : null; vista.texto(ed ? ed.fila : g.fila, ed ? ed.columna : g.columna, `+${Math.round(g.n * 10) / 10}`, '#d9f5b0', g.recurso); }, ms * (0.1 + 0.7 * ((i * 7) % 11) / 11)));
     for (const b of Object.keys(r.resumenes)) {
       const res = r.resumenes[b];
-      for (const d of res.disparos.filter((y) => seVe(y.hacia[0], y.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], '¡Atalaya!', '#ffd27a'); }
+      for (const d of res.disparos.filter((y) => seVe(y.hacia[0], y.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], d.principal ? '¡Disparo!' : '¡Atalaya!', '#ffd27a'); }
       if (b !== J && res.disparos.some((d) => unidadEn(estado, d.hacia[0], d.hacia[1])?.bando === J)) { const d0 = res.disparos[0]; avisarAtaque(d0.hacia[0], d0.hacia[1]); }
       for (const t of res.sitios ?? []) {
         if (b === J) { vista.brillo(t.fila, t.columna); vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} tomado!`, '#d9f5b0'); }
@@ -1201,6 +1213,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       if (esAldeano(u) && edi && edi.bando === J && !edi.terminado && !u.actuado && obrasParaAyudar(estado, u).some((o) => o.edificio.id === edi.id)) { // tocar una obra con un obrero elegido = ayudar
         const orden = { tipo: 'ayudar', unidad: u.id, edificio: edi.id }; sel = null; ejecutar(orden); return;
       }
+      if (esAldeano(u) && estado.vivo && !modo && enc && enc.bando !== J && esVisiblePara(estado, enc, J)) { // v 13-23: un obrero elegido + tocar a un enemigo = lo ataca (pega poco) y luego vuelve a lo suyo
+        sel = null; ejecutar({ tipo: 'perseguir', unidad: u.id, objetivo: { clase: 'unidad', id: enc.id } }); return;
+      }
       if (esSoldado(u)) {
         const objetivo = objetivosDe(estado, u).find((o) => o.fila === f && o.columna === c);
         if (objetivo) { // atacar y seguir atacando cada turno
@@ -1379,6 +1394,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       } break;
       case 'cancelar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'cancelar', edificio: sel.id }); break;
       case 'comerciar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'comerciar', edificio: sel.id, da: b.dataset.da, recibe: b.dataset.r }); break;
+      case 'armas': try { await ejecutar({ tipo: 'armas' }); pista('Tus obreros van contra el enemigo. Vuelven solos a lo suyo al acabar.', 3200); } catch { /* ejecutar ya avisa */ } actualizarArmas(); break;
+      case 'trabajo': await ejecutar({ tipo: 'trabajo' }); pista('Tus obreros vuelven al trabajo.', 2400); actualizarArmas(); break;
       case 'avanzar': if (sel?.clase === 'edificio') { sel = null; await ejecutar({ tipo: 'avanzar' }); } break;
       case 'sobre-muro': if (sel?.clase === 'edificio') { const m = edificioPorId(estado, sel.id); if (m) { const orden = { tipo: 'construir', unidad: null, edificio: b.dataset.t, fila: m.fila, columna: m.columna }; sel = null; await ejecutar(orden); } } break;
       case 'mejorar-muro': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'mejorarMuro', edificio: sel.id, todo: b.dataset.todo === '1' }); break;
