@@ -20,8 +20,8 @@ import {
   FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio,
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_JAPON, urlFiguraCiudad } from './catalogo-dibujos.js';
-import { pintarEscenario, tirasDeAgua, arbolesSueltos, MARGEN, TROZO } from './escenario.js';
-import { decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro } from './pantalla-puro.js';
+import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
+import { decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
 
 const TS = 112;              // tamaño de una casilla en la capa del suelo (píxeles)
@@ -44,7 +44,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // Fase 13: la capa del suelo se guarda por trozos (TROZO×TROZO casillas) que se pintan al entrar en pantalla y se sueltan cuando se alejan.
   const registroTrozos = [];  // fase 14: [instante, ms] de cada trozo pintado (para medir los tirones)
   const trozos = new Map(); // 'f,c' del trozo → { lienzo, clave, uso }
-  let claveCapa = '', claveMapa = '', usoTrozos = 0, pintadosAhora = 0, trozosFaltan = false;
+  let generacion = 0, copiaSuelo = null, claveMapa = '', usoTrozos = 0, pintadosAhora = 0, trozosFaltan = false;
   let arteListo = false;
   const transformados = new Set();       // edificios que en la celebración ya han pasado a su dibujo nuevo
   const saltos = new Map();              // id de edificio → { t0 } mientras da su saltito de cambio de edad
@@ -105,9 +105,8 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // Capa del suelo: hierba, agua con orilla, parches bajo los edificios y adornos. Se pinta una vez por cambio.
   // ---------------------------------------------------------------
   const hash = (f, c, k = 0) => { let h = (f * 73856093) ^ (c * 19349663) ^ (k * 83492791); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  // La clave del mapa (agua, bosques…) cambia muy raro; la de los edificios se mira solo en los que quedan cerca de cada trozo.
-  const claveSuelo = () => (estado ? estado.mapa.join('') : '');
-  const claveTrozo = (r) => estado.edificios.filter((e) => e.fila >= r.f0 - 5 && e.fila < r.f1 + 5 && e.columna >= r.c0 - 5 && e.columna < r.c1 + 5).map((e) => `${e.fila},${e.columna},${e.tipo}`).join(';');
+  // Fase 23: nada de claves de texto por cuadro. `generacion` sube cuando hay que tirar todo el suelo (partida nueva, arte recién cargado); un cambio pequeño del
+  // terreno o de los edificios repinta solo un rectángulo (ver revisarSuelo). `copiaSuelo` es lo último que se pintó, para saber qué cambió.
 
   const img = (n) => textura(`esc-${n}`);
   let tirasAgua = [], sueltos = [];
@@ -129,15 +128,58 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     g.save(); g.translate(0, y0); pintarEscenario(g, estado, img, TS, { f0, f1, c0: r.c0, c1: r.c1 }); g.restore();
     t.hecho += 1; t.nunca = Math.max(t.nunca, t.hecho);
     if (t.hecho >= bandasDe(r)) t.clave = clave; else trozosFaltan = true;
-    tiempoCapa = performance.now() - t0; pintadosAhora += 1; registroTrozos.push([Math.round(t0), +tiempoCapa.toFixed(1)]); if (registroTrozos.length > 400) registroTrozos.shift();
+    tiempoCapa = performance.now() - t0; pintadosAhora += 1; registrarSuelo(1, tiempoCapa); registroTrozos.push([Math.round(t0), +tiempoCapa.toFixed(1)]); if (registroTrozos.length > 400) registroTrozos.shift();
     return t;
   }
-  function pintarSuelo() { // cambia el mapa entero (partida nueva): se tiran todos los trozos y la lista de agua y árboles sueltos se rehace
-    claveCapa = claveSuelo();
+  const instantaneaSuelo = () => ({ mapa: estado.mapa.slice(), edificios: estado.edificios.map((e) => ({ fila: e.fila, columna: e.columna, tipo: e.tipo })), decorado: listaDeDecorado(estado) });
+  function pintarSuelo() { // cambia el mapa entero (partida nueva, arte recién cargado): se tiran todos los trozos y la lista de agua y árboles sueltos se rehace
+    generacion += 1;
     for (const t of trozos.values()) { t.lienzo.width = 0; t.lienzo.height = 0; }
     trozos.clear();
     tirasAgua = tirasDeAgua(estado); sueltos = arbolesSueltos(estado);
+    copiaSuelo = instantaneaSuelo();
   }
+  // ¿Ha cambiado el terreno o hay un edificio distinto desde la última copia? Compara referencias de fila y los pocos edificios, sin construir cadenas.
+  function sueloCambiado() {
+    const m = estado.mapa, cm = copiaSuelo.mapa;
+    if (m.length !== cm.length) return true;
+    for (let f = 0; f < m.length; f += 1) if (m[f] !== cm[f]) return true;
+    const ed = estado.edificios, ce = copiaSuelo.edificios;
+    if (ed.length !== ce.length) return true;
+    for (let i = 0; i < ed.length; i += 1) if (ed[i].fila !== ce[i].fila || ed[i].columna !== ce[i].columna || ed[i].tipo !== ce[i].tipo) return true;
+    return false;
+  }
+  // Repinta solo lo que cambió (un árbol talado, un edificio nuevo): un rectángulo pequeño en los trozos que ya están pintados. Los que no están en memoria se pintarán enteros
+  // cuando toquen, ya con el estado nuevo. Un trozo a medio pintar se tira (se repinta entero). El resultado es el mismo que repintar todo.
+  function revisarSuelo() {
+    if (!estado || !arteListo) return;
+    if (!copiaSuelo) { pintarSuelo(); return; }
+    if (!sueloCambiado()) return;
+    const t0 = performance.now();
+    const nueva = instantaneaSuelo(), rects = rectsDeSuelo(copiaSuelo, nueva);
+    if (!rects) { pintarSuelo(); return; }
+    let piezas = 0;
+    if (rects.length) {
+      const porTrozo = new Map();
+      for (const r of rects) for (const [tf, tc] of trozosQueToca(r, TROZO, FILAS, COLUMNAS)) { const k = `${tf},${tc}`; if (!porTrozo.has(k)) porTrozo.set(k, []); porTrozo.get(k).push(r); }
+      for (const [k, lista] of porTrozo) {
+        const t = trozos.get(k); if (!t) continue;
+        if (t.clave !== generacion) { t.lienzo.width = 0; t.lienzo.height = 0; trozos.delete(k); continue; } // a medio pintar: se hará entero
+        const [tf, tc] = k.split(',').map(Number), r = rectTrozo(tf, tc), g = t.lienzo.getContext('2d');
+        for (const q of lista) { const f0 = Math.max(r.f0, q.f0), f1 = Math.min(r.f1, q.f1), c0 = Math.max(r.c0, q.c0), c1 = Math.min(r.c1, q.c1); if (f1 > f0 && c1 > c0) g.clearRect((c0 - r.c0) * TS, (f0 - r.f0) * TS, (c1 - c0) * TS, (f1 - f0) * TS); }
+        for (let b = 0; b < bandasDe(r); b += 1) { // por bandas, como el pintado entero: la hierba se tesela desde el borde de cada banda y así queda idéntica
+          const fa = r.f0 + b * BANDA, fb = Math.min(r.f1, fa + BANDA);
+          if (!lista.some((q) => q.f1 > fa && q.f0 < fb)) continue;
+          g.save(); g.translate(0, (fa - r.f0) * TS); pintarEscenario(g, estado, img, TS, { f0: fa, f1: fb, c0: r.c0, c1: r.c1 }, lista); g.restore();
+        }
+        piezas += 1;
+      }
+    }
+    copiaSuelo = nueva; sueltos = arbolesSueltos(estado);
+    if (piezas) registrarSuelo(piezas, performance.now() - t0);
+  }
+  const registroSuelo = []; // [cuándo, bandas, ms] de cada vez que se pintó suelo: el marcador enseña lo peor de los últimos minutos
+  function registrarSuelo(bandas, ms) { const ahora = performance.now(); registroSuelo.push([ahora, bandas, ms]); while (registroSuelo.length && ahora - registroSuelo[0][0] > 180000) registroSuelo.shift(); }
   // Dibuja los trozos que se ven y pinta por adelantado los de alrededor (fase 14). Pintar un trozo cuesta mucho: mientras el dedo arrastra solo se pinta uno por cuadro
   // (con el mapa quieto, dos) y los de alrededor se pintan de uno en uno cuando no falta ninguno a la vista, así al arrastrar casi siempre ya están hechos.
   const RESERVA = 22; // trozos que se guardan como mucho (alrededor de 70 MB en un móvil)
@@ -154,7 +196,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     usoTrozos += 1; trozosFaltan = false; pintadosAhora = 0;
     const inicio = performance.now(), PRESUPUESTO = 12; // ms por cuadro: se pintan bandas de lo que se ve hasta gastarlos (siempre una como mínimo), así el suelo no tarda segundos en salir
     for (let tf = v.f0; tf <= v.f1; tf += 1) for (let tc = v.c0; tc <= v.c1; tc += 1) {
-      const r = rectTrozo(tf, tc), clave = claveTrozo(r);
+      const r = rectTrozo(tf, tc), clave = generacion;
       let t = trozos.get(`${tf},${tc}`);
       if (!t || t.clave !== clave) {
         if (pintadosAhora >= 1 && performance.now() - inicio > PRESUPUESTO) { trozosFaltan = true; if (!t || !t.nunca) { ctx.fillStyle = '#5c7f2a'; ctx.fillRect(px(r.c0), py(r.f0), (r.c1 - r.c0) * s, (r.f1 - r.f0) * s); continue; } }
@@ -170,7 +212,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const a = rangoTrozos(1);
       let mejor = null;
       for (let tf = a.f0; tf <= a.f1; tf += 1) for (let tc = a.c0; tc <= a.c1; tc += 1) {
-        const t = trozos.get(`${tf},${tc}`), r = rectTrozo(tf, tc), clave = claveTrozo(r);
+        const t = trozos.get(`${tf},${tc}`), r = rectTrozo(tf, tc), clave = generacion;
         if (t && t.clave === clave) { t.uso = usoTrozos; continue; }
         const d = Math.hypot((r.c0 + r.c1) / 2 - cam.x, (r.f0 + r.f1) / 2 - cam.y);
         if (!mejor || d < mejor.d) mejor = { tf, tc, clave, d };
@@ -646,7 +688,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1a120d'; ctx.fillRect(0, 0, W, H);
     if (!estado) return;
-    if (arteListo && claveSuelo() !== claveCapa) pintarSuelo();
+    if (arteListo && !copiaSuelo) pintarSuelo();
     if (trozosFaltan) pedir();
     const s = cam.zoom;
     dibujarAgua(ahora);
@@ -968,7 +1010,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const civs = [...new Set(Object.values(estado?.civs ?? {}).concat('mexica'))].sort();
     if (civs.join() === civsPedidas) return;
     civsPedidas = civs.join(); arteListo = false;
-    cargarArte(civs).then(() => { arteListo = true; claveCapa = ''; claveMapa = ''; pedir(); });
+    cargarArte(civs).then(() => { arteListo = true; copiaSuelo = null; claveMapa = ''; pedir(); });
   }
   // Dibujo de un recurso del mapa o de un adorno con la civilización del jugador (el arroz silvestre, el faisán…); si esa civilización no lo tiene, el mexicano.
   function dibujoCiv(clave, n) {
@@ -982,7 +1024,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // ---------------------------------------------------------------
   return {
     canvas,
-    sincronizar(e) { estado = e; pedirArte(); avisarObrasTerminadas(); pedir(); },
+    sincronizar(e) { if (e !== estado) copiaSuelo = null; estado = e; pedirArte(); revisarSuelo(); avisarObrasTerminadas(); pedir(); },
     // Una sacudida corta de lo que hay en esa casilla (el golpe recibido).
     sacudir(f, c) { if (!reducirMovimiento) { sacudidas.push({ f, c, t0: performance.now() }); pedir(); } },
     fijarVelocidad(v) { vel = velBase * v; },
@@ -1057,6 +1099,8 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const p = posicionDeslize(d, ahora); visual.set(id, { f: p.f, c: p.c, alfa: 1 }); pedir();
     },
     fijarPulso(ms) { msPulso = ms; },
+    // Lo peor del suelo en los últimos 3 minutos: la vez que más bandas y más ms juntó en un solo cuadro (para el marcador).
+    peorSuelo() { const lim = performance.now() - 180000; let bandas = 0, ms = 0; for (const [t, b, m] of registroSuelo) if (t >= lim) { bandas = Math.max(bandas, b); ms = Math.max(ms, m); } return { bandas, ms }; },
     costeReciente() { const c = costeCuadros.slice(-60); return { media: c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0, max: c.length ? Math.max(...c) : 0, dibujos: nDibujos, trozos: trozos.size, ema: costeEma, cadencia: intervaloCorriendo() }; }, // fase 21: para el marcador `&medir=1`
     fijarCorriendo(v) { corriendo = !!v; pedir(); },
     fijarProceso(fn) { fnProceso = fn; pedir(); }, // fase 13: quién dice qué lleva cada edificio (texto con la cuenta atrás, fracción, icono y cola)
@@ -1074,6 +1118,8 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     // Herramienta de medición: pinta n cuadros seguidos y devuelve los milisegundos medios de cada uno y lo que costó pintar la capa fija la última vez.
     // Dónde se dibuja ahora una unidad (con su deslizamiento): [fila, columna] en fracciones de casilla. Para las pruebas y las mediciones.
     posicionDe(id) { const v = visual.get(id), u = estado?.unidades.find((x) => x.id === id); return v ? [v.f, v.c] : u ? [u.fila, u.columna] : null; },
+    lienzosSuelo() { return [...trozos].filter(([, t]) => t.clave === generacion).map(([k, t]) => [k, t.lienzo]); }, // para la prueba de navegador tools/comprobar-suelo-parcial.js
+    repintarTodoParaPrueba() { copiaSuelo = null; pedir(); }, // fuerza el repintado entero del suelo (prueba de navegador)
     get diagnostico() { return { trozos: trozos.size, pintados: registroTrozos.slice(), cuadros: costeCuadros }; },
     medirCuadro(n = 30) { const t0 = performance.now(); for (let i = 0; i < n; i += 1) dibujar(t0 + i * 16); return { msPorCuadro: (performance.now() - t0) / n, msCapa: tiempoCapa }; },
     destruir() { observador?.disconnect(); window.removeEventListener('resize', ajustar); cancelAnimationFrame(rafId); canvas.remove(); },

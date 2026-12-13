@@ -268,3 +268,63 @@ export function seleccionTrasGesto(gesto, { sel = null, construirAbierto = false
 
 // Fase 21: pedir un cuadro solo si no hay ya uno pedido (devuelve el identificador del pedido vivo). Con dos pedidos a la vez cada cuadro se multiplicaba y `dibujar` corría decenas de veces por cuadro.
 export const pedirCuadro = (idVivo, raf, fn) => idVivo || raf(fn);
+
+// ---------------------------------------------------------------
+// Fase 23: repintado parcial del suelo. Qué rectángulos (en casillas) hay que repintar cuando el terreno, los edificios o el decorado cambian.
+// ---------------------------------------------------------------
+// prev y next: { mapa: [filas en texto], edificios: [{ fila, columna, tipo }], decorado?: [{ k, x, y, w, e }] }.
+// Devuelve null si hay que repintar TODO (no hay copia anterior, el mapa cambia de tamaño o cambia el agua: la orilla se junta en tramos largos),
+// [] si no cambia nada, o una lista de rectángulos { f0, f1, c0, c1 } (f1 y c1 excluidas, ya recortados al mapa y fusionados si se tocan).
+// Márgenes (de lo que escenario.js dibuja alrededor de cada cosa):
+//  - casilla de terreno que cambia (bosque talado, cantera vaciada): la mancha de hierba oscura llega a 1,75 casillas → 2 casillas por cada lado;
+//  - edificio que aparece, desaparece o cambia de tipo: la tierra pisada (manchas de hasta ~4,8 casillas y tiras entre vecinos) llega a ~4,5 → 5 por cada lado.
+//    Las empalizadas no llevan tierra pisada: solo cuenta lo que cambie en el decorado;
+//  - pieza de decorado que aparece o desaparece: el cuadro que ocupa su dibujo (los dibujos altos, como el maguey o el tronco, suben hasta ~2,5 casillas por encima del punto; 1,5 a cada lado con su sombra).
+export const MARGEN_TERRENO = 2, MARGEN_EDIFICIO = 5;
+export function rectsDeSuelo(prev, next) {
+  if (!prev || !next || !prev.mapa || !next.mapa) return null;
+  const filas = next.mapa.length, cols = next.mapa[0]?.length ?? 0;
+  if (prev.mapa.length !== filas || (prev.mapa[0]?.length ?? 0) !== cols) return null;
+  const rects = [];
+  const poner = (f0, f1, c0, c1) => { f0 = Math.max(0, f0); c0 = Math.max(0, c0); f1 = Math.min(filas, f1); c1 = Math.min(cols, c1); if (f1 > f0 && c1 > c0) rects.push({ f0, f1, c0, c1 }); };
+  for (let f = 0; f < filas; f += 1) {
+    const a = prev.mapa[f], b = next.mapa[f];
+    if (a === b) continue; // misma fila (o igual): nada que mirar
+    for (let c = 0; c < cols; c += 1) {
+      if (a[c] === b[c]) continue;
+      if (a[c] === 'A' || b[c] === 'A') return null;
+      poner(f - MARGEN_TERRENO, f + 1 + MARGEN_TERRENO, c - MARGEN_TERRENO, c + 1 + MARGEN_TERRENO);
+    }
+  }
+  const nuevos = (next.edificios ?? []).filter((e) => (prev.edificios ?? []).every((p) => !(p.fila === e.fila && p.columna === e.columna && p.tipo === e.tipo)));
+  const viejos = (prev.edificios ?? []).filter((p) => (next.edificios ?? []).every((e) => !(p.fila === e.fila && p.columna === e.columna && p.tipo === e.tipo)));
+  for (const e of [...nuevos, ...viejos]) if (e.tipo !== 'empalizada') poner(e.fila - MARGEN_EDIFICIO, e.fila + 1 + MARGEN_EDIFICIO, e.columna - MARGEN_EDIFICIO, e.columna + 1 + MARGEN_EDIFICIO);
+  if (prev.decorado && next.decorado && (rects.length || nuevos.length || viejos.length)) { // el decorado solo cambia si cambió algo de lo anterior
+    const clave = (d) => `${d.k}|${d.x}|${d.y}|${d.w}|${d.e}`;
+    const a = new Set(prev.decorado.map(clave)), b = new Set(next.decorado.map(clave));
+    const pieza = (d) => poner(Math.floor(d.y - 3), Math.ceil(d.y + 0.5), Math.floor(d.x - 1.5), Math.ceil(d.x + 1.5));
+    for (const d of next.decorado) if (!a.has(clave(d))) pieza(d);
+    for (const d of prev.decorado) if (!b.has(clave(d))) pieza(d);
+  }
+  return fusionarRects(rects);
+}
+// Junta los rectángulos que se solapan o se tocan en uno que los contiene (así cada trozo se recorta una vez por zona).
+export function fusionarRects(rects) {
+  const l = rects.map((r) => ({ ...r }));
+  let cambio = true;
+  while (cambio) {
+    cambio = false;
+    for (let i = 0; i < l.length && !cambio; i += 1) for (let j = i + 1; j < l.length && !cambio; j += 1) {
+      const a = l[i], b = l[j];
+      if (a.f0 <= b.f1 && b.f0 <= a.f1 && a.c0 <= b.c1 && b.c0 <= a.c1) { l[i] = { f0: Math.min(a.f0, b.f0), f1: Math.max(a.f1, b.f1), c0: Math.min(a.c0, b.c0), c1: Math.max(a.c1, b.c1) }; l.splice(j, 1); cambio = true; }
+    }
+  }
+  return l;
+}
+// Los trozos (de `trozo` casillas de lado) que toca un rectángulo: [[tf, tc], …]. Una casilla en el borde entre dos trozos toca los dos.
+export function trozosQueToca(r, trozo, filas, cols) {
+  const res = [];
+  const tf1 = Math.min(Math.ceil(filas / trozo) - 1, Math.floor((r.f1 - 1) / trozo)), tc1 = Math.min(Math.ceil(cols / trozo) - 1, Math.floor((r.c1 - 1) / trozo));
+  for (let tf = Math.max(0, Math.floor(r.f0 / trozo)); tf <= tf1; tf += 1) for (let tc = Math.max(0, Math.floor(r.c0 / trozo)); tc <= tc1; tc += 1) res.push([tf, tc]);
+  return res;
+}

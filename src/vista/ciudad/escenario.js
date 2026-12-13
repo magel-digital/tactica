@@ -80,12 +80,15 @@ export function arbolesSueltos(estado) {
 // Un trozo de la capa fija. «r» = { f0, f1, c0, c1 } (casillas, f1 y c1 excluidas); g es el contexto de un lienzo de (c1-c0)·TS × (f1-f0)·TS píxeles
 // y el agua queda transparente. Todo sale de números fijos (hash) y de listas calculadas sobre el mapa entero, así los trozos vecinos encajan sin costuras.
 // ---------------------------------------------------------------
-export function pintarEscenario(g, estado, img, TS, r = { f0: 0, f1: FILAS, c0: 0, c1: COLUMNAS }) {
+// `recortes` (fase 23, repintado parcial): lista de rectángulos { f0, f1, c0, c1 } en casillas; si se da, solo se pinta dentro de ellos (todo lo demás del lienzo queda como está).
+export function pintarEscenario(g, estado, img, TS, r = { f0: 0, f1: FILAS, c0: 0, c1: COLUMNAS }, recortes = null) {
   g.save();
   g.translate(-r.c0 * TS, -r.f0 * TS); // desde aquí se dibuja en coordenadas del mundo entero
   const X = (c) => c * TS, Y = (f) => f * TS;
   const x0 = X(r.c0), y0 = Y(r.f0), w = (r.c1 - r.c0) * TS, h = (r.f1 - r.f0) * TS;
-  g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  g.beginPath();
+  if (recortes) for (const q of recortes) { const a = Math.max(r.c0, q.c0), b = Math.min(r.c1, q.c1), c = Math.max(r.f0, q.f0), d = Math.min(r.f1, q.f1); if (b > a && d > c) g.rect(X(a), Y(c), (b - a) * TS, (d - c) * TS); } else g.rect(x0, y0, w, h);
+  g.clip();
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const W = COLUMNAS * TS, H = FILAS * TS;
   const toca = (cx, cy, rx, ry) => cx + rx >= x0 && cx - rx <= x0 + w && cy + ry >= y0 && cy - ry <= y0 + h; // ¿una mancha o un dibujo alcanza este trozo?
@@ -121,7 +124,7 @@ function elegirPieza(h) { let a = h * PESO; for (const p of PIEZAS) { a -= p[2];
 
 let cacheDecorado = { clave: '', lista: [] };
 const claveSitios = (estado) => `${estado.mapa.join('')}|${estado.edificios.map((e) => `${e.fila},${e.columna}`).join(';')}|${estado.nodos.map((n) => `${n.fila},${n.columna}`).join(';')}|${(estado.sitios ?? []).map((x) => `${x.fila},${x.columna}`).join(';')}`;
-function listaDeDecorado(estado) {
+export function listaDeDecorado(estado) {
   const clave = claveSitios(estado);
   if (cacheDecorado.clave === clave) return cacheDecorado.lista;
   const ocupado = new Set();
