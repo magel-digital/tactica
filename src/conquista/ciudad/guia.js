@@ -8,7 +8,7 @@
 
 import { EDIFICIOS, UNIDADES, NOMBRE_RECURSO, SITIOS, MEJORAS, VOCAB } from './datos.js';
 import { edificiosDe, unidadesDe, esAldeano, esSoldado, recursosDe, poblacion, topePoblacion, edadDe, nombreEdificio, principal, casillaExplorada, sitiosDe } from './estado.js';
-import { recursoQueRecoge, costeTexto } from './economia.js';
+import { recursoQueRecoge, costeTexto, costeDeCrear } from './economia.js';
 import { motivoNoAvanzar } from './acciones.js';
 
 // Devuelve { clave, texto }: la clave identifica el paso (para las pruebas) y el texto es lo que se enseña.
@@ -43,9 +43,9 @@ export function siguienteObjetivo(estado, bando) {
   if (!hay('casa')) return paso('casa', `Toca «+ Obra», elige Casa (${costeTexto(EDIFICIOS.casa.coste)}) y una casilla verde: más sitio para tu gente.`);
   // 3. Corral y Casa de guerreros
   if (!hay('corral')) return paso('corral', `Toca «+ Obra», elige Corral (${costeTexto(EDIFICIOS.corral.coste)}) y una casilla verde: comida segura cada turno.`);
-  if (!hay('guerreros')) return paso('guerreros', `Toca «+ Obra», elige Casa de guerreros (${costeTexto(EDIFICIOS.guerreros.coste)}) y una casilla verde: ahí tus obreros se hacen guerreros.`);
+  if (!hay('guerreros')) return paso('guerreros', `Toca «+ Obra», elige Casa de guerreros (${costeTexto(EDIFICIOS.guerreros.coste)}) y una casilla verde: ahí se crean tus guerreros.`);
   if (!hay('guerreros', true)) return paso('terminar-guerreros', 'Toca un obrero y después la Casa de guerreros a medias: la ayuda a terminar.');
-  if (!unidadesDe(estado, bando).some(esSoldado) && !edificiosDe(estado, bando, 'guerreros').some((e) => e.entrena)) return paso('primer-soldado', `Toca la Casa de guerreros, elige Guerrero (${costeTexto(UNIDADES.guerrero.coste)}) y toca un obrero: entra y sale guerrero.`);
+  if (!unidadesDe(estado, bando).some(esSoldado) && !edificiosDe(estado, bando, 'guerreros').some((e) => e.entrena)) return paso('primer-soldado', `Toca la Casa de guerreros, y pulsa «Crear guerrero» (${costeTexto(costeDeCrear('guerrero'))}): sale junto al edificio.`);
   // 3b. Un sitio del mapa descubierto y aún sin tomar
   const descubierto = (estado.sitios ?? []).filter((x) => casillaExplorada(estado, bando, x.fila, x.columna));
   if (descubierto.length && !sitiosDe(estado, bando).length && unidadesDe(estado, bando).some(esSoldado)) {
@@ -63,8 +63,8 @@ export function siguienteObjetivo(estado, bando) {
   if (!hay('mina')) return paso('mina', `Toca «+ Obra», elige Mina (${costeTexto(EDIFICIOS.mina.coste)}) y toca un yacimiento de ${VOCAB.yacimiento} (las minas se pueden poner lejos, en terreno explorado).`);
   if (!hay('mina', true)) return paso('terminar-mina', 'Toca un obrero y después la Mina a medias: la ayuda a terminar.');
   if (!quienRecoge('mineral')) return paso('obsidiana', `Toca un obrero y después la Mina terminada: sacará ${VOCAB.yacimiento}.`);
-  if (!hay('dardos')) return paso('dardos', `Toca «+ Obra», elige ${EDIFICIOS.dardos.etiqueta} (${costeTexto(EDIFICIOS.dardos.coste)}) y una casilla verde: ahí se entrena: ${UNIDADES.lanzador.nombre.toLowerCase()}.`);
-  if (unidadesDe(estado, bando).filter(esSoldado).length < 4) return paso('tropa', `Toca ${EDIFICIOS.guerreros.nombre[1] ? 'la ' + EDIFICIOS.guerreros.nombre[1] : 'tu casa de guerreros'}, elige ${VOCAB.tropaMejorada} y toca un obrero: entra y sale convertido en soldado.`);
+  if (!hay('dardos')) return paso('dardos', `Toca «+ Obra», elige ${EDIFICIOS.dardos.etiqueta} (${costeTexto(EDIFICIOS.dardos.coste)}) y una casilla verde: ahí se crea ${UNIDADES.lanzador.nombre.toLowerCase()}.`);
+  if (unidadesDe(estado, bando).filter(esSoldado).length < 4) return paso('tropa', `Toca ${EDIFICIOS.guerreros.nombre[1] ? 'la ' + EDIFICIOS.guerreros.nombre[1] : 'tu casa de guerreros'}, y pulsa «Crear ${VOCAB.tropaMejorada.toLowerCase()}»: sale junto al edificio.`);
   if (!estado.jugadores[bando].mejoras.length) return paso('mejora', `Toca tu edificio principal y compra una mejora (por ejemplo ${MEJORAS.cestos.nombre}): ${MEJORAS.cestos.texto.toLowerCase()}`);
   return paso('crecer', 'Haz crecer tu ciudad, amuralla lo que importa y ataca cuando estés listo.');
 }

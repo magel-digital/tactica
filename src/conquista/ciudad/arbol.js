@@ -4,7 +4,7 @@
 // (`vestir`, que la partida ya llama al crearse o cargarse). Los textos salen ya en castellano de jugador: tiempos en segundos, sin hablar de turnos.
 import { CIVILIZACIONES, EDIFICIOS, UNIDADES, ENTRENAMIENTO, MEJORAS, ORDEN_CONSTRUIBLES, EDADES, EDADES_JUGABLES, bendicionesDe, BENDICIONES } from './datos.js';
 import { civDe, edadDe, edadMinimaDe, edificiosDe, costeDeMejora } from './estado.js';
-import { costeTexto } from './economia.js';
+import { costeTexto, costeDeCrear } from './economia.js';
 import { segundosDeTurnos } from './pulso.js';
 
 // Pasa los textos escritos en turnos a segundos (como la tarjeta de los edificios) y quita lo que no es para el jugador.
@@ -57,7 +57,7 @@ function tropasDeEdad(estado, bando, edad, edadJ, civ) {
     }
   }
   const lista = [];
-  if (edad === 1) lista.push({ id: 'aldeano', grupo: 'tropas', nombre: UNIDADES.aldeano.nombre, coste: costeTexto(UNIDADES.aldeano.coste), que: `Se entrena en ${nombreEdif('principal', edadJ)}. Recoge y construye. ${tarda(UNIDADES.aldeano.turnos)}`.trim(), estado: 'disponible', motivo: '', dibujo: { tipo: 'unidad', id: 'aldeano' } });
+  if (edad === 1) lista.push({ id: 'aldeano', grupo: 'tropas', nombre: UNIDADES.aldeano.nombre, coste: costeTexto(UNIDADES.aldeano.coste), que: `Se crea en ${nombreEdif('principal', edadJ)}. Recoge y construye. ${tarda(UNIDADES.aldeano.turnos)}`.trim(), estado: 'disponible', motivo: '', dibujo: { tipo: 'unidad', id: 'aldeano' } });
   for (const g of porUnidad.values()) {
     const desde = Math.min(...g.filas.map((f) => f.edad));
     if (desde !== edad) continue;
@@ -65,11 +65,11 @@ function tropasDeEdad(estado, bando, edad, edadJ, civ) {
     const alPrincipio = g.filas.filter((f) => f.edad === desde).map((f) => nombreEdif(f.edificio, edad));
     const despues = g.filas.filter((f) => f.edad > desde).map((f) => `${nombreEdif(f.edificio, f.edad)} (desde la ${nombreDeEdad(f.edad)})`);
     const ascenso = base.reentrena ?? g.filas.find((f) => f.reentrena)?.reentrena ?? null;
-    const partes = [`Se entrena en ${[...new Set(alPrincipio)].join(' o en ')}${despues.length ? `, y también en ${despues.join(' y en ')}` : ''}.`];
+    const partes = [`Se crea en ${[...new Set(alPrincipio)].join(' o en ')}${despues.length ? `, y también en ${despues.join(' y en ')}` : ''}.`];
     if (ascenso) partes.push(`Asciende desde ${UNIDADES[ascenso.de]?.nombre ?? ascenso.de} (${costeTexto(ascenso.coste)}).`);
     partes.push(tarda(base.turnos));
     lista.push({
-      id: g.unidad, grupo: 'tropas', nombre: UNIDADES[g.unidad].nombre, coste: costeTexto(base.coste), que: partes.filter(Boolean).join(' '),
+      id: g.unidad, grupo: 'tropas', nombre: UNIDADES[g.unidad].nombre, coste: costeTexto(costeDeCrear(g.unidad)), que: partes.filter(Boolean).join(' '),
       estado: edadJ >= edad ? 'disponible' : 'bloqueado', motivo: edadJ < edad ? llega(edad) : '', dibujo: { tipo: 'unidad', id: g.unidad },
       ascensoDe: ascenso ? ascenso.de : null,
     });

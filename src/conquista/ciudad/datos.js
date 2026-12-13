@@ -60,6 +60,7 @@ export const REPARTO = { lejos: 12 }; // en casillas a pie (se cuentan en horizo
 // v 13-23: aldeanos que defienden la ciudad («¡A las armas!»): los que están a `radioCiudad` casillas o menos de un edificio propio terminado van contra el enemigo que haya dentro;
 // no persiguen fuera y, tras `esperaPulsos` sin enemigos a la vista dentro de la ciudad (unos 10 s), vuelven solos a lo que hacían.
 export const DEFENSA_CIUDAD = { radioCiudad: 8, esperaPulsos: 7 };
+export const CREAR_COLA = 5;           // v 13-29: cuántas unidades en total (la que entrena y las que esperan) puede tener un edificio militar al CREAR tropa directamente
 export const ENTRENAMIENTO_COLA = 3;   // cuántos obreros pueden esperar dentro de un edificio de entrenamiento además del que entrena
 // Fase 14: la población máxima sale del edificio principal y de las casas, y cada edad tiene su techo (la lista va por edad: 1.ª, 2.ª, 3.ª y 4.ª).
 export const POBLACION = { principal: [8, 10, 12, 15], casa: [2, 3, 4, 5], techo: [20, 35, 50, 60] };
@@ -100,10 +101,10 @@ CIVILIZACIONES.japon = {
     armas: { cazador: 'Arco corto', lanzador: 'Arco largo', guerrero_obs: 'Naginata', aguila: 'Naginata de monje', cuachic: 'Katana', sacerdote_tlaloc: 'Cohete de pólvora', ninja: 'Daga ninja' },
     reemplazos: [[/Edad de la Obsidiana/g, 'Edad de los Clanes'], [/Edad de los Señoríos/g, 'Edad de la Corte'], [/Edad del Imperio/g, 'Edad de los Castillos'], [/guerreros de obsidiana/g, 'lanceros de hierro'], [/guerrero de obsidiana/g, 'lancero de hierro'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'arena de hierro'],
       [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'artificieros'], [/Sacerdote de Tláloc/g, 'Artificiero'], [/Rayo de Tláloc/g, 'Cohete'], [/guerreros águila/g, 'monjes guerreros'], [/Guerrero águila/g, 'Monje guerrero'],
-      [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'arqueros de arco largo'], [/lanzador de dardos/g, 'arquero de arco largo'],
+      [/cazadores con cerbatana/g, 'arqueros'], [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'arqueros de arco largo'], [/lanzador de dardos/g, 'arquero de arco largo'],
       [/lanzadores/g, 'arqueros de arco largo'], [/lanzador/g, 'arquero de arco largo'], [/Lanzadores/g, 'Arqueros de arco largo'], [/guajolotes/g, 'aves'], [/maíz silvestre/g, 'arroz silvestre'], [/milpas y chinampas \(maíz\)/g, 'arrozales (arroz)'],
       [/milpas y chinampas/g, 'arrozales'], [/chinampas/g, 'arrozales inundados'], [/chinampa/g, 'arrozal inundado'], [/Milpa/g, 'Arrozal'], [/milpas/g, 'arrozales'], [/milpa/g, 'arrozal'], [/maíz/g, 'arroz'], [/Calpulli/g, 'Salón del clan'],
-      [/Escuela de guerreros/g, 'Salón de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero']],
+      [/Escuela de guerreros/g, 'Casa de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero'], [/sacerdotes/g, 'monjes sanadores'], [/sacerdote/g, 'monje sanador']],
     vocab: { cultivo: 'arroz', silvestre: 'Arroz silvestre', ave: 'aves', bandada: 'Bandada de faisanes', yacimiento: 'arena de hierro', campoAgua: 'arrozales inundados', tropaMejorada: 'Lancero de hierro' },
     fuentes: { milpa: 'Arrozal', silvestre: 'Arroz silvestre', yacimiento: 'Arena de hierro' },
     edificios: {
@@ -125,7 +126,7 @@ CIVILIZACIONES.japon = {
       maravilla: { nombre: [null, null, null, 'Gran pagoda de cinco pisos'] },
       mercado: { nombre: [null, null, 'Puestos con toldos', 'Calle de comerciantes'] },
       templo: { nombre: [null, null, 'Santuario con arco de entrada', 'Pagoda pequeña'], etiqueta: 'Santuario' },
-      magia: { nombre: [null, null, 'Pabellón de adivinos', 'Pabellón de adivinos'], etiqueta: 'Pabellón de adivinos', cuenta: 'Aquí un obrero se convierte en artificiero y se compran las mejoras de magia. Los artificieros hacen daño a varios enemigos juntos desde lejos.' },
+      magia: { nombre: [null, null, 'Pabellón de adivinos', 'Pabellón de adivinos'], etiqueta: 'Pabellón de adivinos', cuenta: 'Aquí se crean artificieros y se compran las mejoras de magia. Los artificieros hacen daño a varios enemigos juntos desde lejos.' },
       molino: { nombre: ['Molino de agua', 'Molino de agua para el arroz', 'Molino con rueda grande', 'Gran molino del señor'], etiqueta: 'Molino de agua',
         cuenta: 'Aquí se entrega lo que cosechan los obreros de los arrozales (arroz), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los arrozales.' },
       granero: { nombre: ['Almacén elevado de paja', 'Almacén elevado de madera', 'Almacén de tablas', 'Almacén encalado'], etiqueta: 'Almacén' },
@@ -156,10 +157,10 @@ CIVILIZACIONES.nordicos = {
     armas: { cazador: 'Arco corto', lanzador: 'Hachas arrojadizas', guerrero_obs: 'Hacha de guerra', aguila: 'Hachas dobles', cuachic: 'Hacha larga', sacerdote_tlaloc: 'Piedra rúnica' },
     reemplazos: [[/Edad de la Obsidiana/g, 'Edad de los Jarls'], [/Edad de los Señoríos/g, 'Edad de los Reyes del Mar'], [/Edad del Imperio/g, 'Edad de las Sagas'], [/guerreros de obsidiana/g, 'hacheros'], [/guerrero de obsidiana/g, 'hachero'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'hierro'],
       [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'maestros de runas'], [/Sacerdote de Tláloc/g, 'Maestro de runas'], [/Rayo de Tláloc/g, 'Rayo de runas'], [/guerreros águila/g, 'berserkers'], [/Guerrero águila/g, 'Berserker'],
-      [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'lanzahachas'], [/lanzador de dardos/g, 'lanzahachas'],
+      [/cazadores con cerbatana/g, 'arqueros'], [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'lanzahachas'], [/lanzador de dardos/g, 'lanzahachas'],
       [/lanzadores/g, 'lanzahachas'], [/lanzador/g, 'lanzahachas'], [/Lanzadores/g, 'Lanzahachas'], [/guajolotes/g, 'gansos'], [/maíz silvestre/g, 'avena silvestre'], [/milpas y chinampas \(maíz\)/g, 'campos (avena)'],
       [/milpas y chinampas/g, 'campos'], [/chinampas/g, 'campos junto al agua'], [/chinampa/g, 'campo junto al agua'], [/Milpa/g, 'Campo'], [/milpas/g, 'campos'], [/milpa/g, 'campo'], [/maíz/g, 'avena'], [/Calpulli/g, 'Salón largo'],
-      [/Escuela de guerreros/g, 'Casa de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero']],
+      [/Escuela de guerreros/g, 'Casa de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero'], [/sacerdotes/g, 'videntes'], [/sacerdote/g, 'vidente']],
     vocab: { cultivo: 'avena', silvestre: 'Avena silvestre', ave: 'gansos', bandada: 'Bandada de gansos', yacimiento: 'hierro', campoAgua: 'campos junto al agua', tropaMejorada: 'Hachero' },
     fuentes: { milpa: 'Campo', silvestre: 'Avena silvestre', yacimiento: 'Hierro de turbera' },
     edificios: {
@@ -181,7 +182,7 @@ CIVILIZACIONES.nordicos = {
       maravilla: { nombre: [null, null, null, 'Gran templo de Upsala'] },
       mercado: { nombre: [null, null, 'Puestos con toldos', 'Casa de mercaderes'] },
       templo: { nombre: [null, null, 'Círculo de piedras', 'Templo de dragones'], etiqueta: 'Templo' },
-      magia: { nombre: [null, null, 'Casa de las runas', 'Casa de las runas'], etiqueta: 'Casa de las runas', cuenta: 'Aquí un obrero se convierte en maestro de runas y se compran las mejoras de magia. Los maestros de runas hacen daño a varios enemigos juntos desde lejos.' },
+      magia: { nombre: [null, null, 'Casa de las runas', 'Casa de las runas'], etiqueta: 'Casa de las runas', cuenta: 'Aquí se crean maestros de runas y se compran las mejoras de magia. Los maestros de runas hacen daño a varios enemigos juntos desde lejos.' },
       molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino de agua'], etiqueta: 'Molino',
         cuenta: 'Aquí se entrega lo que cosechan los obreros de los campos (avena), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los campos.' },
       granero: { nombre: ['Granero de turba', 'Granero elevado', 'Granero de troncos', 'Gran granero con secadero'], etiqueta: 'Almacén' },
@@ -268,11 +269,11 @@ export const EDIFICIOS = {
   corral:     { nombre: ['Corral de varas', 'Corral de adobe', 'Corral grande', 'Corral real'], etiqueta: 'Corral', coste: { madera: 30 }, trabajo: 2, edad: 1, pv: [18, 28, 38, 49], def: [1, 1, 2, 3],
     cuenta: 'Cría guajolotes: da poca comida cada turno sin obrero y nunca se agota.', cuentaVivo: 'Los guajolotes crían solos: el corral va guardando comida hasta un tope y un obrero tiene que ir a recogerla (toca el obrero y después el corral). Se la lleva al granero o al edificio principal.' },
   guerreros:  { nombre: ['Casa de guerreros', 'Escuela de guerreros', 'Casa de guerreros de piedra', 'Casa de las Águilas'], etiqueta: 'Casa de guerreros', coste: { madera: 50, piedra: 10 }, trabajo: 3, edad: 1, pv: [40, 60, 80, 104], def: [2, 3, 4, 5],
-    cuenta: 'Aquí un obrero se convierte en guerrero (paga el coste y entrena unos turnos). En la 2.ª edad es la Escuela de guerreros: además del guerrero, ofrece el de obsidiana (y un guerrero puede reentrenarse más barato). Avanzar de edad añade opciones, nunca quita.' },
+    cuenta: 'Aquí se crean guerreros: pagas el coste completo, esperan en la cola del edificio y salen junto a él (o van a su punto de reunión). Desde la 2.ª edad ofrece también el guerrero de obsidiana, y un guerrero puede ascender más barato. Avanzar de edad añade opciones, nunca quita.' },
   puesto:     { nombre: ['Puesto de caza', 'Puesto de caza de adobe', 'Puesto de caza de piedra', 'Gran puesto de caza'], etiqueta: 'Puesto de caza', coste: { madera: 40 }, trabajo: 2, edad: 1, pv: [24, 36, 48, 62], def: [1, 2, 3, 4],
-    cuenta: 'Aquí un obrero se convierte en cazador con cerbatana (dispara y caza a pleno rendimiento).' },
+    cuenta: 'Aquí se crean cazadores con cerbatana (disparan y cazan a pleno rendimiento).' },
   dardos:     { nombre: ['Casa de dardos', 'Casa de dardos', 'Casa de dardos de piedra', 'Gran casa de dardos'], etiqueta: 'Casa de dardos', coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 44, 58, 75], def: [1, 2, 3, 4],
-    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí un obrero (o un cazador) se convierte en lanzador de dardos.' },
+    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí se crean lanzadores de dardos, y un cazador puede ascender a lanzador más barato.' },
   empalizada: { nombre: ['Empalizada de estacas', 'Muro de adobe y piedra', 'Muralla de piedra', 'Muralla estucada'], etiqueta: 'Empalizada', coste: { madera: 12 }, trabajo: 1, edad: 1, pv: [25, 38, 60, 78], def: [3, 4, 6, 8], bloquea: true,
     cuenta: 'Cierra el paso a todos, también a los tuyos: para salir hace falta una Puerta. Hay que derribarla para pasar.' },
   // Fase 16: la Puerta va en una casilla libre o sobre un tramo tuyo de empalizada terminado (lo sustituye). Tus unidades la cruzan; las enemigas, no: tienen que derribarla.
@@ -284,7 +285,7 @@ export const EDIFICIOS = {
     costePorEdad: [{ madera: 45 }, { madera: 30, piedra: 40 }, { madera: 40, piedra: 60 }], trabajoPorEdad: [3, 5, 6],
     cuenta: 'Dispara sola cada turno al enemigo que tenga a tiro. Quien la ocupa dispara más lejos, se defiende mejor y descubre a quien se esconde en el bosque. En la 1.ª edad es una torre de madera: dispara más cerca y más flojo; en la 3.ª, de piedra labrada, llega más lejos y aguanta más.' },
   cuadra:     { nombre: ['Corral de fieras', 'Corral de fieras', 'Corral de fieras de piedra', 'Gran corral de fieras'], etiqueta: 'Corral de fieras', coste: { madera: 60, piedra: 30 }, trabajo: 4, edad: 2, pv: [34, 50, 66, 86], def: [2, 3, 4, 5],
-    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí un obrero se convierte en jinete de jaguar: rápido y fuerte contra tiradores. No pide obsidiana, pero sí mucha comida. (Nombre provisional: «cuadra».)' },
+    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí se crean jinetes de jaguar: rápidos y fuertes contra tiradores. No piden obsidiana, pero sí mucha comida. (Nombre provisional: «cuadra».)' },
   mina:       { nombre: ['Mina', 'Tajo de obsidiana', 'Mina de cobre', 'Mina de oro'], etiqueta: 'Mina', coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 40, 56, 73], def: [2, 3, 4, 5],
     cuenta: 'Se construye sobre un yacimiento. Un obrero pegado a ella saca obsidiana cada turno; desde la Edad de los Señoríos también sobre los yacimientos de cobre, mucho más ricos.' },
   // Fase 15 (4.ª edad): la Maravilla (solo una por ciudad). Si se termina y aguanta en pie `MARAVILLA.turnos` turnos de su dueño, gana quien la tiene (`motivoFin: 'maravilla'`).
@@ -294,10 +295,10 @@ export const EDIFICIOS = {
   mercado:    { nombre: [null, null, 'Mercado', 'Gran mercado'], etiqueta: 'Mercado', coste: { madera: 80, piedra: 60 }, trabajo: 4, edad: 3, pv: [null, null, 50, 65], def: [null, null, 3, 4],
     cuenta: 'Cambia un recurso por otro: se entregan 20 y se reciben menos de otro. Sirve cuando se acaba la piedra o la caza.' },
   templo:     { nombre: [null, null, 'Templo menor', 'Templo del viento'], etiqueta: 'Templo menor', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
-    cuenta: 'Aquí un obrero se convierte en sacerdote. Cura despacio a tus unidades pegadas a él. Para curar: descansar dentro de la ciudad (solos y despacio, el doble pegados al edificio principal o a este) o llevar un sanador a la tropa.' },
+    cuenta: 'Aquí se crean sacerdotes. Cura despacio a tus unidades pegadas a él. Para curar: descansar dentro de la ciudad (solos y despacio, el doble pegados al edificio principal o a este) o llevar un sanador a la tropa.' },
   // v 13-25: el edificio de la magia (3.ª edad): aquí se entrena la unidad mágica (la de Tláloc o su equivalente) ya desde la 3.ª edad y se compran las mejoras de magia (`tambienEn`). Coste y vida como el templo menor.
   magia:      { nombre: [null, null, 'Casa de hechiceros', 'Casa de hechiceros'], etiqueta: 'Casa de hechiceros', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
-    cuenta: 'Aquí un obrero se convierte en hechicero y se compran las mejoras de magia. Los hechiceros hacen daño a varios enemigos juntos desde lejos.' },
+    cuenta: 'Aquí se crean hechiceros y se compran las mejoras de magia. Los hechiceros hacen daño a varios enemigos juntos desde lejos.' },
   // Fase 14: edificios de entrega (solo en tiempo real: ahí los obreros llevan lo que recogen). Se construyen desde la 1.ª edad y, como la mina, se pueden plantar
   // lejos (en terreno explorado) porque su gracia es ponerlos junto al recurso. Qué acepta cada uno: ver ENTREGA.
   // Fase 16: la Casa de molienda (clave genérica `molino`; el nombre y el cultivo salen de CIVILIZACIONES, hoy solo la mexica). Desde la 2.ª edad, solo tiempo real.

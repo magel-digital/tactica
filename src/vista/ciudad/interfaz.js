@@ -19,7 +19,7 @@ import {
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL, enemigosEnCiudad, enCiudad,
   civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
-  arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
+  arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, CREAR_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
@@ -44,11 +44,11 @@ const ICONO_DE_SIGNO = { '⚒': 'construir', '⚔': 'atacar', '■': 'parar', '�
 const ayuda = () => `
 <p><b>Empiezas con</b> el edificio principal, tres obreros y muy poco. Manda a uno al bosque y a otro a por comida; con madera, construye un Campo, manda un obrero a trabajarlo y la comida empezará a entrar.</p>
 <p><b>Qué hay que hacer.</b> No hay tiempo límite: haz crecer tu ciudad y gana derribando todos los edificios principales rival (el mapa es cuadrado y el rival puede estar en cualquier lado: explora; desde la 2.ª edad puedes levantar una segunda base lejos de la primera). Si lo ves perdido, puedes rendirte desde «☰».</p>
-<p><b>Soldados.</b> El edificio principal solo crea obreros. Para tener tropa, toca una casa de entrenamiento, elige la unidad y toca el obrero que entrará: sale convertido pasado un rato y mientras tanto no trabaja. Cada soldado es un obrero menos recogiendo.</p>
+<p><b>Soldados.</b> El edificio principal crea obreros y cada edificio militar crea su propia tropa: toca el edificio y pulsa «Crear…». Pagas el coste completo, la tropa espera en la cola del edificio y sale junto a él pasado un rato. Con «Punto de reunión» eliges adónde va la tropa que salga de ese edificio (la que ya tienes no se mueve). Para mejorar un soldado que ya tienes, tócalo y pulsa «Ascender».</p>
 <p><b>Defensa.</b> Las empalizadas cierran el paso a todos, también a los tuyos: para salir pon una Puerta (tu gente pasa por ella; el rival tiene que derribarla). La torre y la puerta se pueden poner sobre un tramo tuyo ya hecho. Las atalayas disparan solas al enemigo que tengan a tiro.</p>
 <p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada minuto. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
 <p><b>Tu gente.</b> Toca a un obrero y luego una casilla azul para moverlo. Pegado a un recurso, lo recoge solo sin parar, y si se agota va solo al siguiente del mismo tipo. Si tocas una casilla lejana, camina solo hasta allí. Desde la tarjeta puede construir.</p>
-<p><b>Magia.</b> La casa de la magia (de la 3.ª edad; «Casa de hechiceros», «Pabellón de adivinos» o «Casa de las runas» según tu pueblo) entrena a la unidad mágica, que hace daño a varios enemigos juntos desde lejos, y vende las mejoras de magia. También se sigue entrenando en el templo.</p>
+<p><b>Magia.</b> La casa de la magia (de la 3.ª edad; «Casa de hechiceros», «Pabellón de adivinos» o «Casa de las runas» según tu pueblo) crea la unidad mágica, que hace daño a varios enemigos juntos desde lejos, y vende las mejoras de magia. También se sigue creando en el templo.</p>
 <p><b>Defender la ciudad.</b> Tus obreros pegan poco, pero ayudan: elige un obrero y toca a un enemigo para que lo ataque. Si entran en tu ciudad, pulsa «¡A las armas!» (junto al aviso «¡Te atacan!» o en el edificio principal) y los obreros de dentro irán contra el enemigo sin salir de ella; luego vuelven solos a lo que hacían, o pulsa «Volver al trabajo». Con la mejora «Guardia» (en el edificio principal) este dispara solo a quien se acerca; «Baluarte» le da más vida y un segundo disparo, «Brasas» quema a los enemigos pegados a él y «Guarnición» deja refugiar hasta 6 obreros dentro (no reciben daño y cada uno suma un disparo flojo). Si se agota una reserva y las demás quedan lejos, tus obreros no se van solos: se quedan sin trabajo y te avisa.</p>
 <p><b>Curar y reparar.</b> Un soldado herido que lleva un rato sin pelear y está dentro de tu ciudad se cura solo, despacio (el doble pegado al edificio principal o al templo). Fuera de la ciudad cura el sanador, que se entrena en el templo menor desde la 3.ª edad (el triple a quien no pelea). Para reparar un edificio dañado toca un obrero y después el edificio, o pulsa «Reparar» en su tarjeta: gasta algo de madera. Con «Desmantelar» deshaces un edificio tuyo y recuperas la mitad de lo que costó, menos si está dañado (no vale para el principal ni mientras lo golpean).</p>
 <p><b>Ascender.</b> Toca un soldado: si tiene una clase mejor, el botón «Ascender» lo manda al edificio y paga solo la parte proporcional (menos que una unidad nueva). Con varios elegidos, asciende a todos los que se pueda pagar.</p>
@@ -253,6 +253,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
 
   function calcularMarcas() {
     const m = { mover: [], atacar: [], obra: [], ayuda: [], ruta: [], bandera: estado.jugadores[J].reunion ? [estado.jugadores[J].reunion.fila, estado.jugadores[J].reunion.columna] : null, seleccion: null, trabajo: new Map() };
+    const edSel = sel?.clase === 'edificio' ? edificioPorId(estado, sel.id) : null;
+    if (edSel && edSel.bando === J && edSel.tipo !== 'principal' && edSel.reunion) m.bandera = [edSel.reunion.fila, edSel.reunion.columna]; // v 13-29: al tocar un edificio militar se ve SU punto de reunión
     for (const u of unidadesDe(estado, J)) {
       if (u.destino) {
         if (u.destino.tipo === 'entregar' && u.carga) m.trabajo.set(u.id, { recurso: u.carga.recurso, texto: `${Math.floor(u.carga.cantidad)} →`, carga: true }); // lleva su carga a entregar
@@ -426,7 +428,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       const destinoNuevos = ru ? (ru.fijada ? 'tu punto de reunión' : (NOMBRE_RECURSO[estado.nodos.find((n) => Math.abs(n.fila - ru.fila) + Math.abs(n.columna - ru.columna) <= 1)?.tipo] ?? 'el último recurso que mandaste')) : null;
       detalle += `<div class="ci-nota">${ru ? `<b>Los obreros nuevos irán a: ${destinoNuevos}.</b> Salen ya con tarea (bandera amarilla).` : 'Manda un obrero a un recurso y los nuevos irán solos a la misma clase de recurso, o fija un punto de reunión.'}${e.repetir ? ` Quedan ${e.cuantos + 1} obreros encargados.` : ''}</div>`;
     }
-    if (e.terminado && mia && ENTRENAMIENTO[e.tipo]) detalle += `<div class="ci-nota">Elige la unidad y toca el obrero que entrará. Si ya hay uno entrenando, se pone en la cola (hasta ${ENTRENAMIENTO_COLA}). Pasar de edad añade opciones: las unidades anteriores se siguen pudiendo entrenar.</div>`;
+    if (e.terminado && mia && ENTRENAMIENTO[e.tipo]) {
+      const enCola = (e.entrena ? 1 : 0) + (e.cola?.length ?? 0), rr = e.reunion;
+      detalle += `<div class="ci-nota"><b>Cola: ${enCola} de ${CREAR_COLA}.</b> Pulsa «Crear…»: pagas el coste completo y la tropa sale junto al edificio${rr ? ' y va a su punto de reunión (bandera amarilla)' : ''}. Si ya hay una en marcha, espera su turno. Pasar de edad añade opciones: las unidades anteriores se siguen pudiendo crear.</div>`;
+    }
     const lista = Object.entries(MEJORAS).filter(([, m]) => m.en === e.tipo || m.tambienEn?.includes(e.tipo));
     if (lista.length && e.terminado && mia) {
       const j = estado.jugadores[J];
@@ -527,7 +532,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (e.entrena) {
       const tot = (t, de) => turnosDeEntrenar(t, de !== 'aldeano', estado, e.bando);
       const cola = (e.cola ?? []).map((it) => ({ titulo: UNIDADES[it.tipo].nombre, turnos: tot(it.tipo, it.de) }));
-      return { clave: 'entrena', titulo: `Entrenando ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
+      return { clave: 'entrena', titulo: `${e.entrena.directo ? 'Creando' : 'Entrenando'} ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
     }
     if (e.produccion) {
       const mas = e.cuantos > 0 ? e.cuantos : 0;
@@ -751,6 +756,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         vista.destello(s.hacia[0], s.hacia[1]); vista.sacudir(s.hacia[0], s.hacia[1]);
         if (s.bando !== J) vista.seguir(s.hacia[0], s.hacia[1]);
         await vista.esperar(150);
+      } else if (s.tipo === 'crear') {
+        if (!seVe(s.fila, s.columna)) continue;
+        vista.texto(s.fila, s.columna, `Crea ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        await vista.esperar(110);
       } else if (s.tipo === 'entrenar') {
         if (!seVe(s.fila, s.columna)) continue;
         vista.texto(s.fila, s.columna, `Entrena ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
@@ -1231,7 +1240,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       }
     } else if (!modo) ultimoToque = null;
     if (modo?.tipo === 'reunion') { // se toca la reserva o la casilla donde se reunirán los obreros nuevos
-      modo = null; sel = null; ejecutar({ tipo: 'reunion', fila: f, columna: c }); return;
+      const orden = { tipo: 'reunion', fila: f, columna: c }; if (modo.edificio) orden.edificio = modo.edificio; // v 13-29: el punto de un edificio militar
+      modo = null; sel = null; ejecutar(orden); return;
     }
     if (modo?.tipo === 'entrenar') { // se toca el obrero que entra en la casa de entrenamiento
       const casa = edificioPorId(estado, modo.edificio);
@@ -1419,7 +1429,13 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'amover': modo = modo?.tipo === 'amover' ? null : { tipo: 'amover' }; refrescar(); if (modo) pista('Toca la casilla a la que avanzar peleando.', 3000); break;
       case 'defender': if (u) { const orden = enGrupo(u, { tipo: 'defender', unidad: u.id }); sel = null; grupo = false; await ejecutar(orden); } break;
       case 'grupo': grupo = !grupo; refrescar(); break;
-      case 'reunion': modo = { tipo: 'reunion' }; refrescar(); pista('Toca una reserva (bosque, caza, cantera…) o una casilla: los obreros nuevos irán allí.', 3600); break;
+      case 'reunion': {
+        const ed = sel?.clase === 'edificio' ? edificioPorId(estado, sel.id) : null;
+        if (ed && ed.tipo !== 'principal') { modo = { tipo: 'reunion', edificio: ed.id }; refrescar(); pista('Toca una casilla: la tropa que salga de este edificio irá allí.', 3600); break; }
+        modo = { tipo: 'reunion' }; refrescar(); pista('Toca una reserva (bosque, caza, cantera…) o una casilla: los obreros nuevos irán allí.', 3600); break;
+      }
+      case 'reunion-quitar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'reunion', edificio: sel.id, quitar: true }); break;
+      case 'crear': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'crear', edificio: sel.id, unidadTipo: b.dataset.u }); break;
       case 'construir': modo = { tipo: 'construir', edificio: b.dataset.t, inicio: null, fin: null }; construirAbierto = false; refrescar(); asegurarObjetivos(); pista(b.dataset.t === 'mina' ? 'Toca un yacimiento (casilla verde).' : b.dataset.t === 'empalizada' ? 'Toca dónde empieza el muro (casilla verde); luego, dónde acaba.' : 'Toca una casilla verde para construir.', 3600); break;
       case 'muro-ok': { // fase 15: encarga todos los tramos que se puedan pagar, en orden desde el inicio
         if (!esMuro() || !modo.inicio) break;

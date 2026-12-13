@@ -131,18 +131,18 @@ const USO = {
   casa: 'Da sitio para más gente.',
   milpa: 'Da comida si tiene un obrero asignado.',
   corral: 'Cría solo; un obrero recoge lo que guarda.',
-  guerreros: 'Convierte a un obrero en guerrero.',
-  puesto: 'Convierte a un obrero en cazador.',
-  dardos: 'Convierte a un obrero en lanzador de dardos.',
-  cuadra: 'Convierte a un obrero en jinete.',
+  guerreros: 'Aquí se crea la tropa de combate cuerpo a cuerpo.',
+  puesto: 'Aquí se crean los tiradores que también cazan.',
+  dardos: 'Aquí se crean tiradores de largo alcance.',
+  cuadra: 'Aquí se crea la caballería.',
   molino: 'Aquí se entrega la cosecha de los campos y rinde más que en el granero.',
   empalizada: 'Cierra el paso a todos, también a los tuyos: para salir hace falta una puerta.',
   puerta: 'Los tuyos pasan por ella; el rival tiene que derribarla.',
   atalaya: 'Dispara sola al enemigo que tenga a tiro.',
   mina: 'Saca mineral (y cobre u oro más adelante) si hay un obrero pegado.',
   mercado: 'Cambia un recurso por otro.',
-  templo: 'Entrena sacerdotes y cura a los de al lado.',
-  magia: 'Entrena a la unidad mágica y vende las mejoras de magia.',
+  templo: 'Aquí se crea al sanador y se cura a los de al lado.',
+  magia: 'Aquí se crea la unidad mágica y se compran las mejoras de magia.',
   granero: 'Aquí se entrega la comida (caza, cosecha y pesca).',
   lenera: 'Aquí se entrega la madera.',
   canteria: 'Aquí se entrega la piedra.',
@@ -179,7 +179,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   if (e.tipo === 'principal') {
     const pob = estado.jugadores[J];
     const motObrero = R.motivoNoReclutar(estado, e, 'aldeano');
-    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺' }, info: 'Un obrero nuevo: recoge, construye y se convierte en soldado.' });
+    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺' }, info: 'Un obrero nuevo: recoge y construye.' });
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺☺' }, info: 'Tres obreros seguidos, uno tras otro.' });
     if (!pob.avance && pob.edad < EDADES_JUGABLES && R.principal(estado, J)?.id === e.id) { // la segunda base no sube de edad: se sube desde la primera
       const AVANCE_EDAD = R.avanceDe(pob.edad);
@@ -215,13 +215,15 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
     }
     for (const da of RECURSOS) for (const r of RECURSOS) if (da !== r) M({ acc: 'comerciar', datos: { da, r }, titulo: `${NOMBRE_RECURSO[da]} → ${NOMBRE_RECURSO[r]}`, sub: `${MERCADO.lote} por ${recibe}`, motivo: R.motivoNoComerciar(estado, e, da, r), icono: { tipo: 'glifo', valor: '⇄' }, info: '' });
   }
-  if (ENTRENAMIENTO?.[e.tipo]) {
+  if (ENTRENAMIENTO?.[e.tipo]) { // v 13-29: el edificio militar CREA su tropa directamente (cola, coste completo, población); la conversión de un obrero sigue en las reglas pero ya no se anuncia
     for (const fila of ENTRENAMIENTO[e.tipo]) {
       if (fila.civ && fila.civ !== R.civDe(estado, J)) continue; // fase 28: las tropas especiales de otra civilización ni se enseñan
       const t = fila.unidad, re = UNIDADES[t].reentrena, cerrada = fila.edad > edad;
-      const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : (R.motivoNoEntrenar(estado, e, t, false) && !(re && !R.motivoNoEntrenar(estado, e, t, true)) ? R.motivoNoEntrenar(estado, e, t, false) : R.motivoNoHayObrero(estado, e, t));
-      P({ acc: 'entrenar', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}${UNIDADES[t].nombre}`, sub: `${R.costeTexto(UNIDADES[t].coste)} · ${turnosTxt(R.turnosDeEntrenar(t, false, estado, J))}${re ? `<br>o asciende: ${R.costeTexto(re.coste)}` : ''}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.${re ? ` Desde un ${UNIDADES[re.de].nombre.toLowerCase()} que ya tengas: ${R.costeTexto(re.coste)}.` : ''} Toca el obrero que entrará (si está lejos, camina y entra al llegar).` });
+      const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : R.motivoNoCrear(estado, e, t);
+      P({ acc: 'crear', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}Crear ${UNIDADES[t].nombre.toLowerCase()}`, sub: `${R.costeTexto(R.costeDeCrear(t))} · ${turnosTxt(R.turnosDeCrear(t, estado, J))}${re ? `<br>o asciende: ${R.costeTexto(re.coste)}` : ''}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.` });
     }
+    P({ acc: 'reunion', datos: {}, titulo: e.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: e.reunion ? 'adónde va la tropa nueva' : 'adónde irá la tropa nueva', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una casilla: la tropa que crees aquí irá allí al salir. No mueve a la que ya tienes.' });
+    if (e.reunion) M({ acc: 'reunion-quitar', datos: {}, titulo: 'Quitar el punto', sub: 'la tropa se queda junto al edificio', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
     if (e.entrena) M({ acc: 'cancelar', datos: {}, titulo: e.cola?.length ? 'Cancelar el último de la cola' : `Cancelar ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   }
   if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
@@ -247,7 +249,8 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   }
   // Como mucho 4 grandes: si hubiera más, las últimas pasan a «más».
   let n = 0;
-  for (const a of out) if (a.grupo === 'principal' && (n += 1) > 4) a.grupo = 'mas';
+  const conPunto = e.tipo !== 'principal' && out.some((a) => a.acc === 'reunion' && a.grupo === 'principal'); // v 13-29: «Punto de reunión» siempre a la vista; si sobran unidades, pasan a «más» las últimas
+  for (const a of out) if (a.grupo === 'principal' && !(conPunto && a.acc === 'reunion') && (n += 1) > (conPunto ? 3 : 4)) a.grupo = 'mas';
   return out;
 }
 

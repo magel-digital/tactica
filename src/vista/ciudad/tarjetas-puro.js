@@ -42,7 +42,7 @@ export function pestanaDeAccion(a) {
   switch (a.acc) {
     case 'armas': case 'trabajo': case 'refugiar': case 'salir': case 'reparar': case 'mejorar-muro': return 'defensa';
     case 'investigar': return MEJORAS_DE_DEFENSA.includes(a.datos?.m) ? 'defensa' : 'mejoras';
-    default: return 'crear'; // reclutar, avanzar, reunion, entrenar, cancelar, comerciar, sobre-muro, desmantelar
+    default: return 'crear'; // crear, reclutar, avanzar, reunion (y quitarla), entrenar, cancelar, comerciar, sobre-muro, desmantelar
   }
 }
 const comprada = (a) => a.acc === 'investigar' && String(a.titulo).startsWith('✓');

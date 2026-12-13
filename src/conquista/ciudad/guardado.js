@@ -154,6 +154,8 @@ export function motivoInvalido(e) {
     if (b.investiga !== null && !(b.terminado && b.investiga && MEJORAS[b.investiga.id] && numero(b.investiga.restante, 1e-9, 10))) return 'mejora en marcha imposible';
     if (b.cola === undefined) b.cola = [];
     if (!Array.isArray(b.cola) || b.cola.length > 10 || b.cola.some((it) => !(it && UNIDADES[it.tipo] && numero(it.restante, 0, 10))) || (b.cola.length && !b.entrena)) return 'cola de entrenamiento imposible';
+    if (b.reunion !== undefined && !(b.reunion && entero(b.reunion.fila, 0, FILAS - 1) && entero(b.reunion.columna, 0, COLUMNAS - 1))) return 'punto de reunión de edificio imposible'; // v 13-29: opcional; las partidas viejas no lo traen
+    if ([b.entrena, ...b.cola].some((it) => it && it.directo !== undefined && typeof it.directo !== 'boolean')) return 'cola de entrenamiento imposible';
     const k = `${b.fila},${b.columna}`;
     if (sitios.has(k) || (ocupadas.has(k) && b.tipo !== 'atalaya')) return 'dos cosas en la misma casilla';
     sitios.add(k);

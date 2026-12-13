@@ -22,7 +22,7 @@ import {
   esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, costeDeMejora, costeDeAvance, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
 import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
-import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
+import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, crearEnEdificio, costePagadoDe, motivoNoCrear, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
@@ -482,6 +482,8 @@ function recordarReunion(estado, u, f, c, orden) {
 // Fija (o quita, con `quitar: true`) el punto de reunión del edificio principal. No gasta el turno de nadie.
 function fijarReunion(estado, orden) {
   if (estado.ganador) falla('La partida ya ha terminado.');
+  const ed = orden.edificio ? edificioPorId(estado, orden.edificio) : null;
+  if (ed && ed.tipo !== 'principal') return fijarReunionDeEdificio(estado, orden, ed); // v 13-29: cada edificio militar tiene su propio punto
   const j = estado.jugadores[estado.bandoActivo];
   if (orden.quitar) { j.reunion = null; return [{ tipo: 'reunion', bando: estado.bandoActivo, fila: null, columna: null }]; }
   if (!enMapa(orden.fila, orden.columna)) falla('Esa casilla no existe.');
@@ -489,6 +491,28 @@ function fijarReunion(estado, orden) {
   if (!nodo && !metasDe(estado, orden.fila, orden.columna).length) falla('Ahí no se puede reunir a los obreros.');
   j.reunion = { fila: orden.fila, columna: orden.columna, fijada: true };
   return [{ tipo: 'reunion', bando: estado.bandoActivo, fila: orden.fila, columna: orden.columna }];
+}
+
+// v 13-29: punto de reunión de un edificio militar (solo para la tropa recién creada en él). `quitar: true` lo borra. No gasta el turno de nadie.
+function fijarReunionDeEdificio(estado, orden, e) {
+  if (e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
+  if (!e.terminado || !ENTRENAMIENTO[e.tipo]) falla('Ese edificio no crea tropa.');
+  if (orden.quitar) { delete e.reunion; return [{ tipo: 'reunion', bando: e.bando, edificio: e.id, fila: null, columna: null }]; }
+  if (!enMapa(orden.fila, orden.columna)) falla('Esa casilla no existe.');
+  if (!metasDe(estado, orden.fila, orden.columna).length) falla('Ahí no se puede reunir a la tropa.');
+  e.reunion = { fila: orden.fila, columna: orden.columna };
+  return [{ tipo: 'reunion', bando: e.bando, edificio: e.id, fila: orden.fila, columna: orden.columna }];
+}
+
+// Crear tropa directamente en un edificio militar: paga el coste completo y entra en la cola del edificio (ver crearEnEdificio).
+function crear(estado, orden) {
+  if (estado.ganador) falla('La partida ya ha terminado.');
+  const e = edificioPorId(estado, orden.edificio);
+  if (!e || e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
+  const motivo = motivoNoCrear(estado, e, orden.unidadTipo);
+  if (motivo) falla(motivo);
+  crearEnEdificio(estado, e, orden.unidadTipo);
+  return [{ tipo: 'crear', bando: e.bando, edificio: e.id, unidadTipo: orden.unidadTipo, fila: e.fila, columna: e.columna }];
 }
 
 // Lo que ve el soldado `u` del objetivo `o` ({clase, id}) o null si ya no existe o se ha escondido.
@@ -821,8 +845,8 @@ function desmantelar(estado, orden) {
   if (motivo) falla(motivo);
   const rec = recursosDe(estado, e.bando), devuelve = devolucionDeDesmantelar(estado, e);
   const sueltos = []; // lo que estaba en cola o entrenando se cancela como una cancelación de hoy: vuelve lo pagado y el obrero sale
-  for (const it of e.cola ?? []) { for (const [r, n] of Object.entries(costeDeEntrenar(it.tipo, it.de !== 'aldeano'))) rec[r] += n; sueltos.push(it.de ?? 'aldeano'); }
-  if (e.entrena) { for (const [r, n] of Object.entries(costeDeEntrenar(e.entrena.tipo, e.entrena.de !== 'aldeano'))) rec[r] += n; sueltos.push(e.entrena.de ?? 'aldeano'); }
+  for (const it of e.cola ?? []) { for (const [r, n] of Object.entries(costePagadoDe(it))) rec[r] += n; if (!it.directo) sueltos.push(it.de ?? 'aldeano'); } // v 13-29: lo creado en el edificio no tiene obrero que salga
+  if (e.entrena) { for (const [r, n] of Object.entries(costePagadoDe(e.entrena))) rec[r] += n; if (!e.entrena.directo) sueltos.push(e.entrena.de ?? 'aldeano'); }
   if (e.produccion) for (const [r, n] of Object.entries(UNIDADES[e.produccion.tipo].coste)) rec[r] += n;
   for (const [r, n] of Object.entries(devuelve)) rec[r] += n;
   const sucesos = [];
@@ -835,6 +859,16 @@ function desmantelar(estado, orden) {
 function cancelar(estado, orden) {
   const e = edificioPorId(estado, orden.edificio);
   if (!e || e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
+  if (e.cola?.length && e.cola.at(-1).directo) { // v 13-29: lo creado en el edificio: se devuelve todo lo pagado y no sale nadie
+    const it = e.cola.pop();
+    for (const [r, n] of Object.entries(costePagadoDe(it))) recursosDe(estado, e.bando)[r] += n;
+    return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
+  }
+  if (!e.cola?.length && e.entrena?.directo) {
+    for (const [r, n] of Object.entries(costePagadoDe(e.entrena))) recursosDe(estado, e.bando)[r] += n;
+    e.entrena = null;
+    return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
+  }
   if (e.cola?.length) { // se cancela el último de la cola: sale el obrero y se devuelve lo pagado
     const sitio = casillaLibreCerca(estado, e);
     if (!sitio) falla('No hay sitio libre junto al edificio para que salga el obrero.');
@@ -1017,6 +1051,7 @@ function aplicarOrden(estado, orden) {
     case 'reparar': return reparar(estado, propia(estado, orden.unidad), orden); // v 13-21
     case 'desmantelar': return desmantelar(estado, orden); // v 13-21
     case 'entrenar': return entrenar(estado, orden);
+    case 'crear': return crear(estado, orden); // v 13-29
     case 'ir': return ir(estado, propia(estado, orden.unidad), orden);
     case 'reunion': return fijarReunion(estado, orden);
     case 'perseguir': return perseguir(estado, propia(estado, orden.unidad), orden);

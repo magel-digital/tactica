@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -338,7 +338,8 @@ export const turnosDeEntrenar = (tipo, reentrena, estado = null, bando = null) =
 
 // Motivo por el que ese edificio no puede empezar a entrenar ese tipo ahora (null si puede). `reentrena`: se paga el precio de reentrenar.
 // No mira si hay quien llegue: eso lo dice obrerosParaEntrenar.
-export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
+// Lo que hace falta para que ese edificio ofrezca esa unidad (edificio, obra terminada, civilización y edad); null si la ofrece. Es la primera parte de motivoNoEntrenar y de motivoNoCrear.
+function motivoDeOferta(estado, edificio, tipo) {
   const def = UNIDADES[tipo];
   const bando = edificio.bando;
   const fila = def && def.en !== edificio.tipo ? ENTRENAMIENTO[edificio.tipo]?.find((f) => f.unidad === tipo) : null; // v 13-25: la unidad mágica también se entrena en el edificio de la magia, desde la edad de su fila
@@ -346,10 +347,56 @@ export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
   if (!edificio.terminado) return 'La obra aún no está terminada.';
   if (def.civ) { if (civDe(estado, bando) !== def.civ) return 'Esa tropa es de otra civilización: la tuya no puede entrenarla.'; if (edadDe(estado, bando) < def.edad) return 'Aún no se conoce esa tropa: falta avanzar de edad.'; } // unidad especial de una civilización (fase 28)
   else if (fila ? edadDe(estado, bando) < fila.edad : !TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
+  return null;
+}
+// Motivo por el que ese edificio no puede empezar a entrenar ese tipo ahora (null si puede). `reentrena`: se paga el precio de reentrenar.
+// No mira si hay quien llegue: eso lo dice obrerosParaEntrenar.
+export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
+  const oferta = motivoDeOferta(estado, edificio, tipo);
+  if (oferta) return oferta;
   if (edificio.entrena && (edificio.cola?.length ?? 0) >= ENTRENAMIENTO_COLA) return `La cola está llena (${ENTRENAMIENTO_COLA} esperando).`;
   const coste = costeDeEntrenar(tipo, reentrena);
+  if (!puedePagar(estado, edificio.bando, coste)) return faltaTexto(estado, edificio.bando, coste);
+  return null;
+}
+
+// v 13-29: CREAR tropa directamente en el edificio militar (sin obrero que entre). Cuesta lo que costaba el obrero más lo que costaba convertirlo (misma suma de siempre),
+// ocupa población desde que se encarga y entra en la misma cola del edificio (hasta CREAR_COLA en total); sale junto al edificio y, si el edificio tiene punto de reunión, va allí.
+export const costeDeCrear = (tipo) => Object.fromEntries(Object.entries(sumar({}, UNIDADES.aldeano.coste)).map(([r]) => [r, (UNIDADES.aldeano.coste[r] ?? 0) + (UNIDADES[tipo].coste[r] ?? 0)]).filter(([, n]) => n > 0));
+export const turnosDeCrear = (tipo, estado = null, bando = null) => turnosDeEntrenar(tipo, false, estado, bando);
+export const enColaDe = (edificio) => (edificio.entrena ? 1 : 0) + (edificio.cola?.length ?? 0);
+export function motivoNoCrear(estado, edificio, tipo) {
+  const oferta = motivoDeOferta(estado, edificio, tipo);
+  if (oferta) return oferta;
+  const bando = edificio.bando;
+  if (enColaDe(edificio) >= CREAR_COLA) return `La cola está llena (${CREAR_COLA} en total).`;
+  if (poblacion(estado, bando) >= topePoblacion(estado, bando)) return `Población al tope (${topePoblacion(estado, bando)}): construye una Casa.`;
+  const coste = costeDeCrear(tipo);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
   return null;
+}
+// Paga y pone la unidad en la cola del edificio (entrena si no hay nadie; si no, espera). `de: 'aldeano'` hace que cuente (tiempo, vistas) como cualquier otra; `directo` la distingue al cancelar.
+export function crearEnEdificio(estado, e, tipo) {
+  const motivo = motivoNoCrear(estado, e, tipo);
+  if (motivo) throw new Error(motivo);
+  for (const [r, n] of Object.entries(costeDeCrear(tipo))) recursosDe(estado, e.bando)[r] -= n;
+  const item = { tipo, restante: turnosDeCrear(tipo, estado, e.bando), de: 'aldeano', directo: true };
+  if (!e.entrena) e.entrena = item; else (e.cola ??= []).push(item);
+}
+// Lo que se devuelve al cancelar un elemento de la cola: lo pagado (si lo creó el edificio, el coste completo; si entró un obrero o un soldado, lo de siempre).
+export const costePagadoDe = (it) => (it.directo ? costeDeCrear(it.tipo) : costeDeEntrenar(it.tipo, it.de !== 'aldeano'));
+
+// Adónde va una unidad recién creada que no es obrero: la casilla del punto de reunión del edificio (o, si no se puede pisar, la libre más cercana a ella). Sin punto, se queda.
+function mandarSoldadoAReunion(estado, u, r) {
+  if (!r) return;
+  if (pisableMeta(estado, r.fila, r.columna)) { if (u.fila !== r.fila || u.columna !== r.columna) u.destino = { tipo: 'ir', fila: r.fila, columna: r.columna, metas: metasDe(estado, r.fila, r.columna) }; return; }
+  let mejor = null;
+  for (let f = r.fila - 6; f <= r.fila + 6; f += 1) for (let c = r.columna - 6; c <= r.columna + 6; c += 1) {
+    if (!pisableMeta(estado, f, c) || unidadEn(estado, f, c)) continue;
+    const d = Math.abs(f - r.fila) + Math.abs(c - r.columna);
+    if (!mejor || d < mejor.d) mejor = { d, f, c };
+  }
+  if (mejor) u.destino = { tipo: 'ir', fila: mejor.f, columna: mejor.c, metas: [[mejor.f, mejor.c]] };
 }
 // Ascenso (v 13-22): el ascenso barato de una unidad (`reentrena` en ENTRENAMIENTO) hecho visible. Devuelve null si esa unidad no tiene ascenso para su civilización, o
 // { tipo, coste, edificio (el terminado más cercano que puede ahora, o null), motivo (null si se puede; si no, por qué no) }.
@@ -753,8 +800,9 @@ export function iniciarTurno(estado, bando) {
     if (e.entrena.restante > 1e-9) continue;
     const sitio = casillaLibreCerca(estado, e);
     if (!sitio) { e.entrena.restante = 0; lineas.push(`No hay sitio libre junto a ${EDIFICIOS[e.tipo].etiqueta.toLowerCase()} para que salga ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}.`); continue; }
-    const tipo = e.entrena.tipo;
-    crearUnidad(estado, tipo, bando, sitio);
+    const tipo = e.entrena.tipo, directo = !!e.entrena.directo;
+    const salida = crearUnidad(estado, tipo, bando, sitio);
+    if (directo) mandarSoldadoAReunion(estado, salida, e.reunion); // v 13-29: la tropa creada en el edificio va a su punto de reunión
     e.entrena = e.cola?.shift() ?? null; // el siguiente de la cola empieza
     lineas.push(`Ha terminado de entrenar: ${UNIDADES[tipo].nombre.toLowerCase()}.`);
   }
