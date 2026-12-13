@@ -13,11 +13,11 @@
 // tarjeta de edificio con «para qué sirve» y 2-4 acciones grandes, toque generoso (unidad > edificio > casilla) y marca de destino al dar una orden.
 
 import {
-  soldadosCercanos, seleccionarSoldados, turnosDeMarcha, obreroDeCampo, topeDeCorral, crearPartida, crearGuardado, descripcionPartida, aplicar, decidirOrden, sitiosDeObra, motivoNoSolar, obrasParaAyudar, objetivosDe, pendientesDe,
+  soldadosCercanos, seleccionarSoldados, CLASES_GRUPO, ejercitoDe, vivosDelGrupo, filtrarGrupo, resumenDeGrupo, turnosDeMarcha, obreroDeCampo, topeDeCorral, crearPartida, crearGuardado, descripcionPartida, aplicar, decidirOrden, sitiosDeObra, motivoNoSolar, obrasParaAyudar, objetivosDe, pendientesDe,
   motivoNoConstruir, planearMuro, motivoNoAvanzar, motivoNoEntrenar, motivoNoHayObrero, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, motivoNoReclutar, recursoQueRecoge, ingresosPorTurno, costeTexto,
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL, enemigosEnCiudad, enCiudad,
-  civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
+  civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, objetivosDeEdad, objetivoVivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
   arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, CREAR_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
@@ -68,7 +68,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       <div class="ci-sub"><span data-s="turno"></span><span data-s="edad"></span><span class="ci-bends" data-s="bends"></span><button type="button" class="ci-pob" data-acc="poblacion" aria-expanded="false" aria-label="Población"><span class="ci-ico">${icoPng('poblacion')}</span><span class="ci-pob__t">Población</span><b data-s="pob"></b></button></div>
     </div>
     <div class="ci-pobmenu" hidden></div>
-    <div class="ci-meta" hidden><span class="ci-meta__txt"></span><button type="button" class="ci-meta__x" data-acc="ocultar-meta" aria-label="Ocultar el objetivo">&times;</button></div>
+    <div class="ci-meta" hidden><span class="ci-meta__txt" data-acc="objetivos" role="button" tabindex="0"></span><button type="button" class="ci-meta__x" data-acc="ocultar-meta" aria-label="Ocultar el objetivo">&times;</button></div>
     <div class="ci-aviso" role="status" hidden></div>
     <div class="ci-procesos" hidden></div>
     <div class="ci-pausa" role="status" hidden>En pausa · toca ▶ para seguir</div>
@@ -76,6 +76,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     <button type="button" class="ci-armas" data-acc="armas" hidden>¡A las armas!</button>
     <div class="ci-hoja" hidden></div>
     <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div></div>
+    <div class="ci-ejer" hidden><button type="button" class="ci-ejer__ej" data-acc="ejercito" aria-label="Seleccionar todo el ejército"></button>${[1, 2, 3].map((g) => `<button type="button" class="ci-ejer__g" data-acc="grupo-guardado" data-g="${g}" aria-label="Grupo ${g}"><b>${g}</b><small></small></button>`).join('')}</div>
     <div class="ci-rival" hidden><span>Turno de la ciudad rival…</span><button type="button" data-acc="rapido">Más rápido</button></div>
     <div class="ci-celebra" hidden><div class="ci-celebra__destello"></div><div class="ci-celebra__cinta"><small></small><b></b></div></div>
     <button type="button" class="ci-version-nueva" data-acc="actualizar" hidden>Hay una versión nueva · Actualizar</button>
@@ -95,6 +96,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let toquePendiente = null;       // un toque dado mientras la pantalla animaba: se guarda y se aplica al acabar (fase 8: ya no se pierden)
   let construirSinObrero = false; // el botón «Construir» de abajo: va el obrero libre más cercano al solar
   let guiaOculta = (() => { try { return almacen?.getItem('tactica-ciudad-guia-oculta') === '1'; } catch { return false; } })();
+  const gruposGuardados = { 1: [], 2: [], 3: [] }; // v 13-30: los ids de cada grupo guardado (solo en la memoria de la pantalla: no tocan la partida ni el guardado)
+  let objPrevio = null, objHecho = null, objTimer = 0; // v 13-30: para el «✓ Hecho» breve de la franja de objetivos
   let ocupado = false, confirmarFin = false, temporizadorAviso = 0, temporizadorConfirmar = 0;
   // Tiempo real (fase 12): el reloj cuenta milisegundos y juega un pulso cada vez que se cumple lo que dura a la velocidad elegida.
   const leerOpc = (k) => { try { return almacen?.getItem(k) === '1'; } catch { return false; } };
@@ -379,10 +382,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     const notaSigilo = def.sigilo ? `<div class="ci-nota"><b>Oculto:</b> el enemigo no lo ve hasta tenerlo a ${SIGILO.radio} casillas. Si ataca, se deja ver un rato aunque se aleje.</div>` : ''; // fase 28
     const notas = `${notaSigilo}${def.papel ? `<div class="ci-nota"><b>${def.papel.rol}.</b> Fuerte contra: ${def.papel.fuerte}. Débil contra: ${def.papel.debil}.</div>` : ''}${mia && !esAldeano(u) ? `<div class="ci-nota">Toca una casilla roja para atacar, o una azul para moverte.</div>` : ''}${mia && esAldeano(u) && !u.movido ? `<div class="ci-nota">Toca una casilla azul para moverlo, o un recurso marcado para que lo recoja.</div>` : ''}`;
+    const mv = miembrosVivos(), resG = mv ? resumenDeGrupo(estado, mv) : null;
+    const textoGrupo = !resG ? '' : `<div class="ci-stats"><span>Soldados <b>${resG.n}</b></span><span>Vida total <b>${resG.pv}/${resG.pvMax}</b></span></div><div class="ci-gcomp">${resG.tipos.map((t) => `${t.n} × ${escapar(t.nombre)}`).join(' · ')}</div>
+      ${CLASES_GRUPO.some(([k]) => resG.clases[k] > 0 && resG.clases[k] < resG.n) ? `<div class="ci-gfila">${CLASES_GRUPO.filter(([k]) => resG.clases[k] > 0 && resG.clases[k] < resG.n).map(([k, t]) => `<button type="button" class="ci-gchip" data-acc="filtrar-grupo" data-c="${k}">${t} (${resG.clases[k]})</button>`).join('')}</div>` : ''}
+      <div class="ci-gfila"><span>Guardar grupo</span>${[1, 2, 3].map((g) => `<button type="button" class="ci-gchip ci-gchip--num${gruposGuardados[g].length ? ' ci-gchip--lleno' : ''}" data-acc="guardar-grupo" data-g="${g}" aria-label="Guardar como grupo ${g}">${g}</button>`).join('')}</div>`;
     return {
-      titulo: miembrosVivos() ? tituloDeGrupo({ ejercito: !!sel.ejercito, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) !== 'mexica' ? 'Campesina' : 'Obrera') : def.nombre,
+      titulo: mv ? tituloDeGrupo({ ejercito: !!sel.ejercito || resG.tipos.length > 1, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) !== 'mexica' ? 'Campesina' : 'Obrera') : def.nombre,
       sub: miembrosVivos() ? `${CIUDADES[u.bando].nombre} · toca o arrastra a una casilla para moverlos juntos` : `${CIUDADES[u.bando].nombre}`,
-      texto: `<div class="ci-stats"><span>Vida <b>${u.pv}/${u.pvMax}</b></span><span>Fuerza <b>${st.fue}</b></span><span>Defensa <b>${st.def}</b></span><span>Mueve <b>${st.mov}</b></span>${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
+      texto: textoGrupo || `<div class="ci-stats"><span>Vida <b>${u.pv}/${u.pvMax}</b></span><span>Fuerza <b>${st.fue}</b></span><span>Defensa <b>${st.def}</b></span><span>Mueve <b>${st.mov}</b></span>${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
       detalle: notas,
       acciones,
     };
@@ -701,14 +708,53 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     el.dataset.fase = estado.ganador ? 'fin' : (vivo || (estado.bandoActivo === J && !ocupado) ? 'turno' : 'maquina');
     el.dataset.reloj = vivo ? reloj.vel : '';
     pintarObjetivo();
+    pintarEjercito();
     guardarEnPantalla();
+  }
+  // v 13-30: «Ejército N» y los tres grupos guardados (las unidades muertas se caen del grupo al pintar).
+  function pintarEjercito() {
+    const caja = q('.ci-ejer'), n = estado ? ejercitoDe(estado, J).length : 0;
+    let guardados = 0;
+    for (const g of [1, 2, 3]) {
+      if (estado) gruposGuardados[g] = vivosDelGrupo(estado, J, gruposGuardados[g]);
+      const b = caja.querySelector(`[data-g="${g}"]`), k = gruposGuardados[g].length;
+      b.querySelector('small').textContent = k ? String(k) : '–'; b.dataset.vacio = k ? '0' : '1'; guardados += k;
+    }
+    caja.hidden = !estado || !!estado.ganador || (!n && !guardados);
+    caja.querySelector('.ci-ejer__ej').innerHTML = `<span class="ci-ejer__i">&#9876;</span><span>Ejército</span><b>${n}</b>`;
+  }
+  // Elige un grupo de soldados (ids vivos): uno solo = esa unidad; varios = tarjeta de grupo. Lleva la cámara al centro del grupo.
+  function elegirGrupo(ids, { ejercito = false } = {}) {
+    sel = ids.length > 1 ? { clase: 'unidad', id: ids[0], miembros: ids, ejercito } : { clase: 'unidad', id: ids[0] };
+    grupo = false; modo = null; construirAbierto = false; refrescar();
+    const c = resumenDeGrupo(estado, ids).centro; if (c) vista.centrarEn(c[0], c[1]);
   }
   // «Siguiente objetivo»: una línea pequeña bajo la barra, que avanza sola y se puede ocultar (se recuerda en el navegador).
   function pintarObjetivo() {
     const m = q('.ci-meta');
     const ver = !!estado && !estado.ganador && !guiaOculta && q('.ci-modal').hidden;
     m.hidden = !ver;
-    if (ver) m.querySelector('.ci-meta__txt').textContent = siguienteObjetivo(estado, J).texto;
+    if (!ver) return;
+    const t = m.querySelector('.ci-meta__txt');
+    if (!estado.vivo) { t.textContent = siguienteObjetivo(estado, J).texto; t.dataset.hecho = '0'; return; }
+    // v 13-30: cadena de objetivos por edad. Al cumplirse uno se ve «✓ Hecho» un momento y después el siguiente.
+    const r = objetivosDeEdad(estado, J), ob = objetivoVivo(estado, J), k = `${r.edad}:${ob.clave}`;
+    if (objPrevio && objPrevio.k !== k) {
+      const antes = objPrevio, cumplido = antes.edad !== r.edad || r.lista.find((x) => x.clave === antes.clave)?.hecho;
+      if (cumplido && antes.corto) { objHecho = { texto: antes.corto, hasta: Date.now() + 2200 }; clearTimeout(objTimer); objTimer = setTimeout(pintarObjetivo, 2300); }
+    }
+    objPrevio = { k, edad: r.edad, clave: ob.clave, corto: ob.corto };
+    const hecho = objHecho && Date.now() < objHecho.hasta ? objHecho : null;
+    t.dataset.hecho = hecho ? '1' : '0';
+    t.textContent = hecho ? hecho.texto : ob.texto;
+  }
+  // «Objetivos de esta edad»: la lista con los cumplidos (✓) y los que faltan. Se abre al tocar la franja o desde ☰.
+  function abrirObjetivos() {
+    if (!estado) return;
+    const r = objetivosDeEdad(estado, J);
+    abrirModal(`<h2>Objetivos de esta edad</h2><p class="ci-obj__sub">${escapar(r.nombreEdad)} · ${r.hechos} de ${r.total}. Son una guía: no son obligatorios ni dan premios.</p>
+      <ul class="ci-obj">${r.lista.map((x) => `<li class="ci-obj__f${x.hecho ? ' ci-obj__f--ok' : x === r.actual ? ' ci-obj__f--ahora' : ''}"><span class="ci-obj__m" aria-hidden="true">${x.hecho ? '&#10003;' : x === r.actual ? '&#9654;' : '&#9675;'}</span><span class="ci-obj__t">${x.hecho ? `<b>${escapar(x.corto)}</b>` : escapar(x.texto)}</span></li>`).join('')}</ul>
+      <div class="ci-modal__bot ci-modal__bot--col">${guiaOculta ? '<button type="button" class="ci-btn" data-acc="mostrar-meta">Mostrar el objetivo arriba</button>' : ''}<button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">Cerrar</button></div>`);
   }
   // Avisos de la niebla: «Enemigo a la vista» cuando algo del rival entra en tu vista (la cámara salta allí) y «Te atacan» cuando golpean algo tuyo.
   // Como mucho un aviso de cada clase por turno y bando, para no marear cuando una unidad entra y sale de la vista.
@@ -1131,7 +1177,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         ${estado?.vivo ? `<button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="menus">Pausar al abrir menús: <b>${opcPausarMenus ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="camara">Saltar la cámara si te atacan: <b>${opcSaltoCamara ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="alerta">Pausar al tocar el aviso de ataque: <b>${opcPausarAlerta ? 'sí' : 'no'}</b></button>` : ''}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda">Cómo se juega</button>
         ${estado ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="arbol">Árbol de la civilización</button>' : ''}
-        ${guiaOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="mostrar-meta">Ver el siguiente objetivo</button>' : ''}
+        ${estado?.vivo ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="objetivos">Objetivos</button>' : (guiaOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="mostrar-meta">Ver el siguiente objetivo</button>' : '')}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="rendirse-confirmar">Rendirme</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button>
@@ -1142,6 +1188,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // Empezar, continuar, salir
   // ---------------------------------------------------------------
   function empezar(nuevoEstado, { pausada = false } = {}) {
+    objPrevio = null; objHecho = null; clearTimeout(objTimer); for (const g of [1, 2, 3]) gruposGuardados[g] = [];
     estado = nuevoEstado; J = estado.bandoJugador; baseVista = -1; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
     reloj.vel = estado.vivo && !pausada ? 'normal' : 'pausa'; reloj.acum = 0; reloj.bloqueado = false; reloj.pausaAuto = false; reloj.ultimo = performance.now(); q('.ci-alerta').hidden = true;
     if (estado.vivo) vista.fijarPulso(msDePulso('normal'));
@@ -1387,6 +1434,24 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         saltarALibre(false); break;
       }
       case 'ocultar-meta': guiaOculta = true; try { almacen?.setItem('tactica-ciudad-guia-oculta', '1'); } catch { /* no se recordará */ } pintarObjetivo(); pista('Objetivo oculto. Se vuelve a ver desde ☰.', 2400); break;
+      case 'objetivos': abrirObjetivos(); break;
+      case 'ejercito': { // v 13-30: todo el ejército (soldados y sanadores, nunca obreros)
+        const ids = ejercitoDe(estado, J);
+        if (!ids.length) { pista('Aún no tienes soldados. Crea alguno en tu edificio militar.', 2800); break; }
+        elegirGrupo(ids, { ejercito: true }); pista(`${tituloDeGrupo({ ejercito: true, n: ids.length })}. Toca una casilla para moverlos juntos.`, 2600); break;
+      }
+      case 'grupo-guardado': { // v 13-30: reselecciona el grupo 1, 2 o 3 (los que han muerto ya no están)
+        const g = Number(b.dataset.g), ids = vivosDelGrupo(estado, J, gruposGuardados[g]); gruposGuardados[g] = ids;
+        if (!ids.length) { pista(`El grupo ${g} está vacío. Elige soldados y pulsa «Guardar grupo» ${g} en su tarjeta.`, 3200); refrescar(); break; }
+        elegirGrupo(ids, { ejercito: new Set(ids.map((id) => unidadPorId(estado, id).tipo)).size > 1 }); break;
+      }
+      case 'guardar-grupo': { const g = Number(b.dataset.g), mv = miembrosVivos(); if (!mv) break; gruposGuardados[g] = [...mv]; pista(`Grupo ${g} guardado: ${mv.length} soldados.`, 2200); refrescar(); break; }
+      case 'filtrar-grupo': {
+        const mv = miembrosVivos(); if (!mv) break;
+        const nuevos = filtrarGrupo(estado, mv, b.dataset.c);
+        if (!nuevos.length) { pista('Ya no hay de esos en el grupo.', 2200); break; }
+        elegirGrupo(nuevos); break;
+      }
       case 'mostrar-meta': guiaOculta = false; try { almacen?.setItem('tactica-ciudad-guia-oculta', '0'); } catch { /* no se recordará */ } cerrarModal(); pintarObjetivo(); break;
       case 'recurso': { // al tocar un contador: de dónde viene lo que entra cada turno
         const r = b.dataset.r, det = ingresosDetalle(estado, J)[r];

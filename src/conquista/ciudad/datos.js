@@ -231,7 +231,7 @@ export const MARAVILLA = { turnos: 8 };
 // nivel a nivel (hasta el de la edad actual). `coste[n]` y `turnos[n]` son lo que cuesta/tarda llegar AL nivel n desde el anterior.
 export const TORRE_SOBRE_MURO = { coste: 0.6, trabajo: 0.6 };
 export const MURO_MEJORA = { coste: [null, null, { madera: 8, piedra: 6 }, { madera: 10, piedra: 12 }, { madera: 12, piedra: 22 }], turnos: [0, 0, 1, 1.5, 2] };
-export const GRUPOS = { maxUnidades: 40, radioReparto: 7 };
+export const GRUPOS = { maxUnidades: 40, radioReparto: 7, esperaPulsos: 6 }; // esperaPulsos (v 13-30): cuántos pulsos espera hueco un soldado rodeado por los de su grupo antes de rendirse
 export const MURO = { maxTramos: 40, obrerosMax: 2 };
 export const VISION = { unidad: 4, edificio: 3, atalaya: 7 };
 // Fase 28: sigilo de las unidades con `sigilo: true` (el ninja de Japón). Oculto para un bando mientras ese bando no tenga una unidad o un edificio a `radio` casillas o menos (en línea de casillas, como las demás distancias).

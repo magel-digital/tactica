@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, GRUPOS, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -455,7 +455,9 @@ function darPasoDeDestino(estado, u, lineas) {
   if (!llegado) {
     const metas = d.tipo === 'entrenar' ? vecinos4(edificioPorId(estado, d.edificio)?.fila ?? -1, edificioPorId(estado, d.edificio)?.columna ?? -1) : d.metas;
     const paso = pasoHaciaMetas(estado, u, metas);
+    if (!paso && d.espera > 0) { d.espera -= 1; return 'sigue'; } // v 13-30: rodeado por los de su grupo: espera a que se abra un hueco
     if (!paso) { u.destino = null; lineas.push('Una unidad se ha parado: ya no hay camino hasta su destino.'); return 'parada'; }
+    if (d.espera !== undefined) d.espera = GRUPOS.esperaPulsos; // avanza: la espera vuelve a empezar
     u.fila = paso[0]; u.columna = paso[1]; u.movido = true; u.actuado = true;
   }
   const ya = d.tipo === 'entrenar' ? distancia(u, edificioPorId(estado, d.edificio)) === 1 : d.metas.some(([f, c]) => f === u.fila && c === u.columna);

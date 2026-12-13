@@ -787,6 +787,21 @@ export function resolverGolpes(estado, intentos, primero) {
   return sucesos;
 }
 
+// v 13-30: en un grupo apretado (todo el mundo pegado a los demás) quien está rodeado no tiene hueco por donde salir en el momento de la orden y «ir» falla con «No hay camino».
+// En tiempo real, ese soldado se queda con el destino y espera unos pulsos a que los de delante se muevan (`espera`); si pasan y sigue sin hueco, se para como siempre.
+// Solo vale para la orden «ir» de un grupo; la orden de un soldado suelto y la máquina no pasan por aquí.
+function esperarHueco(estado, id, o) {
+  const u = estado.unidades.find((x) => x.id === id);
+  if (!estado.vivo || o.tipo !== 'ir' || !u || u.bando !== estado.bandoActivo || esAldeano(u) || u.actuado || u.movido || o.fila == null) return false;
+  const metas = metasDe(estado, o.fila, o.columna);
+  if (!metas.length || metas.some(([f, c]) => f === u.fila && c === u.columna)) return false;
+  const { coste } = alcanzables(estado, u, 60, metas);
+  if (!metas.some(([f, c]) => coste.has(`${f},${c}`))) return false; // sin camino de verdad (isla, muro…): se queda el aviso de siempre
+  u.volverA = null; u.repara = null; u.tarea = null; u.postura = null; u.obra = null; if (u.cadena) u.cadena = null;
+  u.destino = { tipo: 'ir', fila: o.fila, columna: o.columna, metas, espera: GRUPOS.esperaPulsos };
+  return true;
+}
+
 // Una orden para varios soldados a la vez (selección de grupo): cada uno la cumple por su cuenta; si ninguno puede, falla con el motivo del primero.
 function darAlGrupo(estado, orden) {
   const ids = Array.isArray(orden.unidades) ? orden.unidades.slice(0, GRUPOS.maxUnidades) : [];
@@ -796,7 +811,8 @@ function darAlGrupo(estado, orden) {
   const sucesos = []; let primerError = null, algunoOk = false;
   for (const id of ids) {
     const o = destinos?.[id] ? { ...orden.orden, unidad: id, fila: destinos[id][0], columna: destinos[id][1] } : { ...orden.orden, unidad: id };
-    try { sucesos.push(...aplicar(estado, o)); algunoOk = true; } catch (e) { primerError ??= e; }
+    try { sucesos.push(...aplicar(estado, o)); algunoOk = true; }
+    catch (e) { if (esperarHueco(estado, id, o)) { sucesos.push({ tipo: 'destino', unidad: id, bando: estado.bandoActivo }); algunoOk = true; } else primerError ??= e; }
   }
   if (!algunoOk) throw primerError;
   return sucesos;

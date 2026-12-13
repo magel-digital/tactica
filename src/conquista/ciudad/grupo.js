@@ -1,6 +1,6 @@
 // Grupos de soldados (fase 16): elegir a todos los de un tipo (doble toque) o a todo el ejército (triple toque) y repartirles casillas libres junto al destino.
 // Para quién: la pantalla (selección y órdenes de grupo) y `darAlGrupo` de acciones.js. Módulo: Conquista · ciudad mexica (reglas puras, sin pantalla).
-import { GRUPOS } from './datos.js';
+import { GRUPOS, UNIDADES } from './datos.js';
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import { unidadesDe, esSoldado, enMapa, terrenoEn, edificioEn, nodoEn, unidadEn } from './estado.js';
 
@@ -42,4 +42,40 @@ export function repartirDestinos(estado, ids, f, c) {
   const res = {};
   us.forEach((u, i) => { res[u.id] = casillas[i] ?? [f, c]; });
   return res;
+}
+
+// ---------------------------------------------------------------
+// v 13-30: el ejército entero y los grupos guardados (todo puro: la pantalla solo pinta y guarda la lista de ids en memoria).
+// ---------------------------------------------------------------
+// Las tres clases por las que se puede filtrar un grupo. Los sanadores y demás tropa que no pelea van aparte («apoyo»): acompañan al ejército pero ningún filtro los deja.
+export const CLASES_GRUPO = [['cuerpo', 'Solo cuerpo a cuerpo'], ['distancia', 'Solo a distancia'], ['caballo', 'Solo a caballo']];
+export function claseDeCombate(u) {
+  const d = UNIDADES[u?.tipo];
+  if (!d || d.esAldeano) return null;
+  if (d.noPelea) return 'apoyo';
+  if (d.arma?.categoria === 'distancia') return 'distancia';
+  return d.montada ? 'caballo' : 'cuerpo';
+}
+// Todo el ejército del bando (también los sanadores; nunca obreros): lo mismo que el triple toque.
+export const ejercitoDe = (estado, bando) => seleccionarSoldados(estado, bando, null);
+// De una lista guardada de ids, los que siguen vivos y son del bando (en el mismo orden).
+export const vivosDelGrupo = (estado, bando, ids) => (Array.isArray(ids) ? ids : []).filter((id) => estado.unidades.some((u) => u.id === id && u.bando === bando && !UNIDADES[u.tipo].esAldeano));
+// Los ids que quedan al quedarse solo con una clase.
+export const filtrarGrupo = (estado, ids, clase) => ids.filter((id) => claseDeCombate(estado.unidades.find((u) => u.id === id)) === clase);
+// Cuántos hay de cada tipo, la vida de todos juntos, cuántos de cada clase y el centro (para llevar la cámara).
+export function resumenDeGrupo(estado, ids) {
+  const us = ids.map((id) => estado.unidades.find((u) => u.id === id)).filter(Boolean);
+  const porTipo = new Map(); const clases = { cuerpo: 0, distancia: 0, caballo: 0, apoyo: 0 };
+  let pv = 0, pvMax = 0, f = 0, c = 0;
+  for (const u of us) {
+    porTipo.set(u.tipo, (porTipo.get(u.tipo) ?? 0) + 1);
+    const k = claseDeCombate(u); if (k) clases[k] += 1;
+    pv += u.pv; pvMax += u.pvMax; f += u.fila; c += u.columna;
+  }
+  return {
+    n: us.length,
+    tipos: [...porTipo].map(([tipo, n]) => ({ tipo, nombre: UNIDADES[tipo].nombre, n })).sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre)),
+    pv, pvMax, clases,
+    centro: us.length ? [Math.round(f / us.length), Math.round(c / us.length)] : null,
+  };
 }
