@@ -19,12 +19,13 @@ import {
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL, enemigosEnCiudad, enCiudad,
   civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
-  RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
+  arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
-import { arbolHtml, irAEdadActual } from './arbol-vista.js';
+import { arbolHtml, irAEdadActual, dibujoDe } from './arbol-vista.js';
+import { novedadesDeEdad, textoMejorasNuevas, repartirEnPestanas, pestanaInicial, esUrgente, avisoDelPulso, siguienteEnLista } from './tarjetas-puro.js';
 import { crearMinimapa } from './minimapa.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { urlFigura } from '../arte.js';
@@ -116,7 +117,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // Avisos pasajeros: un solo sitio (una tira fina bajo la barra de arriba, nunca sobre el pueblo), corto y que se va solo.
   // Si llega otro aviso, sustituye al anterior: nunca hay dos a la vez. El resumen del turno es una línea que se despliega al tocarla.
   // ---------------------------------------------------------------
-  function ocultarAviso() { clearTimeout(temporizadorAviso); const a = q('.ci-aviso'); a.hidden = true; a.classList.remove('ci-aviso--abierto'); a.innerHTML = ''; ajustarPausa(); }
+  let avisoVa = null; // v 13-28: lo que hace el aviso al tocarlo (saltar al edificio o la unidad de la que habla); null = no se toca
+  function ocultarAviso() { clearTimeout(temporizadorAviso); const a = q('.ci-aviso'); a.hidden = true; a.classList.remove('ci-aviso--abierto', 'ci-aviso--va'); a.innerHTML = ''; avisoVa = null; ajustarPausa(); }
   // La pastilla «En pausa» baja por debajo del aviso cuando hay uno a la vista (no se pisan); sin aviso vuelve a su sitio.
   function ajustarPausa() {
     const a = q('.ci-aviso'), p = q('.ci-pausa'); p.style.top = '';
@@ -135,9 +137,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     return s;
   }
-  function pista(texto, ms = 2600, detalle = '') {
+  function pista(texto, ms = 2600, detalle = '', va = null) {
     if (estado?.ganador) return;
     const a = q('.ci-aviso');
+    avisoVa = va; a.classList.toggle('ci-aviso--va', !!va);
     a.innerHTML = `<span class="ci-aviso__linea"></span>${detalle ? `<div class="ci-aviso__mas">${detalle}</div>` : ''}`;
     a.querySelector('.ci-aviso__linea').textContent = texto;
     a.classList.remove('ci-aviso--abierto'); a.classList.toggle('ci-aviso--plegable', !!detalle);
@@ -151,6 +154,33 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (!partes.length && !lineas.length) return;
     const linea = `Turno ${r.turno}: ${partes.join(' ') || 'sin ingresos'}${lineas.length ? ` · ${lineas.length} aviso${lineas.length > 1 ? 's' : ''}` : ''} ▾`;
     pista(linea, 4500, lineas.map((l) => `<div>${l}</div>`).join(''));
+  }
+
+  // v 13-28: salta a la siguiente unidad sin tarea (el botón «Ociosos» y los avisos de «sin tarea» comparten esto). `soloObreros`: no cuenta la tropa.
+  function saltarALibre(soloObreros = false) {
+    const p = pendientesDe(estado, J), lista = soloObreros ? [...p.aldeanosLibres] : [...p.aldeanosLibres, ...p.tropa];
+    const u2 = siguienteEnLista(lista, sel?.id);
+    if (!u2) return false;
+    sel = { clase: 'unidad', id: u2.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(u2.fila, u2.columna);
+    return true;
+  }
+  // v 13-28: qué hace un aviso al tocarlo. `clase` sale de `claseDeAviso`; `antes`: lo que había antes del pulso, para saber qué es nuevo. Devuelve una función o null si no hay a dónde ir.
+  function destinoDeAviso(clase, antes, res) {
+    const salta = (clase2, ids) => () => {
+      const lista = ids.map((id) => (clase2 === 'unidad' ? unidadPorId(estado, id) : edificioPorId(estado, id))).filter((x) => x && x.bando === J);
+      const x = siguienteEnLista(lista, sel?.clase === clase2 ? sel.id : null);
+      if (!x) { pista('Ya no está.', 1800); return; }
+      sel = { clase: clase2, id: x.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(x.fila, x.columna);
+    };
+    if (clase === 'ociosos') return pendientesDe(estado, J).aldeanosLibres.length ? () => { saltarALibre(true); } : null;
+    if (clase === 'edificio') { const ids = edificiosDe(estado, J).filter((e) => e.terminado && !antes.edificios.has(e.id)).map((e) => e.id); return ids.length ? salta('edificio', ids) : null; }
+    if (clase === 'unidad') { const ids = unidadesDe(estado, J).filter((u) => !antes.unidades.has(u.id)).map((u) => u.id); return ids.length ? salta('unidad', ids) : null; }
+    if (clase === 'mejora') {
+      const tipos = (res?.mejoras ?? []).flatMap((id) => [MEJORAS[id]?.en, ...(MEJORAS[id]?.tambienEn ?? [])]).filter(Boolean);
+      const ids = edificiosDe(estado, J).filter((e) => e.terminado && tipos.includes(e.tipo)).map((e) => e.id);
+      return ids.length ? salta('edificio', ids) : null;
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------
@@ -372,12 +402,24 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     return salida;
   }
+  const pestanaPor = new Map(), urgenteAntes = new Map(); // pestaña elegida por edificio (mientras dure la sesión) y si había algo urgente la última vez
   let desmantelarPendiente = null; // id del edificio cuyo «Desmantelar» espera el segundo toque
   function tarjetaEdificio(e) {
     if (desmantelarPendiente && desmantelarPendiente !== e.id) desmantelarPendiente = null;
     const mia = e.bando === J, nombre = nombreEdificio(estado, e), def = EDIFICIOS[e.tipo];
     const acts = accionesDeEdificio(estado, J, e, { activo: miTurno(), confirmaDesmantelar: desmantelarPendiente });
-    const grandes = acts.filter((a) => a.grupo === 'principal'), mas = acts.filter((a) => a.grupo === 'mas');
+    // v 13-28: con más de 6 botones se reparten en pestañas (Crear · Mejoras · Defensa); los botones son los mismos, solo cambian de sitio.
+    const rep = repartirEnPestanas(acts);
+    let grandes = acts.filter((a) => a.grupo === 'principal'), mas = acts.filter((a) => a.grupo === 'mas'), pestanas = null, pestanaActiva = null;
+    if (hojaClave !== `edificio:${e.id}`) urgenteAntes.delete(e.id); // tarjeta recién abierta: si hay algo urgente, se abre «Defensa»
+    if (rep.pestanas) {
+      const urg = esUrgente(acts);
+      pestanaActiva = pestanaInicial(rep.pestanas, { recordada: pestanaPor.get(e.id), urgente: urg, urgenteAntes: urgenteAntes.get(e.id) ?? false });
+      urgenteAntes.set(e.id, urg); pestanaPor.set(e.id, pestanaActiva);
+      const dentro = rep.pestanas.find((p) => p.id === pestanaActiva).acciones;
+      grandes = dentro.filter((a) => a.grupo === 'principal'); mas = dentro.filter((a) => a.grupo === 'mas');
+      pestanas = rep.pestanas.map((p) => ({ id: p.id, nombre: p.nombre, urgente: p.urgente }));
+    } else urgenteAntes.delete(e.id);
     let detalle = `<div>${def.cuenta}</div>`;
     if (e.terminado && mia && e.tipo === 'principal') {
       const ru = estado.jugadores[J].reunion;
@@ -399,7 +441,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const texto = `<div class="ci-uso">${campoVivo ? EDIFICIOS[e.tipo].cuentaVivo : usoDeEdificio(e.tipo)}</div>${da ? `<div class="ci-da">${da}</div>` : ''}${e.bando !== J ? '<div class="ci-nota">Es de la ciudad rival.</div>' : ''}`;
     return {
       titulo: nombre, sub: mia ? nombreEdad(edadDe(estado, e.bando)) : `${CIUDADES[e.bando].nombre} · ${nombreEdad(edadDe(estado, e.bando))}`, vida: `${e.pv}/${e.pvMax}`,
-      texto, detalle, acciones: grandes.map((a) => botonDeAccion(a)), mas: mas.map((a) => botonDeAccion(a, true)), columnas: Math.min(4, Math.max(1, grandes.length)),
+      texto, detalle, acciones: grandes.map((a) => botonDeAccion(a)), mas: mas.map((a) => botonDeAccion(a, true)), columnas: Math.min(4, Math.max(1, grandes.length)), pestanas, pestanaActiva,
     };
   }
 
@@ -573,14 +615,15 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const nBotones = t.acciones.length;
     const plegada = hojaPlegada || ['construir', 'entrenar', 'reunion', 'ayudar', 'amover'].includes(modo?.tipo); // eligiendo un destino la tarjeta se queda en una tira para no tapar el mapa
     const html = `<div class="ci-hoja__cab"><b>${t.titulo}</b><span>${t.sub}</span>${t.vida ? `<span class="ci-vida">♥ ${t.vida}</span>` : ''}${t.detalle ? `<button type="button" class="ci-i" data-acc="info" aria-label="Más información" aria-pressed="${infoAbierta ? 'true' : 'false'}">i</button>` : ''}<button type="button" class="ci-plegar" data-acc="plegar" aria-label="${plegada ? 'Desplegar la tarjeta' : 'Plegar la tarjeta'}">${plegada ? '&#9652;' : '&#9662;'}</button><button type="button" class="ci-x" data-acc="cerrar" aria-label="Cerrar">&times;</button></div>
-      <div class="ci-proc" ${proc ? '' : 'hidden'}>${proc ? htmlProceso(proc) : ''}</div>${barraDeMuro()}
+      <div class="ci-proc" ${proc ? '' : 'hidden'}>${proc ? htmlProceso(proc) : ''}</div>${barraDeMuro()}${t.pestanas ? `<div class="ci-pest" role="tablist">${t.pestanas.map((p) => `<button type="button" role="tab" class="ci-pest__b${p.id === t.pestanaActiva ? ' ci-pest__b--on' : ''}" aria-selected="${p.id === t.pestanaActiva ? 'true' : 'false'}" data-acc="pestana" data-p="${p.id}"${p.urgente ? ' data-urgente="1"' : ''}>${p.nombre}</button>`).join('')}</div>` : ''}
       <div class="ci-hoja__cuerpo"><div class="ci-hoja__txt">${t.texto}</div><div class="ci-det" ${infoAbierta && t.detalle ? '' : 'hidden'}>${t.detalle}</div><div class="ci-hoja__acc${t.columnas ? '' : (nBotones >= 9 ? ' ci-hoja__acc--4' : '')}"${t.columnas ? ` style="--cols:${t.columnas}"` : ''}>${t.acciones.join('')}</div>${t.mas.length ? `<div class="ci-hoja__mas">${t.mas.join('')}</div>` : ''}</div>`;
-    const antes = hoja.dataset.plegada;
-    hoja.dataset.plegada = plegada ? '1' : '0';
+    const antes = hoja.dataset.plegada, pestAntes = hoja.dataset.pest ?? '';
+    hoja.dataset.plegada = plegada ? '1' : '0'; hoja.dataset.pest = t.pestanaActiva ?? '';
     hoja.hidden = false;
-    if (!nueva && antes !== hoja.dataset.plegada) { sincronizarHoja(html); medirMargenes(); return; }
+    const arriba = () => { if (pestAntes !== hoja.dataset.pest) { const c = hoja.querySelector('.ci-hoja__cuerpo'); if (c) c.scrollTop = 0; } }; // otra pestaña: se empieza desde arriba
+    if (!nueva && antes !== hoja.dataset.plegada) { sincronizarHoja(html); arriba(); medirMargenes(); return; }
     if (nueva) { hoja.innerHTML = html; hojaClave = clave; const c = hoja.querySelector('.ci-hoja__cuerpo'); if (c) c.scrollTop = 0; medirMargenes(); return; }
-    sincronizarHoja(html);
+    sincronizarHoja(html); arriba();
   }
   function sincronizarHoja(html) {
     const hoja = q('.ci-hoja'), tmp = document.createElement('div'); tmp.innerHTML = html;
@@ -900,7 +943,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     b.dataset.acc = peleando ? 'trabajo' : 'armas';
     b.textContent = peleando ? 'Volver al trabajo' : '¡A las armas!';
   }
-  function mostrarPulso(r, ms) {
+  function mostrarPulso(r, ms, antes = { edificios: new Set(), unidades: new Set() }) {
     actualizarArmas();
     for (const m of r.movimientos) {
       const u = unidadPorId(estado, m.unidad);
@@ -952,13 +995,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       }
     }
     if (mio?.mejoras?.length) { const p0 = principal(estado, J); if (p0) vista.texto(p0.fila, p0.columna, `¡Mejora lista: ${MEJORAS[mio.mejoras[0]].nombre}!`, '#ffe9a8'); }
-    const aviso = (mio?.lineas ?? []).find((l) => /terminada|Ha salido|Ha terminado de entrenar|agotado/i.test(l)); // un solo aviso corto por pulso
-    if (aviso) pista(nombrarAviso(aviso), 2200);
+    const aviso = avisoDelPulso(mio?.lineas ?? []); // un solo aviso corto por pulso; se toca para ir al sitio (v 13-28)
+    if (aviso) pista(nombrarAviso(aviso.linea), 2600, '', destinoDeAviso(aviso.clase, antes, mio));
     avisarVision([]);
     const nuevaEdad = Object.values(r.resumenes).find((res) => res.edadNueva);
     if (nuevaEdad) { // la celebración detiene el reloj unos segundos y lo suelta al acabar
       reloj.bloqueado = true; vista.fijarEdadVista(nuevaEdad.bando, nuevaEdad.edadNueva - 1);
-      celebrar(nuevaEdad.bando, nuevaEdad.edadNueva).finally(() => { reloj.bloqueado = false; reloj.acum = 0; });
+      const miEdad = r.resumenes[J]?.edadNueva; // v 13-28: tras la celebración, tarjeta con las novedades (y luego, si toca, la elección de dios); solo para el jugador
+      celebrar(nuevaEdad.bando, nuevaEdad.edadNueva).finally(() => { reloj.bloqueado = false; reloj.acum = 0; if (miEdad) abrirTarjetaEdad(miEdad); });
     }
   }
 
@@ -968,6 +1012,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const ms = msDeVel();
     let r;
     const t0p = performance.now();
+    const antes = { edificios: new Set(edificiosDe(estado, J).filter((e) => e.terminado).map((e) => e.id)), unidades: new Set(unidadesDe(estado, J).map((u) => u.id)) }; // v 13-28: para saber qué es nuevo tras el pulso
     try { r = avanzarPulso(estado, { ia: [estado.bandoMaquina] }); } catch (e) {
       console.error('Fallo en el reloj de la ciudad:', e);
       reloj.vel = 'pausa'; refrescar(); pista('Algo ha fallado y se ha puesto la partida en pausa.', 4000);
@@ -975,7 +1020,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     (window.__costePulsos ??= []).push(+(performance.now() - t0p).toFixed(1)); if (window.__costePulsos.length > 600) window.__costePulsos.shift();
     vista.sincronizar(estado);
-    mostrarPulso(r, ms);
+    mostrarPulso(r, ms, antes);
     if (estado.vivo.pulso % TIEMPO_REAL.guardarCada === 0 && !estado.ganador) guardado.guardar(estado); // guardado automático cada pocos pulsos
     if (comprobarFin()) return;
     refrescar();
@@ -1052,12 +1097,23 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     guardado.guardar(estado); vista.sincronizar(estado); reloj.acum = 0; refrescar();
     return hechos;
   }
+  // v 13-28: tarjeta de cambio de edad. Con ella abierta el reloj no corre; al cerrarla (Seguir o tras el árbol) sale la elección de dios si hay una pendiente.
+  function abrirTarjetaEdad(edad) {
+    if (!estado || estado.ganador || !estado.vivo) return;
+    const a = arbolDe(estado, J), nov = novedadesDeEdad(a, edad);
+    const fila = (x) => `<li>${dibujoDe(x, a.civ)}<span>${escapar(x.nombre)}</span></li>`;
+    const extra = [nov.masNovedades > 0 ? `y ${nov.masNovedades} novedad${nov.masNovedades === 1 ? '' : 'es'} más` : '', textoMejorasNuevas(nov.mejoras)].filter(Boolean).join(' · ');
+    abrirModal(`<div class="ci-edad"><small>Tu pueblo entra en la</small><h2 class="ci-edad__t">${escapar(nov.titulo || nombreEdad(edad))}</h2><p class="ci-edad__frase">${escapar(nov.frase)}</p>
+      ${nov.items.length ? `<h3 class="ci-edad__ahora">Ahora puedes:</h3><ul class="ci-edad__lista">${nov.items.map(fila).join('')}</ul>` : ''}${extra ? `<p class="ci-edad__mas">${escapar(extra)}</p>` : ''}
+      <div class="ci-modal__bot"><button type="button" class="ci-btn ci-btn--sec" data-acc="arbol">Ver el árbol</button><button type="button" class="ci-btn" data-acc="cerrar-modal">Seguir</button></div></div>`, { cerrable: false });
+    q('.ci-modal').classList.add('ci-modal--edad');
+  }
   function abrirModal(html, { cerrable = true } = {}) {
-    const m = q('.ci-modal');
+    const m = q('.ci-modal'); m.classList.remove('ci-modal--edad');
     m.innerHTML = `<div class="ci-modal__caja">${cerrable ? '<button type="button" class="ci-x" data-acc="cerrar-modal" aria-label="Cerrar">&times;</button>' : ''}${html}</div>`;
     m.hidden = false;
   }
-  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses'); };
+  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses', 'ci-modal--edad'); };
   function abrirMenu() {
     abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
       <div class="ci-modal__bot ci-modal__bot--col">
@@ -1302,6 +1358,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'scroll']) el.addEventListener(t, () => clearTimeout(pulsacion), true);
   el.addEventListener('click', async (ev) => {
     if (sinClic) { sinClic = false; ev.preventDefault(); return; }
+    if (ev.target.closest('.ci-aviso--va') && avisoVa) { avisoVa(); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, 4000); return; } // v 13-28: el aviso lleva al sitio (con varios, cada toque va al siguiente)
     const av = ev.target.closest('.ci-aviso--plegable'); // el resumen del turno: un toque lo despliega
     if (av) { const abierto = av.classList.toggle('ci-aviso--abierto'); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, abierto ? 9000 : 1200); return; }
     if (!ev.target.closest('.ci-pob, .ci-pobmenu')) alternarPobMenu(false); // tocar en cualquier otro sitio cierra el desplegable de población
@@ -1313,14 +1370,11 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     switch (acc) {
       case 'menu': abrirMenu(); break;
       case 'poblacion': alternarPobMenu(); break;
+      case 'pestana': if (sel?.clase === 'edificio') { pestanaPor.set(sel.id, b.dataset.p); refrescar(); } break; // v 13-28
       case 'plegar': if (modo) { modo = null; hojaPlegada = false; } else hojaPlegada = !hojaPlegada; refrescar(); medirMargenes(); break;
       case 'mi-ciudad': { const ps = principales(estado, J); baseVista = (baseVista + 1) % Math.max(1, ps.length); const p = ps[baseVista] ?? principal(estado, J); if (p) vista.centrarEn(p.fila, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); break; } // la cámara vuelve a tu edificio principal
       case 'siguiente-libre': { // salta a la siguiente unidad sin tarea
-        const p = pendientesDe(estado, J), lista = [...p.aldeanosLibres, ...p.tropa];
-        if (!lista.length) break;
-        const i = lista.findIndex((x) => x.id === sel?.id);
-        const u2 = lista[(i + 1) % lista.length];
-        sel = { clase: 'unidad', id: u2.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(u2.fila, u2.columna); break;
+        saltarALibre(false); break;
       }
       case 'ocultar-meta': guiaOculta = true; try { almacen?.setItem('tactica-ciudad-guia-oculta', '1'); } catch { /* no se recordará */ } pintarObjetivo(); pista('Objetivo oculto. Se vuelve a ver desde ☰.', 2400); break;
       case 'mostrar-meta': guiaOculta = false; try { almacen?.setItem('tactica-ciudad-guia-oculta', '0'); } catch { /* no se recordará */ } cerrarModal(); pintarObjetivo(); break;

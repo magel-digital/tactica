@@ -283,3 +283,29 @@
 .ci-arbol__nota { font-size: 0.75rem; color: #c9b48a; margin: 4px 0 6px; }
 .ci-arbol + .ci-modal__bot { position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px 12px; background: rgba(30,18,12,0.98); }
 .ci-arbol__cerrar { min-height: 52px; font-size: 1.05rem; }
+
+/* v 13-28 · Tarjeta de cambio de edad: entra suave (con «reducir movimiento» aparece sin animar) */
+.ci-modal--edad .ci-modal__caja { text-align: center; border-color: #f0c45a; box-shadow: 0 0 26px rgba(240,196,90,0.35); animation: ci-edad-entra 0.45s cubic-bezier(.2,1.2,.4,1) backwards; }
+.ci-edad > small { font-size: 0.9rem; color: #e3d3b3; letter-spacing: 0.04em; }
+.ci-edad__t { margin: 2px 0 6px !important; padding-right: 0 !important; font-size: 1.8rem !important; line-height: 1.1; color: #ffe08a; font-weight: 800; text-shadow: 0 2px 0 #000; }
+.ci-edad__frase { color: #f3e8cf; }
+.ci-edad__ahora { margin: 6px 0 4px; font-size: 0.95rem; color: #ffe9a8; text-align: left; }
+.ci-edad__lista { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; text-align: left; }
+.ci-edad__lista li { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 3px 6px; border-radius: 10px; background: rgba(255,255,255,0.07); font-size: 0.82rem; font-weight: 700; line-height: 1.15; animation: ci-edad-item 0.35s ease-out backwards; }
+.ci-edad__lista li:nth-child(2) { animation-delay: 0.08s; } .ci-edad__lista li:nth-child(3) { animation-delay: 0.16s; } .ci-edad__lista li:nth-child(4) { animation-delay: 0.24s; } .ci-edad__lista li:nth-child(5) { animation-delay: 0.32s; } .ci-edad__lista li:nth-child(6) { animation-delay: 0.4s; }
+.ci-edad__lista .ci-arbol__ico { width: 34px; height: 34px; }
+.ci-edad__mas { margin: 0 0 4px !important; font-size: 0.85rem !important; color: #e3d3b3; }
+@keyframes ci-edad-entra { from { opacity: 0; transform: translateY(14px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes ci-edad-item { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ci-modal--edad .ci-modal__caja, .ci-edad__lista li { animation: none; } }
+
+/* v 13-28 · Pestañas de la tarjeta de un edificio con muchos botones */
+.ci-pest { display: flex; gap: 4px; margin-top: 6px; flex: 0 0 auto; }
+.ci-pest__b { position: relative; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px; border-radius: 10px 10px 4px 4px; border: 1.5px solid rgba(214,170,100,0.55); background: rgba(40,24,14,0.55); color: #e3d3b3; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.ci-pest__b--on { background: rgba(128,80,40,0.95); border-color: #f0c45a; color: #fff6e2; }
+.ci-pest__b[data-urgente="1"]::after { content: ''; position: absolute; top: 5px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); }
+.ci-hoja[data-plegada="1"] .ci-pest { display: none; }
+
+/* v 13-28 · Aviso que se puede tocar: lleva al sitio */
+.ci-aviso--va { pointer-events: auto; cursor: pointer; min-height: 40px; display: flex; align-items: center; justify-content: center; border-color: #f0c45a; }
+.ci-aviso--va .ci-aviso__linea::after { content: ' ›'; font-weight: 800; color: #ffe08a; }

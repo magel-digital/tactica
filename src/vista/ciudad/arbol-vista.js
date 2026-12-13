@@ -8,7 +8,7 @@ const MARCA = { hecho: '✓', disponible: '', bloqueado: '🔒' };
 const GRUPOS = [['edificios', 'Edificios'], ['tropas', 'Tropas'], ['mejoras', 'Mejoras']];
 
 // Dibujo pequeño del elemento si el catálogo lo da; si no, cadena vacía.
-function dibujoDe(el, civ) {
+export function dibujoDe(el, civ) {
   const d = el.dibujo;
   if (!d) return '';
   let src = null;
