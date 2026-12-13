@@ -21,7 +21,7 @@ import {
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_JAPON, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, MARGEN, TROZO } from './escenario.js';
-import { decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer } from './pantalla-puro.js';
+import { decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro } from './pantalla-puro.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
 
 const TS = 112;              // tamaño de una casilla en la capa del suelo (píxeles)
@@ -639,8 +639,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     return actual;
   }
   const suavizando = () => { for (const s of suaves.values()) if (tiempo - s.t0 < s.dur && s.desde !== s.hasta) return true; return false; };
+  let nDibujos = 0;
   function dibujar(ahora) {
-    tiempo = ahora; procesosVistos = false;
+    tiempo = ahora; procesosVistos = false; nDibujos += 1;
     actualizarDeslizes(ahora);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1a120d'; ctx.fillRect(0, 0, W, H);
@@ -813,6 +814,10 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // ---------------------------------------------------------------
   // Bucle: solo pinta cuando hace falta
   // ---------------------------------------------------------------
+  // Fase 21: con la partida en marcha se pinta a 60 cuadros por segundo si el cuadro es barato (media < 6 ms); si cuesta más (móvil con muchas unidades y edificios) se baja a 30 o a 20
+  // para que el reloj y los toques no se queden sin tiempo (pintar a 60 con cuadros de 12 ms deja el móvil al 100 %).
+  let costeEma = 2;
+  const intervaloCorriendo = () => (costeEma < 6 ? 0 : costeEma < 12 ? 30 : 48);
   function bucle(ahora) {
     rafId = 0;
     if (tween) { // la cámara se recoloca sola, con arranque y frenada suaves
@@ -832,9 +837,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const vida = !!inercia || !!tween || trozosFaltan || animando > 0 || efectos.length > 0 || saltos.size > 0 || deslizes.size > 0 || suavizando() || procesosVistos || (marcas.seleccion && !reducirMovimiento);
     // Vida de fondo (llamas, humo, animales, agua): unos 12 pintados por segundo, y nada con «reducir movimiento» ni con la pestaña oculta.
     const ambiente = !reducirMovimiento && !!estado && arteListo && !document.hidden && contenedor.offsetParent !== null;
-    const toca = ambiente && (corriendo || ahora - ultimoAmbiente > 80);
-    if (sucio || vida || toca) { sucio = false; ultimoAmbiente = ahora; const d0 = performance.now(); dibujar(ahora); const dt = performance.now() - d0; costeCuadros.push(+dt.toFixed(1)); if (costeCuadros.length > 3000) costeCuadros.shift(); calidadAdaptativa(dt); }
-    if (vida || sucio || ambiente) rafId = requestAnimationFrame(bucle);
+    const toca = ambiente && (corriendo ? ahora - ultimoAmbiente >= intervaloCorriendo() : ahora - ultimoAmbiente > 80);
+    if (sucio || vida || toca) { sucio = false; ultimoAmbiente = ahora; const d0 = performance.now(); dibujar(ahora); const dt = performance.now() - d0; costeCuadros.push(+dt.toFixed(1)); costeEma = costeEma * 0.9 + dt * 0.1; if (costeCuadros.length > 3000) costeCuadros.shift(); calidadAdaptativa(dt); }
+    if (vida || sucio || ambiente) rafId = pedirCuadro(rafId, requestAnimationFrame, bucle); // fase 21: si dibujar() ya pidió otro cuadro con pedir(), no se pide un segundo (se apilaban los bucles: dibujar se ejecutaba ~33 veces por cuadro)
   }
   // Fase 20: resolución adaptativa. Si los cuadros salen caros (media por encima de ~22 ms en 40 cuadros seguidos) se baja el lienzo un escalón (hasta 1 píxel por píxel de pantalla);
   // si sobra tiempo (media por debajo de 9 ms) se vuelve a subir. No se toca mientras se arrastra el dedo para no tirar un cuadro al reajustar.
@@ -847,7 +852,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     if (media > 22 && dpr > 1) { dpr0 = Math.max(1, dpr - 0.25); ajustar(); }
     else if (media < 9 && dpr < dprMax) { dpr0 = Math.min(dprMax, dpr + 0.25); ajustar(); }
   }
-  function pedir() { sucio = true; if (!rafId) rafId = requestAnimationFrame(bucle); }
+  function pedir() { sucio = true; rafId = pedirCuadro(rafId, requestAnimationFrame, bucle); }
 
   function ajustar() {
     const r = contenedor.getBoundingClientRect();
@@ -1052,6 +1057,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const p = posicionDeslize(d, ahora); visual.set(id, { f: p.f, c: p.c, alfa: 1 }); pedir();
     },
     fijarPulso(ms) { msPulso = ms; },
+    costeReciente() { const c = costeCuadros.slice(-60); return { media: c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0, max: c.length ? Math.max(...c) : 0, dibujos: nDibujos, trozos: trozos.size, ema: costeEma, cadencia: intervaloCorriendo() }; }, // fase 21: para el marcador `&medir=1`
     fijarCorriendo(v) { corriendo = !!v; pedir(); },
     fijarProceso(fn) { fnProceso = fn; pedir(); }, // fase 13: quién dice qué lleva cada edificio (texto con la cuenta atrás, fracción, icono y cola)
     async embestir(id, desde, hacia) {

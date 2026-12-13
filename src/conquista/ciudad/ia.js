@@ -78,7 +78,7 @@ function armarTablasR() { // se rehacen si cambia el tamaño del mapa (partida c
   });
 }
 armarTablasR(); alCambiarMapa(armarTablasR);
-function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null) { // `parar`: ver alcanzables (estado.js): se corta cuando la meta más barata ya es definitiva
+function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null, exactas = null) { // `parar`: ver alcanzables (estado.js): se corta cuando la meta más barata ya es definitiva
   const N = FILAS * COLUMNAS;
   const uni = new Map();
   for (const x of estado.unidades) { const k = x.fila * COLUMNAS + x.columna; if (!uni.has(k)) uni.set(k, x); }
@@ -90,6 +90,8 @@ function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null) { /
   cs[inicio] = 0;
   const cubos = [[inicio]];
   const idxParar = parar ? parar.map(([f, c]) => (f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? f * COLUMNAS + c : -1)).filter((j) => j >= 0) : null;
+  // `exactas`: casillas cuyo coste hace falta saber con exactitud; la búsqueda se corta cuando todas están ya cerradas (el resultado en ellas es el mismo que sin cortar).
+  const idxExactas = exactas ? exactas.map(([f, c]) => (f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? f * COLUMNAS + c : -1)).filter((j) => j >= 0) : null;
   const sirveDeMeta = (j) => j === inicio || (!uni.has(j) && !(edi.has(j) && !esAtalaya(edi.get(j))));
   for (let g = 0; g < cubos.length && g <= tope; g += 1) {
     for (const i of cubos[g] ?? []) {
@@ -105,6 +107,7 @@ function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null) { /
         if (cs[j] < 0 || total < cs[j]) { if (cs[j] < 0) orden.push(j); cs[j] = total; pr[j] = i; (cubos[total] ??= []).push(j); }
       }
     }
+    if (idxExactas && idxExactas.length && idxExactas.every((j) => cs[j] >= 0 && cs[j] <= g)) break;
     if (idxParar && idxParar.some((j) => cs[j] >= 0 && cs[j] <= g + 1 && sirveDeMeta(j))) break;
   }
   const inc = new Uint8Array(N); // fase 20: tablas de lectura sobre los vectores en vez de dos Map de texto (ver TablaCostes en estado.js)
@@ -120,7 +123,7 @@ function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null) { /
 }
 
 
-const campo = (estado, u, parar = null) => alcanzablesRapido(estado, u, 60, parar); // costes hasta cualquier casilla (sin tope práctico) y el camino de vuelta
+const campo = (estado, u, parar = null, exactas = null) => alcanzablesRapido(estado, u, 60, parar, exactas); // costes hasta cualquier casilla (sin tope práctico) y el camino de vuelta
 
 // Casillas pisables, sin unidad ni edificio, junto a una casilla (incluida ella misma si se pide).
 const pisable = (estado, f, c) => ['.', 'B'].includes(terrenoEn(estado, f, c)) && !edificioEn(estado, f, c);
@@ -540,6 +543,15 @@ function puntuarAtaque(estado, u, o, modoAtaque, defendiendo) {
 }
 
 // Dónde plantar a un soldado para vigilar una manada: lo mejor es un bosque pegado a ella (caza a la vez que se esconde); luego un bosque a 2; luego pegado en llano.
+function celdasDeGuardia(estado, u, manada) { // las casillas que puestoDeGuardia puede mirar: a 2 o menos de la manada, pisables y sin otra unidad
+  const lista = [];
+  for (let f = manada.fila - 2; f <= manada.fila + 2; f += 1) for (let c = manada.columna - 2; c <= manada.columna + 2; c += 1) {
+    if (Math.abs(f - manada.fila) + Math.abs(c - manada.columna) > 2 || !estado.mapa[f]?.[c] || !pisable(estado, f, c)) continue;
+    if (unidadEn(estado, f, c) && !(f === u.fila && c === u.columna)) continue;
+    lista.push([f, c]);
+  }
+  return lista;
+}
 function puestoDeGuardia(estado, u, manada, coste) {
   let mejor = null;
   const ya = (f, c) => unidadEn(estado, f, c) && !(f === u.fila && c === u.columna);
@@ -656,7 +668,7 @@ function decidirSoldado(estado, bando, u) {
     const idx = soldados.indexOf(u);
     const elegida = orden.length ? orden[(idx + (distancia2 ? 0 : 1)) % Math.min(orden.length, 3)] : null;
     if (elegida) {
-      const { coste } = campo(estado, u);
+      const { coste } = campo(estado, u, null, celdasDeGuardia(estado, u, elegida.n)); // solo hacen falta los costes de las casillas junto a la manada
       const puesto = puestoDeGuardia(estado, u, elegida.n, coste);
       if (puesto) {
         if (puesto[0] === u.fila && puesto[1] === u.columna) return esperar(u);

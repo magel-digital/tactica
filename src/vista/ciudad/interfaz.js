@@ -931,7 +931,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   }
   reloj.ultimo = performance.now();
   reloj.cuentas = 0;
-  const intervaloReloj = setInterval(latido, 20); // fase 21: cada 20 ms (antes 100): un pulso nunca llega más de 20 ms tarde y los deslizamientos encadenan sin parones a ×2 y ×3
+  const intervaloReloj = setInterval(() => { const t = performance.now(); latido(); (window.__costeLatido ??= []).push(performance.now() - t); if (window.__costeLatido.length > 200) window.__costeLatido.shift(); }, 20); // fase 21: cada 20 ms (antes 100): un pulso nunca llega más de 20 ms tarde y los deslizamientos encadenan sin parones a ×2 y ×3
   document.addEventListener('visibilitychange', () => { // al ocultar la pestaña la partida se pone en pausa y se guarda; al volver sigue en pausa
     if (document.hidden && estado?.vivo && !estado.ganador && !el.hidden) { reloj.vel = 'pausa'; reloj.pausaAuto = false; guardado.guardar(estado); refrescar(); }
     reloj.ultimo = performance.now(); reloj.acum = 0;

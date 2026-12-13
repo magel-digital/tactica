@@ -265,3 +265,6 @@ export function seleccionTrasGesto(gesto, { sel = null, construirAbierto = false
   if (gesto === 'arrastre-empieza' || gesto === 'arrastre-suelta') return { sel: null, construirAbierto: false, grupo: sel?.miembros ?? null };
   return { sel, construirAbierto, grupo: null };
 }
+
+// Fase 21: pedir un cuadro solo si no hay ya uno pedido (devuelve el identificador del pedido vivo). Con dos pedidos a la vez cada cuadro se multiplicaba y `dibujar` corría decenas de veces por cuadro.
+export const pedirCuadro = (idVivo, raf, fn) => idVivo || raf(fn);

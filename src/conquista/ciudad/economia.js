@@ -86,7 +86,12 @@ export function edificioDeEntrega(estado, u, recurso = u.carga?.recurso ?? recur
   if (!candidatos.length) return null;
   const pegado = candidatos.find((e) => distancia(e, u) === 1);
   if (pegado) return pegado;
-  const { coste } = alcanzables(estado, u, 60);
+  // Fase 21 (partidas largas): no hace falta el campo entero (hasta coste 60): primero se busca hasta que la entrega más barata es definitiva (g1) y después solo hasta g1 + 3
+  // (el molino rebaja 3), que da exactamente los mismos costes en todo lo que puede ganar.
+  const metas = candidatos.flatMap((e) => vecinos4(e.fila, e.columna));
+  let g1 = Infinity;
+  { const { coste: previo } = alcanzables(estado, u, 60, metas); for (const [f, c] of metas) { const g0 = previo.get(`${f},${c}`); if (g0 !== undefined && g0 < g1) g1 = g0; } }
+  const { coste } = alcanzables(estado, u, g1 === Infinity ? 60 : Math.min(60, g1 + 3));
   let mejor = null;
   for (const e of candidatos) for (const [f, c] of vecinos4(e.fila, e.columna)) { const g0 = coste.get(`${f},${c}`); const g = g0 === undefined ? g0 : g0 - (e.tipo === 'molino' ? 3 : 0); if (g !== undefined && (!mejor || g < mejor.g)) mejor = { g, e }; } // la casa de molienda paga más: vale la pena un rodeo corto
   return mejor ? mejor.e : candidatos.slice().sort((a, b) => distancia(a, u) - distancia(b, u))[0];
