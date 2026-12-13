@@ -33,7 +33,9 @@ export const tieneMina = (estado, bando, n) => estado.edificios.some((e) => e.ti
 
 // Lo que da por turno una unidad de `bando` en esa fuente (con el factor de la unidad y las mejoras: Cestos grandes y Hachas de piedra pulida).
 export function cuantoRinde(estado, bando, fuente, factor = 1) {
-  const extra = bonoDe(estado, bando, 'recogida') + (fuente === 'bosque' ? bonoDe(estado, bando, 'recogidaBosque') : 0);
+  const extra = bonoDe(estado, bando, 'recogida') + (fuente === 'bosque' ? bonoDe(estado, bando, 'recogidaBosque') : 0)
+    + (fuente === 'cantera' ? bonoDe(estado, bando, 'recogidaCantera') : 0) + (FUENTES_YACIMIENTO.includes(fuente) ? bonoDe(estado, bando, 'recogidaMineral') : 0)
+    + (fuente === 'silvestre' || fuente === 'venado' || fuente === 'guajolote' || fuente === 'pesca' ? bonoDe(estado, bando, 'recogidaComida') : 0); // fase 24
   return Math.max(1, Math.round(PRODUCCION[fuente] * factor * (1 + extra)));
 }
 
@@ -108,7 +110,8 @@ function volverAlPuesto(estado, u, lineas) {
   if (p) {
     const [f, c] = p;
     const aqui = u.fila === f && u.columna === c;
-    if (recursoQueRecoge(estado, { ...u, fila: f, columna: c, obra: null }) && (aqui || !unidadEn(estado, f, c))) {
+    const corralPropio = estado.vivo && u.campo && edificioPorId(estado, u.campo)?.tipo === 'corral' && distancia({ fila: f, columna: c }, edificioPorId(estado, u.campo)) === 1; // fase 24: tras vaciar el corral, vuelve junto a él a esperar a que críe más
+    if ((corralPropio || recursoQueRecoge(estado, { ...u, fila: f, columna: c, obra: null })) && (aqui || !unidadEn(estado, f, c))) {
       if (!aqui) u.destino = { tipo: 'ir', fila: f, columna: c, metas: [[f, c]] };
       return;
     }
@@ -132,7 +135,7 @@ function pasoDeEntrega(estado, u, lineas) {
     u.fila = paso[0]; u.columna = paso[1]; u.movido = true; u.actuado = true; d.espera = 0;
   }
   if (distancia(u, e) !== 1) return null;
-  const dep = { recurso: u.carga.recurso, n: u.carga.cantidad + (e.tipo === 'molino' ? Math.floor(u.carga.cantidad * MOLINO.bonoPorEdad[Math.min(estado.jugadores[e.bando].edad, 4) - 1] + 0.5) : 0) }; // la casa de molienda paga más por el maíz
+  const dep = { recurso: u.carga.recurso, n: u.carga.cantidad + (e.tipo === 'molino' ? Math.floor(u.carga.cantidad * (MOLINO.bonoPorEdad[Math.min(estado.jugadores[e.bando].edad, 4) - 1] + bonoDe(estado, e.bando, 'molienda')) + 0.5) : 0) }; // la casa de molienda paga más por el maíz
   u.carga = null; u.destino = null;
   volverAlPuesto(estado, u, lineas);
   return dep;
@@ -514,15 +517,18 @@ export function iniciarTurno(estado, bando) {
     const pegado = entregaPegada(estado, u, r.recurso, r.fuente);
     if (pegado) {
       if (u.carga && u.carga.recurso !== r.recurso) u.carga = null; // otra cosa distinta: la carga de antes se pierde
-      const cuanto = Math.min(porPulso(u, 'cosecha', Math.min(r.cuanto, r.nodo.cantidad)), r.nodo.cantidad);
+      const cuanto = r.fuente === 'corral' ? r.nodo.cantidad : Math.min(porPulso(u, 'cosecha', Math.min(r.cuanto, r.nodo.cantidad)), r.nodo.cantidad); // el corral se vacía entero
       if (r.nodo.cantidad < INAGOTABLE) r.nodo.cantidad -= cuanto;
       entra[r.recurso] += cuanto;
-      if (pegado.tipo === 'molino') entra[r.recurso] += porPulso(u, 'molienda', r.cuanto * MOLINO.bonoPorEdad[Math.min(estado.jugadores[bando].edad, 4) - 1] / 1);
+      if (pegado.tipo === 'molino') entra[r.recurso] += porPulso(u, 'molienda', r.cuanto * (MOLINO.bonoPorEdad[Math.min(estado.jugadores[bando].edad, 4) - 1] + bonoDe(estado, bando, 'molienda')));
       if (cuanto > 0) recogidas.push({ unidad: u.id, fila: u.fila, columna: u.columna, recurso: r.recurso, n: cuanto });
     } else {
       if (!u.carga || u.carga.recurso !== r.recurso) u.carga = { recurso: r.recurso, cantidad: 0 }; // si recoge otra cosa, la carga de antes se pierde
       if (!u.carga.cantidad) u.fuenteCarga = r.fuente; // de dónde viene lo que lleva (la casa de molienda solo recibe el de los campos)
-      if (u.carga.cantidad < cap) {
+      if (r.fuente === 'corral') { // fase 24: quien pasa por el corral se lleva TODA la carne guardada de una vez (no solo lo que cabe en una carga normal)
+        const todo = r.nodo.cantidad;
+        if (todo > 0) { u.carga.cantidad += todo; r.nodo.cantidad = 0; }
+      } else if (u.carga.cantidad < cap) {
         const dado = porPulso(u, 'cosecha', Math.min(r.cuanto * TIEMPO_REAL.carga.factor, r.nodo.cantidad));
         const toma = Math.min(dado, cap - u.carga.cantidad, r.nodo.cantidad);
         if (dado > toma) u.cosecha = (u.cosecha ?? 0) + (dado - toma); // lo que no cabe en la carga se queda para el siguiente pulso

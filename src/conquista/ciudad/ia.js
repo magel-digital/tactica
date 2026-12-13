@@ -331,6 +331,8 @@ function decidirEconomia(estado, bando) {
     }
   }
 
+  // Fase 24: las mejoras de recogida van ANTES que la tropa (con la tropa por delante nunca sobraba nada y no se compraban): con obreros de sobra, la economía primero.
+  if (estado.vivo && !ahorra3 && aldeanos.length >= IA.recogidaDesdeAldeanos) { const m = comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales, minas }, true); if (m) return m; }
   // 6. Tropa: el resto de las veces, después de las obras.
   const t = ordenDeTropa(); if (t) return t;
   if (ahorra3) return null;
@@ -338,7 +340,9 @@ function decidirEconomia(estado, bando) {
 }
 
 // Mejoras de edificios (fase 9): compra una por turno como mucho, en este orden de utilidad, y solo si sobra algo (deja una reserva para casas y tropa).
-function comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales }) {
+// Fase 24: las mejoras que aceleran la recogida (las compra antes que la tropa).
+const RECOGIDA = ['cestos', 'hachas', 'acequias', 'surcos', 'sierra1', 'cestas1', 'cincel1', 'picos1', 'riego', 'sierra2', 'muelas', 'cestas2', 'cincel2', 'picos2'];
+function comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales }, soloRecogida = false) {
   if (aldeanos.length < IA.mejorasDesdeAldeanos) return null;
   const rec = recursosDe(estado, bando);
   const hay = (t) => edificiosDe(estado, bando, t).some((e) => e.terminado);
@@ -346,8 +350,22 @@ function comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales }) 
   const melee = soldados.filter((s) => armaDe(s).categoria !== 'distancia').length;
   const dist = soldados.length - melee;
   const trabajaBosque = aldeanos.filter((a) => recursoQueRecoge(estado, a)?.fuente === 'bosque').length;
+  const recogen = (fuentes) => aldeanos.filter((a) => fuentes.includes(recursoQueRecoge(estado, a)?.fuente)).length;
+  const edadMe = edadDe(estado, bando);
   const quiero = [
     ['cestos', true],
+    // fase 24: mejoras de recogida (las de la 2.ª edad solo con la 2.ª edad); cada una se compra si hay quien recoja ese recurso y el edificio está hecho
+    ['surcos', milpas.some((m) => m.terminado)],
+    ['sierra1', recogen(['bosque']) >= 2],
+    ['cestas1', recogen(['silvestre', 'venado', 'guajolote', 'pesca']) >= 2],
+    ['cincel1', recogen(['cantera']) >= 2],
+    ['picos1', recogen(['yacimiento', 'cobre', 'oro']) >= 1],
+    ['riego', edadMe >= 2 && milpas.some((m) => m.terminado)],
+    ['sierra2', edadMe >= 2 && recogen(['bosque']) >= 2],
+    ['muelas', edadMe >= 2 && hay('molino')],
+    ['cestas2', edadMe >= 2 && recogen(['silvestre', 'venado', 'guajolote', 'pesca']) >= 2],
+    ['cincel2', edadMe >= 2 && recogen(['cantera']) >= 2],
+    ['picos2', edadMe >= 2 && recogen(['yacimiento', 'cobre', 'oro']) >= 1],
     ['acequias', milpas.filter((m) => m.terminado).length >= 2],
     ['hachas', trabajaBosque >= 2],
     ['escudos', melee >= 2],
@@ -364,11 +382,12 @@ function comprarMejora(estado, bando, { aldeanos, soldados, milpas, corrales }) 
     ['granmuralla', hay('atalaya') && edadDe(estado, bando) >= 4],
   ];
   for (const [id, util] of quiero) {
-    if (!util || (peligro && id !== 'escudos')) continue;
+    if (!util || (peligro && id !== 'escudos') || (soloRecogida && !RECOGIDA.includes(id))) continue;
     const m = MEJORAS[id];
     const casa = edificiosDe(estado, bando, m.en).find((e) => e.terminado && !motivoNoInvestigar(estado, e, id));
     if (!casa) continue;
-    if (Object.entries(m.coste).some(([r, n]) => rec[r] < n + (r === 'mineral' ? 0 : IA.mejoraReserva))) continue;
+    const reserva = soloRecogida ? IA.reservaRecogida : IA.mejoraReserva;
+    if (Object.entries(m.coste).some(([r, n]) => rec[r] < n + (r === 'mineral' ? 0 : reserva))) continue;
     return { tipo: 'investigar', edificio: casa.id, mejora: id };
   }
   return null;

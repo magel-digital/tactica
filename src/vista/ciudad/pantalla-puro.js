@@ -249,6 +249,9 @@ export function contarToques(previo, toque, { ventanaMs = GESTO.ventanaMs, radio
 
 // Qué se elige con n toques sobre una unidad propia: obreros, siempre ella sola; soldados: 1 = ella, 2 = todos los de su tipo, 3 = todo el ejército.
 export const alcanceDeToques = (n, esSoldado) => (!esSoldado || n <= 1 ? 'unidad' : n === 2 ? 'tipo' : 'ejercito');
+// Fase 24 (lo que usa la pantalla ahora): Magel pidió que el doble toque elija a TODOS los soldados, de cualquier tipo (no solo los de su tipo). 1 toque = ella; 2 o más = todo el ejército.
+// `alcanceDeToques` se queda como estaba (la fijan pruebas antiguas) pero la pantalla ya no la usa.
+export const alcanceDeSeleccion = (n, esSoldado) => (!esSoldado || n <= 1 ? 'unidad' : 'ejercito');
 
 const pluralDe = (palabra) => (/[aeiouáéíóú]$/i.test(palabra) ? `${palabra}s` : /z$/i.test(palabra) ? `${palabra.slice(0, -1)}ces` : /c$/i.test(palabra) ? `${palabra}s` : `${palabra}es`);
 // «6 guerreros» · «3 lanzadores» · «1 guerrero» (nombre en singular; solo la primera palabra cambia: «guerreros águila», «lanzadores de dardos»).

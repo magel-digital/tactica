@@ -13,7 +13,6 @@
 // Fase 8: `motivoNoSolar` (por qué no se puede construir ahí) y la regla de construir a 3 casillas de un edificio propio (excepciones en `OBRA.libres`).
 
 import { alcanceValido } from '../../reglas/index.js';
-import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   ORDENES, GRUPOS, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
 } from './datos.js';
@@ -48,34 +47,7 @@ function propia(estado, id) {
 // Fase 10: entre dos edificios tiene que quedar al menos una casilla libre (tampoco en diagonal) para que el pueblo respire. Excepciones: la
 // empalizada (va en fila, con lo que sea) y los campos (pueden ir juntos entre sí, como un sembrado). Devuelve el edificio que molesta o null.
 function edificioPegado(estado, tipo, f, c) {
-  return estado.edificios.find((e) => Math.max(Math.abs(e.fila - f), Math.abs(e.columna - c)) <= 1 && !(tipo === 'empalizada' || e.tipo === 'empalizada' || tipo === 'puerta' || e.tipo === 'puerta' || (tipo === 'milpa' && e.tipo === 'milpa') || (tipo === 'casa' && e.tipo === 'casa'))) ?? null; // las casas pueden ir pegadas entre sí (también en diagonal)
-}
-// Casas pegadas: una casa puede tocar a otra casa, pero nunca encerrar a nadie. Se mira el anillo de 8 casillas que la rodea: si lo ocupado forma un solo
-// bloque seguido, las casillas libres siguen unidas entre sí y no se corta ningún paso. Si el anillo queda partido en dos o más tramos libres, se comprueba
-// con una búsqueda corta (radio 7) que las casillas libres vecinas siguen unidas entre sí dando la vuelta (si no, se rechaza: es lo seguro).
-const ANILLO = [[-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1]];
-const casillaCerrada = (estado, f, c) => !enMapa(f, c) || MOVIMIENTO.pie[terrenoEn(estado, f, c)] === undefined || MOVIMIENTO.pie[terrenoEn(estado, f, c)] === null || (() => { const e = edificioEn(estado, f, c); return !!e && e.tipo !== 'puerta'; })();
-export function casaSinEncerrar(estado, f, c) {
-  const libre = ANILLO.map(([df, dc]) => !casillaCerrada(estado, f + df, c + dc));
-  let tramos = 0;
-  for (let i = 0; i < 8; i += 1) if (libre[i] && !libre[(i + 7) % 8]) tramos += 1;
-  if (tramos <= 1) return true; // 0: ya está cerrada del todo por fuera (nada que partir); 1: las libres siguen unidas
-  const R = 7;
-  const dentro = (a, b) => Math.abs(a - f) <= R && Math.abs(b - c) <= R;
-  const vecinas = [[f - 1, c], [f + 1, c], [f, c - 1], [f, c + 1]].filter(([a, b]) => !casillaCerrada(estado, a, b));
-  // Antes de levantarla, todas las vecinas libres están unidas entre sí a través de la propia casilla; después tienen que seguir unidas dando la vuelta (dentro del radio).
-  const id = new Map(); let n = 0;
-  for (const [a0, b0] of vecinas) {
-    if (id.has(`${a0},${b0}`)) continue;
-    n += 1; const cola = [[a0, b0]]; id.set(`${a0},${b0}`, n);
-    for (let i = 0; i < cola.length; i += 1) {
-      for (const [a, b] of [[cola[i][0] - 1, cola[i][1]], [cola[i][0] + 1, cola[i][1]], [cola[i][0], cola[i][1] - 1], [cola[i][0], cola[i][1] + 1]]) {
-        if (!dentro(a, b) || id.has(`${a},${b}`) || (a === f && b === c) || casillaCerrada(estado, a, b)) continue;
-        id.set(`${a},${b}`, n); cola.push([a, b]);
-      }
-    }
-  }
-  return n <= 1;
+  return estado.edificios.find((e) => Math.max(Math.abs(e.fila - f), Math.abs(e.columna - c)) <= 1 && !(tipo === 'empalizada' || e.tipo === 'empalizada' || tipo === 'puerta' || e.tipo === 'puerta' || (tipo === 'milpa' && e.tipo === 'milpa'))) ?? null;
 }
 // Fase 16: un tramo de empalizada/muralla propio y terminado se puede sustituir por una torre o por una puerta.
 export const tramoSustituible = (estado, bando, f, c, tipo) => {
@@ -86,7 +58,6 @@ export const tramoSustituible = (estado, bando, f, c, tipo) => {
 function casillaLibreParaObra(estado, bando, f, c, tipo = 'casa') {
   const tramo = tramoSustituible(estado, bando, f, c, tipo);
   if (!tramo && edificioPegado(estado, tipo, f, c)) return false;
-  if (tipo === 'casa' && !tramo && !casaSinEncerrar(estado, f, c)) return false;
   if (!enMapa(f, c) || terrenoEn(estado, f, c) !== '.') return false;
   if (unidadEn(estado, f, c) || (edificioEn(estado, f, c) && !tramo) || nodoEn(estado, f, c)) return false;
   return !estado.edificios.some((e) => e.bando && e.bando !== bando && Math.abs(e.fila - f) + Math.abs(e.columna - c) <= OBRA.distanciaEnemigo);
@@ -119,15 +90,14 @@ export function sitiosDeObra(estado, u, tipo) {
   // Fase 20 (lag): antes de preguntar casilla a casilla (cada pregunta recorre todos los edificios, unidades y recursos) se marcan una vez las casillas que ya se sabe que no valen.
   // Solo descartan lo que la regla de después también descartaría; el resultado es el mismo.
   const filasN = estado.mapa.length, colsN = estado.mapa[0].length;
-  const ocupada = new Uint8Array(filasN * colsN), hayNodo = new Uint8Array(filasN * colsN), pegada = new Uint8Array(filasN * colsN), pegadaCasa = new Uint8Array(filasN * colsN), cercaEnemigo = new Uint8Array(filasN * colsN);
+  const ocupada = new Uint8Array(filasN * colsN), hayNodo = new Uint8Array(filasN * colsN), pegada = new Uint8Array(filasN * colsN), cercaEnemigo = new Uint8Array(filasN * colsN);
   const sinPegado = tipo === 'empalizada' || tipo === 'puerta'; // estas no guardan hueco con nada
   const dist = OBRA.distanciaEnemigo;
   const marca = (arr, x, r, manhattan) => { for (let df = -r; df <= r; df += 1) for (let dc = -r; dc <= r; dc += 1) { if (manhattan && Math.abs(df) + Math.abs(dc) > r) continue; const ff = x.fila + df, cc = x.columna + dc; if (ff >= 0 && cc >= 0 && ff < filasN && cc < colsN) arr[ff * colsN + cc] = 1; } };
   for (const x of estado.unidades) if (x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) ocupada[x.fila * colsN + x.columna] = 1;
   for (const x of estado.edificios) {
     if (x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) ocupada[x.fila * colsN + x.columna] = 1;
-    if (tipo === 'casa' && x.tipo === 'casa') marca(pegadaCasa, x, 1, false); // casa junto a casa: se permite si no encierra a nadie
-    else if (!sinPegado && x.tipo !== 'empalizada' && x.tipo !== 'puerta' && !(tipo === 'milpa' && x.tipo === 'milpa')) marca(pegada, x, 1, false);
+    if (!sinPegado && x.tipo !== 'empalizada' && x.tipo !== 'puerta' && !(tipo === 'milpa' && x.tipo === 'milpa')) marca(pegada, x, 1, false);
     if (x.bando && x.bando !== u.bando) marca(cercaEnemigo, x, dist, true);
   }
   for (const x of estado.nodos) if (x.cantidad > 0 && x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) hayNodo[x.fila * colsN + x.columna] = 1;
@@ -138,7 +108,7 @@ export function sitiosDeObra(estado, u, tipo) {
   const solarLibre = (f, c, ix) => {
     if (estado.mapa[f][c] !== '.') return false;
     if (ocupada[ix] || hayNodo[ix]) return sustituye ? casillaLibreParaObra(estado, u.bando, f, c, tipo) : false;
-    return !pegada[ix] && !cercaEnemigo[ix] && (!pegadaCasa[ix] || casaSinEncerrar(estado, f, c));
+    return !pegada[ix] && !cercaEnemigo[ix];
   };
   for (let f = 0; f < estado.mapa.length; f += 1) {
     for (let c = 0; c < estado.mapa[0].length; c += 1) {
@@ -167,13 +137,12 @@ export function motivoNoSolar(estado, bando, tipo, f, c) {
       const n = nodoEn(estado, f, c);
       if (n?.fuente === 'cobre' && !yacimientoDisponible(estado, bando, n)) return `El cobre solo se explota desde la ${EDADES[2]}.`;
       if (n?.fuente === 'oro' && !yacimientoDisponible(estado, bando, n)) return `El oro solo se explota desde la ${EDADES[3]}.`;
-      return edificioPegado(estado, 'mina', f, c) && n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Deja al menos una casilla libre entre dos edificios (solo las casas entre sí, las empalizadas y los campos pueden ir pegados).' : n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Ese yacimiento está ocupado o hay un enemigo muy cerca.' : 'La mina va sobre un yacimiento libre (de obsidiana o, desde la 3.ª edad, de cobre).';
+      return edificioPegado(estado, 'mina', f, c) && n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Deja al menos una casilla libre entre dos edificios (solo las empalizadas y los campos pueden ir pegados).' : n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Ese yacimiento está ocupado o hay un enemigo muy cerca.' : 'La mina va sobre un yacimiento libre (de obsidiana o, desde la 3.ª edad, de cobre).';
     }
   } else if (!casillaLibreParaObra(estado, bando, f, c, tipo)) {
-    if (edificioPegado(estado, tipo, f, c) && terrenoEn(estado, f, c) === '.' && !unidadEn(estado, f, c) && !edificioEn(estado, f, c) && !nodoEn(estado, f, c)) return 'Deja al menos una casilla libre entre dos edificios (solo las casas entre sí, las empalizadas y los campos pueden ir pegados).';
+    if (edificioPegado(estado, tipo, f, c) && terrenoEn(estado, f, c) === '.' && !unidadEn(estado, f, c) && !edificioEn(estado, f, c) && !nodoEn(estado, f, c)) return 'Deja al menos una casilla libre entre dos edificios (solo las empalizadas y los campos pueden ir pegados).';
     if (terrenoEn(estado, f, c) !== '.') return 'Ahí no hay llano: se construye sobre la hierba, no en el bosque, el agua ni la roca.';
     if (unidadEn(estado, f, c) || edificioEn(estado, f, c) || nodoEn(estado, f, c)) return 'Esa casilla está ocupada.';
-    if (tipo === 'casa' && enMapa(f, c) && terrenoEn(estado, f, c) === '.' && !casaSinEncerrar(estado, f, c)) return 'Esa casa taparía un paso entre otras casas: deja un hueco para que se pueda pasar.';
     return 'Hay un edificio enemigo demasiado cerca.';
   }
   if (tipo === 'principal' && principales(estado, bando).some((p) => Math.abs(p.fila - f) + Math.abs(p.columna - c) < SEGUNDA_BASE.distancia)) return `Una segunda base tiene que quedar lejos de la primera (a ${SEGUNDA_BASE.distancia} casillas o más).`;

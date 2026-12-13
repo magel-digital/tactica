@@ -198,7 +198,7 @@ export function comidaDeCorral(estado, e) { return CORRAL.porEdad[edadDe(estado,
 // Comida que da un campo (milpa) terminado por turno.
 export function comidaDeMilpa(estado, e) {
   const base = MILPA.porEdad[edadDe(estado, e.bando) - 1];
-  return base + (esChinampa(estado, e) ? MILPA.extraChinampa : 0) + bonoDe(estado, e.bando, 'comidaMilpa');
+  return Math.round((base + (esChinampa(estado, e) ? MILPA.extraChinampa : 0) + bonoDe(estado, e.bando, 'comidaMilpa')) * (1 + bonoDe(estado, e.bando, 'comidaMilpaPct'))); // fase 24: Surcos hondos y Canales de riego
 }
 export const nombreEdad = (edad) => EDADES[edad - 1];
 

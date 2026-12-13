@@ -22,7 +22,7 @@ import {
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
-import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeToques, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
+import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
 import { crearMinimapa } from './minimapa.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
@@ -83,7 +83,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let sel = null;               // { clase: 'unidad'|'edificio'|'nodo', id | fila, columna }
   let modo = null;              // { tipo: 'construir', edificio, inicio?, fin? } | { tipo: 'ayudar' } (con la empalizada, `inicio` y `fin` son las dos casillas del muro seguido, fase 15)
   let construirAbierto = false;
-  let ultimoToque = null;       // fase 16: último toque sobre un soldado propio, para el doble toque (todos los de su tipo) y el triple (todo el ejército)
+  let ultimoToque = null;       // fase 16: último toque sobre un soldado propio, para el doble toque (todo el ejército, de cualquier tipo)
   let grupo = false;            // con el soldado elegido: las órdenes van a todos los soldados cercanos
   let toquePendiente = null;       // un toque dado mientras la pantalla animaba: se guarda y se aplica al acabar (fase 8: ya no se pierden)
   let construirSinObrero = false; // el botón «Construir» de abajo: va el obrero libre más cercano al solar
@@ -1071,13 +1071,13 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const u = seleccionada();
     const enc = (idUnidad ? unidadPorId(estado, idUnidad) : null) ?? unidadEn(estado, f, c), edi = edificioEn(estado, f, c); // si el toque acertó a una figura en movimiento, vale ella aunque ya haya dado otro paso
     if (enc && idUnidad && (enc.fila !== f || enc.columna !== c)) { f = enc.fila; c = enc.columna; }
-    if (!modo && enc && enc.bando === J && esSoldado(enc)) { // fase 16: doble toque = todos los soldados de su tipo; triple = todo el ejército (nunca obreros)
+    if (!modo && enc && enc.bando === J && esSoldado(enc)) { // fase 24: doble toque (o triple) = todos los soldados, de cualquier tipo (nunca obreros)
       ultimoToque = contarToques(ultimoToque, { id: enc.id, t: performance.now(), x: 0, y: 0 });
-      const alcance = alcanceDeToques(ultimoToque.n, true);
-      const ids = alcance === 'unidad' ? [] : seleccionarSoldados(estado, J, alcance === 'tipo' ? enc.tipo : null);
+      const alcance = alcanceDeSeleccion(ultimoToque.n, true);
+      const ids = alcance === 'unidad' ? [] : seleccionarSoldados(estado, J, null);
       if (ids.length > 1) {
         sel = { clase: 'unidad', id: enc.id, miembros: ids, ejercito: alcance === 'ejercito' }; grupo = false; construirAbierto = false; refrescar(); vista.elevar(enc.fila, enc.columna);
-        pista(alcance === 'ejercito' ? `Ejército: ${ids.length} soldados. Toca una casilla para moverlos juntos.` : `${tituloDeGrupo({ nombre: UNIDADES[enc.tipo].nombre, n: ids.length })}. Toca una casilla para moverlos juntos.`, 2600);
+        pista(`${tituloDeGrupo({ ejercito: true, n: ids.length })}. Toca una casilla para moverlos juntos.`, 2600);
         return;
       }
     } else if (!modo) ultimoToque = null;

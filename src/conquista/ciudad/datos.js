@@ -130,6 +130,7 @@ CIVILIZACIONES.japon = {
       sacerdote: 'Monje sanador', cuachic: 'Samurái', sacerdote_tlaloc: 'Artificiero', jaguar_vet: 'Jinete veterano' },
     mejoras: { cestos: 'Cestos de bambú', hachas: 'Hachas de hierro', acequias: 'Acequias de arrozal', cria: 'Cría selecta', escudos: 'Escudos de tablas', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
       lanzadardos: 'Arco largo lacado', muro: 'Empalizada reforzada', braseros: 'Faroles de vigía', calzadas: 'Caminos empedrados', armadura: 'Armadura de láminas', hierbas: 'Hierbas de curación',
+      sierra1: 'Sierra de arco', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de arrozal', riego: 'Canales de arrozal', muelas: 'Ruedas de piedra',
       trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego' },
   },
   // Figuras (arte-comic/japon/figuras/<tipo>-<rango>.png, preparadas con tools/preparar-figuras-japon.mjs): [tipo, rango]. El campesino alterna hombre y mujer según el número de la unidad.
@@ -423,6 +424,8 @@ export const IA = {
   radioDefensa: 7,            // si un enemigo está a esta distancia de su edificio principal, todos defienden
   radioGuardiaCaza: 3,        // si un enemigo está a esta distancia de sus cazadores, la tropa acude
   reservaComida: 20,          // comida que guarda antes de gastar en mejoras
+  recogidaDesdeAldeanos: 7,   // fase 24: con tantos obreros, compra las mejoras de recogida antes que la tropa
+  reservaRecogida: 15,        // fase 24: lo que deja sin gastar al comprar una mejora de recogida (menos que la reserva general)
   mejorasDesdeAldeanos: 6,    // fase 9: empieza a comprar mejoras de edificios cuando tiene al menos tantos obreros
   mejoraReserva: 60,          // fase 9: recursos que deja sin gastar al comprar una mejora (para no frenar casas ni tropa)
   sitiosConSoldados: 3,       // fase 9: manda a un soldado a tomar un sitio del mapa cuando tiene al menos tantos soldados
@@ -474,6 +477,20 @@ export const MEJORAS = {
   lanzadardos:   { nombre: 'Lanzadardos largo', en: 'dardos', edad: 2, coste: { madera: 30, mineral: 25 }, turnos: 3, efecto: { fuerzaDist: 2 }, texto: 'Cazadores y lanzadores hacen más daño (+2 de fuerza).' },
   muro:          { nombre: 'Muro reforzado', en: 'empalizada', edad: 1, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { pvMuro: 0.3 }, texto: 'Las empalizadas aguantan un 30 % más.' },
   braseros:      { nombre: 'Braseros de vigía', en: 'atalaya', edad: 2, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { vistaAtalaya: 1, alcanceAtalaya: 1 }, texto: 'Las atalayas ven y disparan una casilla más lejos.' },
+  // Fase 24: mejoras de recogida en los edificios donde se entrega lo que se recoge (leñera, cantería, mina, granero, casa de molienda y campos): una de la 1.ª edad y otra de la 2.ª
+  // para ir más deprisa hacia las edades altas. Claves nuevas de `bonoDe`: recogidaCantera (piedra), recogidaMineral (mineral de las minas), recogidaComida (recolección, caza y pesca),
+  // comidaMilpaPct (fracción más de comida por campo) y molienda (puntos más sobre el extra de la casa de molienda).
+  sierra1:       { nombre: 'Sierra de cuerda', en: 'lenera', edad: 1, coste: { madera: 45, piedra: 10 }, turnos: 2, efecto: { recogidaBosque: 0.25 }, texto: 'Un 25 % más de madera de los bosques.' },
+  sierra2:       { nombre: 'Sierra de obsidiana', en: 'lenera', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaBosque: 0.25 }, texto: 'Otro 25 % más de madera de los bosques.' },
+  cincel1:       { nombre: 'Cinceles de pedernal', en: 'canteria', edad: 1, coste: { madera: 50, comida: 20 }, turnos: 2, efecto: { recogidaCantera: 0.25 }, texto: 'Un 25 % más de piedra de las canteras.' },
+  cincel2:       { nombre: 'Cinceles de cobre', en: 'canteria', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaCantera: 0.25 }, texto: 'Otro 25 % más de piedra de las canteras.' },
+  picos1:        { nombre: 'Picos de asta', en: 'mina', edad: 1, coste: { madera: 50, piedra: 20 }, turnos: 2, efecto: { recogidaMineral: 0.25 }, texto: 'Un 25 % más de mineral de las minas.' },
+  picos2:        { nombre: 'Picos de cobre', en: 'mina', edad: 2, coste: { madera: 70, piedra: 40 }, turnos: 3, efecto: { recogidaMineral: 0.25 }, texto: 'Otro 25 % más de mineral de las minas.' },
+  cestas1:       { nombre: 'Cestas de recolecta', en: 'granero', edad: 1, coste: { madera: 45, comida: 20 }, turnos: 2, efecto: { recogidaComida: 0.25 }, texto: 'Un 25 % más de comida recogida, cazada y pescada.' },
+  cestas2:       { nombre: 'Redes y trampas', en: 'granero', edad: 2, coste: { madera: 70, piedra: 20 }, turnos: 3, efecto: { recogidaComida: 0.25 }, texto: 'Otro 25 % más de comida recogida, cazada y pescada.' },
+  surcos:        { nombre: 'Surcos hondos', en: 'milpa', edad: 1, coste: { madera: 45, comida: 20 }, turnos: 2, efecto: { comidaMilpaPct: 0.2 }, texto: 'Cada campo da un 20 % más de comida.' },
+  riego:         { nombre: 'Canales de riego', en: 'milpa', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { comidaMilpaPct: 0.25 }, texto: 'Cada campo da otro 25 % más de comida.' },
+  muelas:        { nombre: 'Muelas de piedra', en: 'molino', edad: 2, coste: { madera: 60, piedra: 40 }, turnos: 3, efecto: { molienda: 0.2 }, texto: 'La casa de molienda paga un 20 % más por lo que entregas (además de su extra).' },
   // Fase 15 (3.ª edad)
   calzadas:      { nombre: 'Calzadas', en: 'principal', edad: 3, coste: { madera: 80, piedra: 60, mineral: 25 }, turnos: 3, efecto: { calzadas: 1 }, texto: 'Todos tus soldados y obreros andan una casilla más cerca de tus edificios.' },
   armadura:      { nombre: 'Armadura de algodón', en: 'guerreros', edad: 3, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { defensaSoldados: 1 }, texto: 'Todos tus soldados reciben menos daño de golpes y disparos (+1 de defensa).' },
