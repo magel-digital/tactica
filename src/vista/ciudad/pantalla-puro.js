@@ -258,3 +258,10 @@ export function textoDeTipo(nombre, n) {
 }
 // Título de la tarjeta de un grupo elegido: «6 guerreros» o «Ejército: 11 soldados».
 export const tituloDeGrupo = ({ ejercito = false, nombre = '', n = 0 } = {}) => (ejercito ? `Ejército: ${n} ${n === 1 ? 'soldado' : 'soldados'}` : textoDeTipo(nombre, n));
+
+// Fase 21: qué pasa con la tarjeta y el menú de construir según el gesto. Con un toque se elige (y se abre lo que toque); al empezar a arrastrar desde un obrero
+// no se abre nada y lo que hubiera abierto se cierra; al soltar y dar la orden, tampoco se abre nada. Devuelve el estado nuevo de la selección y del menú.
+export function seleccionTrasGesto(gesto, { sel = null, construirAbierto = false } = {}) {
+  if (gesto === 'arrastre-empieza' || gesto === 'arrastre-suelta') return { sel: null, construirAbierto: false, grupo: sel?.miembros ?? null };
+  return { sel, construirAbierto, grupo: null };
+}

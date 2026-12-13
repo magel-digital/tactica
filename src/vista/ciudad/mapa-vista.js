@@ -52,6 +52,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   const visual = new Map();              // id → { f, c, alfa } mientras se anima una unidad
   const deslizes = new Map();            // fase 12 (tiempo real): id → { pts: [[f, c]…], t0, dur }: la unidad se desliza de casilla en casilla durante todo el pulso
   const suaves = new Map();              // fase 12: clave → { desde, hasta, t0, dur }: valores (barras de obra, de entreno…) que avanzan suaves entre un pulso y el siguiente
+  let corriendo = false;                 // fase 21: la partida corre (no está en pausa): se pinta en cada cuadro del navegador, no a 12 por segundo
   let msPulso = 1500;                    // lo que dura un pulso a la velocidad elegida (para que el deslizamiento llene justo el pulso)
   const efectos = [];
   const sacudidas = [];                  // golpes recibidos: { f, c, t0 } (el que está en esa casilla tiembla un instante)
@@ -831,7 +832,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const vida = !!inercia || !!tween || trozosFaltan || animando > 0 || efectos.length > 0 || saltos.size > 0 || deslizes.size > 0 || suavizando() || procesosVistos || (marcas.seleccion && !reducirMovimiento);
     // Vida de fondo (llamas, humo, animales, agua): unos 12 pintados por segundo, y nada con «reducir movimiento» ni con la pestaña oculta.
     const ambiente = !reducirMovimiento && !!estado && arteListo && !document.hidden && contenedor.offsetParent !== null;
-    const toca = ambiente && ahora - ultimoAmbiente > 80;
+    const toca = ambiente && (corriendo || ahora - ultimoAmbiente > 80);
     if (sucio || vida || toca) { sucio = false; ultimoAmbiente = ahora; const d0 = performance.now(); dibujar(ahora); const dt = performance.now() - d0; costeCuadros.push(+dt.toFixed(1)); if (costeCuadros.length > 3000) costeCuadros.shift(); calidadAdaptativa(dt); }
     if (vida || sucio || ambiente) rafId = requestAnimationFrame(bucle);
   }
@@ -842,7 +843,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     sumaCoste += dt; nCoste += 1;
     if (nCoste < 40) return;
     const media = sumaCoste / nCoste; sumaCoste = 0; nCoste = 0;
-    if (dedosAbajo > 0) return;
+    if (dedosAbajo > 0 || corriendo) return; // fase 21: nunca se reajusta el lienzo en plena partida (daba un tirón); solo con el reloj en pausa
     if (media > 22 && dpr > 1) { dpr0 = Math.max(1, dpr - 0.25); ajustar(); }
     else if (media < 9 && dpr < dprMax) { dpr0 = Math.min(dprMax, dpr + 0.25); ajustar(); }
   }
@@ -933,7 +934,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     if (arrastreU && e.pointerId === arrastreU.pointerId) {
       const r0 = canvas.getBoundingClientRect(), a = arrastreU;
       a.x = e.clientX - r0.left; a.y = e.clientY - r0.top;
-      if (!a.activo && decidirPuntero({ empezoEnUnidadPropia: true, dedos: 1, dx: a.x - a.x0, dy: a.y - a.y0 }) === 'orden') a.activo = true;
+      if (!a.activo && decidirPuntero({ empezoEnUnidadPropia: true, dedos: 1, dx: a.x - a.x0, dy: a.y - a.y0 }) === 'orden') { a.activo = true; oyentes.empezarArrastre?.(a.id); }
       if (a.activo) { const k = casillaEn(a.x, a.y); a.f = k ? k[0] : null; a.c = k ? k[1] : null; pedir(); }
       return;
     }
@@ -983,7 +984,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     fijarVelocidadBase(v) { velBase = v; vel = v; }, // el ritmo elegido en el menú (normal o rápido) por la velocidad de la dirección
     marcar(m = {}) { marcas = { mover: [], atacar: [], obra: [], ayuda: [], ruta: [], recursos: [], atenuar: false, bandera: null, seleccion: null, trabajo: new Map(), ...m }; pedir(); },
     alTocar(fn) { oyentes.tocar = fn; },
-    alArrastrar(fn, puede) { oyentes.arrastrar = fn; oyentes.puedeArrastrar = puede; }, // fase 16: fn(idUnidad, fila, columna) al soltar; puede(idUnidad) dice si esa unidad se puede arrastrar
+    alArrastrar(fn, puede, empieza) { oyentes.arrastrar = fn; oyentes.puedeArrastrar = puede; oyentes.empezarArrastre = empieza; }, // fase 16: fn(idUnidad, fila, columna) al soltar; puede(idUnidad) dice si esa unidad se puede arrastrar
     // Cámara
     centrarEn(f, c, zoom) { // centra en la zona libre entre los menús (no en el centro de la pantalla, que la tarjeta puede tapar)
       tween = null; if (zoom) cam.zoom = zoom;
@@ -1051,6 +1052,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const p = posicionDeslize(d, ahora); visual.set(id, { f: p.f, c: p.c, alfa: 1 }); pedir();
     },
     fijarPulso(ms) { msPulso = ms; },
+    fijarCorriendo(v) { corriendo = !!v; pedir(); },
     fijarProceso(fn) { fnProceso = fn; pedir(); }, // fase 13: quién dice qué lleva cada edificio (texto con la cuenta atrás, fracción, icono y cola)
     async embestir(id, desde, hacia) {
       if (reducirMovimiento) return;

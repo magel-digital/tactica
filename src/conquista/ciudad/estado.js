@@ -60,11 +60,11 @@ export function nuevoEdificio(estado, tipo, bando, [fila, columna], { terminado 
 
 // Crea la partida. bandoJugador: 'turquesa' (por defecto) o 'granate'; el otro lo lleva la máquina. Empieza el jugador.
 // civ: civilización del jugador ('mexica' por defecto o 'japon'); rival: la de la máquina (por defecto, la misma que la del jugador).
-export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null, forma = 'cuadrado' } = {}) {
+export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null, forma = 'cuadrado', lado = null } = {}) {
   if (!CIVILIZACIONES[civ] || (rival && !CIVILIZACIONES[rival])) throw new Error(`Civilización no válida: "${!CIVILIZACIONES[civ] ? civ : rival}".`);
   if (!BANDOS.includes(bandoJugador)) throw new Error(`Bando no válido: "${bandoJugador}". Debe ser "turquesa" o "granate".`);
   const semillaMapa = (Number(semilla) >>> 0) || 1;
-  const { mapa, nodos, inicio, sitios, distMinBases } = forma === 'vertical' ? { ...construirMapaVertical(), distMinBases: null } : construirMapa(semillaMapa); // fase 19: el mapa es cuadrado y depende de la semilla; `forma: 'vertical'` da el de antes
+  const { mapa, nodos, inicio, sitios, distMinBases } = forma === 'vertical' ? { ...construirMapaVertical(), distMinBases: null } : construirMapa(semillaMapa, 2, lado); // fase 19: el mapa es cuadrado y depende de la semilla; `forma: 'vertical'` da el de antes
   fijarMapa(mapa.length, mapa[0].length);
   const estado = {
     version: 4, modo: 'ciudad', niebla: !!niebla, primeraVista: Object.fromEntries(BANDOS.map((b) => [b, null])),

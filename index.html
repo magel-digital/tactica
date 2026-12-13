@@ -1,16 +1,13 @@
 <!DOCTYPE html>
 <!--
-  Página del juego (nombre provisional: se cambia en src/vista/nombre.js; el título y los textos con data-nombre lo toman de ahí).
-  Para quién: quien juega, en el móvil (vertical o apaisado) o en escritorio. Módulo: vista.
-  El tablero 3D ocupa toda la pantalla. Encima flota solo lo mínimo (turno, menú, ayuda, recentrar, terminar turno) y, cuando toca,
-  las tarjetas junto a la unidad (las crea src/vista/hud.js dentro de #panel). Todo el código está en src/ (reglas en src/reglas).
+  Página del juego: la ciudad en tiempo real. Para quién: quien juega, en el móvil (vertical) o en escritorio. Módulo: vista · ciudad.
+  Todo el juego se pinta dentro de #app (lo crea src/vista/ciudad/entrada.js). Los enlaces con ?conquista=ciudad&vivo=1 y demás siguen valiendo.
 -->
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1c0f16">
-  <!-- Instalable como aplicación: nombre, icono y pantalla completa (manifest y service worker) -->
+  <meta name="theme-color" content="#1a120d">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icono-192.png">
   <link rel="apple-touch-icon" href="icons/icono-192.png">
@@ -18,131 +15,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title></title>
-  <link rel="stylesheet" href="src/vista/estilos.css">
+  <style>html, body { margin: 0; height: 100%; background: #1a120d; overflow: hidden; } #app { position: fixed; inset: 0; }</style>
 </head>
 <body>
-  <div id="app">
-    <!-- Escenario 3D a pantalla completa, carteles pasajeros y avisos -->
-    <main id="escenario">
-      <div id="lienzo"></div>
-      <div id="cartel" class="cartel" aria-live="assertive"></div>
-      <div id="aviso" class="aviso" role="status"></div>
-    </main>
-
-    <!-- Lo único permanente, pequeño y flotando sobre el mapa: turno, menú, ayuda -->
-    <header id="cabecera" class="flota flota--arriba">
-      <div id="turno" class="turno" aria-live="polite"></div>
-      <div class="cabecera__botones">
-        <button type="button" id="btn-menu" class="btn-redondo" data-accion="menu" aria-label="Menú de la partida" title="Menú de la partida"><span aria-hidden="true">☰</span></button>
-        <button type="button" id="btn-ayuda" class="btn-redondo" data-accion="ayuda" aria-label="Ayuda: cómo se juega" title="Ayuda: cómo se juega"><span aria-hidden="true">?</span></button>
-      </div>
-    </header>
-
-    <!-- Abajo a la derecha: recentrar el mapa y terminar turno (discreto) -->
-    <div class="flota flota--abajo">
-      <button type="button" id="btn-centrar" class="btn-redondo" data-accion="centrar" aria-label="Recentrar el mapa" title="Recentrar el mapa"><span aria-hidden="true">⌖</span></button>
-      <button type="button" id="btn-terminar" class="btn btn--turno" data-accion="terminarTurno" disabled>Terminar turno</button>
-    </div>
-
-    <!-- Capa de tarjetas flotantes (ficha corta, acciones, previsión, pista): las crea hud.js y se anclan a la unidad -->
-    <section id="panel" class="panel" aria-label="Información de la partida"></section>
-
-    <!-- Pantalla de inicio: portada con título, botones y elección de bando. Tres vistas: inicio, confirmar y bandos -->
-    <div id="previa" class="pantalla previa" role="dialog" aria-modal="true" aria-labelledby="titulo-previa">
-      <div class="previa__caja">
-        <div class="previa__titulo">
-          <h1 id="titulo-previa" data-nombre></h1>
-          <p class="previa__lema" id="lema-previa"></p>
-        </div>
-
-        <!-- Vista de inicio -->
-        <div id="vista-inicio" class="previa__vista">
-          <button type="button" id="btn-continuar" class="btn btn--ancho" data-accion="continuar" hidden>Continuar partida</button>
-          <p id="continuar-info" class="previa__ayuda" hidden></p>
-          <button type="button" id="btn-nueva" class="btn btn--ancho" data-accion="nueva">Nueva partida</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="ayuda">Cómo se juega</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="conquista">Conquista (prototipo)</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="ciudad">Ciudad mexica</button>
-          <p id="previa-nota" class="previa__nota" role="status" hidden></p>
-        </div>
-
-        <!-- Vista de confirmar: ya hay una partida guardada que se borraría -->
-        <div id="vista-confirmar" class="previa__vista" hidden>
-          <p id="confirmar-texto" class="previa__texto"></p>
-          <button type="button" class="btn btn--ancho" data-accion="siNueva">Sí, empezar una nueva</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="inicio">No, volver al inicio</button>
-        </div>
-
-        <!-- Vista de elegir bando: emblema y retrato de cada facción -->
-        <div id="vista-bandos" class="previa__vista" hidden>
-          <p class="previa__sub">Elige tu bando. Empiezas tú.</p>
-          <!-- Nivel con el que empiezan las unidades (para probar): 1, 15 o 35 -->
-          <div class="reglamento niveles-ini" id="niveles-ini" role="radiogroup" aria-label="Nivel con el que empiezan las unidades">
-            <span class="niveles-ini__etiqueta">Nivel inicial</span>
-            <button type="button" class="reg-btn reg-btn--on" role="radio" aria-checked="true" data-accion="nivelInicial" data-valor="1">1</button>
-            <button type="button" class="reg-btn" role="radio" aria-checked="false" data-accion="nivelInicial" data-valor="15">15</button>
-            <button type="button" class="reg-btn" role="radio" aria-checked="false" data-accion="nivelInicial" data-valor="35">35</button>
-          </div>
-          <div class="previa__bandos">
-            <button type="button" class="bando-btn bando-btn--romanos" data-accion="elegir" data-bando="romanos" aria-label="Jugar con Roma: línea firme y formación">
-              <span class="bando-btn__retrato" id="retrato-romanos"></span>
-              <span class="bando-btn__nombre"><img class="bando-btn__emblema" id="emblema-romanos" alt="" width="36" height="36"><strong>Roma</strong></span>
-              <small>Línea firme y formación</small>
-            </button>
-            <button type="button" class="bando-btn bando-btn--mexicas" data-accion="elegir" data-bando="mexicas" aria-label="Jugar con los mexicas: ímpetu y capturas">
-              <span class="bando-btn__retrato" id="retrato-mexicas"></span>
-              <span class="bando-btn__nombre"><img class="bando-btn__emblema" id="emblema-mexicas" alt="" width="36" height="36"><strong>Mexicas</strong></span>
-              <small>Ímpetu y capturas</small>
-            </button>
-          </div>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="inicio">Volver</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Menú de la partida (botón ☰): seguir, volver al inicio o abandonar con confirmación -->
-    <div id="menu-partida" class="hoja" role="dialog" aria-modal="true" aria-labelledby="titulo-menu" hidden>
-      <div class="hoja__caja marco">
-        <h2 id="titulo-menu" class="titulo-pergamino">Menú de la partida</h2>
-        <div id="menu-principal" class="menu__bloque">
-          <button type="button" class="btn btn--ancho" data-accion="cerrarMenu">Seguir jugando</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="volverInicio">Volver al inicio</button>
-          <p class="ayuda">Al volver al inicio, la partida queda guardada: puedes seguirla luego.</p>
-          <button type="button" class="btn btn--peligro btn--ancho" data-accion="abandonar">Abandonar partida</button>
-        </div>
-        <div id="menu-abandonar" class="menu__bloque" hidden>
-          <p class="ayuda ayuda--grande">¿Abandonar la partida? Se borra la partida guardada y no se puede recuperar.</p>
-          <button type="button" class="btn btn--peligro btn--ancho" data-accion="abandonarSi">Sí, abandonar</button>
-          <button type="button" class="btn btn--sec btn--ancho" data-accion="abandonarNo">No, seguir jugando</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Hoja «Cómo se juega» (botón «?»): lo básico, triángulo de armas, formas de moverse y terrenos, con iconos -->
-    <div id="hoja" class="hoja" role="dialog" aria-modal="true" aria-labelledby="titulo-hoja" hidden>
-      <div class="hoja__caja marco">
-        <h2 id="titulo-hoja" class="titulo-pergamino">Cómo se juega</h2>
-        <div id="hoja-contenido"></div>
-        <button type="button" class="btn btn--ancho" data-accion="cerrarAyuda">Entendido</button>
-      </div>
-    </div>
-
-    <!-- Ficha completa de una unidad (se abre tocando su tarjeta; se cierra tocando fuera) -->
-    <div id="ficha-completa" class="hoja hoja--ficha" role="dialog" aria-modal="true" aria-label="Ficha de la unidad" hidden>
-      <div class="hoja__caja marco" id="ficha-contenido"></div>
-    </div>
-
-    <!-- Pantalla final: victoria o derrota con su adorno, resumen y qué hacer después -->
-    <div id="final" class="pantalla final" role="dialog" aria-modal="true" aria-labelledby="titulo-final" hidden>
-      <div class="previa__caja final__caja">
-        <div class="final__adorno"><img id="final-adorno" alt="" width="237" height="186"><h1 id="titulo-final" class="final__titulo"></h1></div>
-        <p class="final__texto"></p>
-        <ul id="final-resumen" class="resumen"></ul>
-        <button type="button" class="btn btn--ancho" data-accion="jugarOtra">Jugar otra vez</button>
-        <button type="button" class="btn btn--sec btn--ancho" data-accion="inicio">Inicio</button>
-      </div>
-    </div>
-  </div>
-  <script type="module" src="src/vista/main.js"></script>
+  <div id="app"></div>
+  <script type="module" src="src/vista/ciudad/entrada.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
 // Fase 7: versión 4 del guardado (niebla, lo explorado y los recuerdos del rival se comprueban) y clave nueva.
 
 import {
-  LADOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
+  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
 } from './datos.js';
 import { vestir } from './traje.js';
 import { construirMapaVertical } from './mapa.js';
@@ -48,7 +48,7 @@ export function motivoInvalido(e) {
   if (e.ganador !== null && !BANDOS.includes(e.ganador)) return 'ganador no válido';
   if (e.maravilla !== undefined && e.maravilla !== null && !(BANDOS.includes(e.maravilla.bando) && typeof e.maravilla.id === 'string' && typeof e.maravilla.terminado === 'boolean' && numero(e.maravilla.restante, 0, MARAVILLA.turnos))) return 'maravilla imposible'; // fase 15
   // Fase 19: valen el mapa cuadrado nuevo y el vertical de antes (las partidas viejas se cargan con su mapa tal cual).
-  if (!Array.isArray(e.mapa) || !((Object.values(LADOS).includes(e.mapa.length) && e.mapa[0]?.length === e.mapa.length) || (e.mapa.length === MAPA_VERTICAL.filas && e.mapa[0]?.length === MAPA_VERTICAL.columnas))) return 'el mapa era de otro tamaño';
+  if (!Array.isArray(e.mapa) || !(([...Object.values(LADOS), ...LADOS_ANTIGUOS].includes(e.mapa.length) && e.mapa[0]?.length === e.mapa.length) || (e.mapa.length === MAPA_VERTICAL.filas && e.mapa[0]?.length === MAPA_VERTICAL.columnas))) return 'el mapa era de otro tamaño';
   const FILAS = e.mapa.length, COLUMNAS = e.mapa[0].length;
   for (const fila of e.mapa) {
     if (typeof fila !== 'string' || fila.length !== COLUMNAS || [...fila].some((ch) => !TERRENOS.has(ch))) return 'mapa con casillas imposibles';

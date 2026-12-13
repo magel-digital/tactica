@@ -16,7 +16,7 @@ import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   unidadesDe, edificiosDe, principal, otroBando, rivalConocido, edificiosRivalesConocidos, esAldeano, esSoldado, esAtalaya, distancia, alcanzables, unidadEn, edificioEn, vecinos4,
   movDe, recursosDe, puedePagar, poblacion, topePoblacion, techoPoblacion, edadDe, avanceDe, edificioPorId, azar, armaDe, statsDe, statsEfectivos, terrenoEn, rivalesVisibles, esOrilla, casillaExplorada, sitiosDe,
-  TablaCostes
+  TablaCostes, pasoHaciaMetas
 } from './estado.js';
 import { aplicar, sitiosDeObra, motivoNoConstruir, motivoNoAvanzar, motivoNoInvestigar, objetivosDe, obrasParaAyudar } from './acciones.js';
 import { preverAtaque } from './combate.js';
@@ -279,7 +279,9 @@ function decidirEconomia(estado, bando) {
   const minas = edificiosDe(estado, bando, 'mina');
   let quiere = null;
   // Orden de la ciudad: primer campo en cuanto hay madera, luego casa, casa de guerreros, corral, más campos, y en la 2.ª edad la mina.
-  if (apretado && !enObra('casa')) quiere = pedir('casa');
+  // Fase 19: la casa de guerreros va antes que la siguiente casa mientras quede un hueco de población (si no, las casas se la comían y llegaba tarde).
+  const guerrerosPrimero = estado.vivo && casas.length >= 1 && !casasG.length && !enObra('guerreros') && aldeanos.length >= IA.estilos[perfil(estado, bando).estilo].casaGuerrerosCon + IA.guerrerosAntesDeEntrega && poblacion(estado, bando) < tope;
+  if (apretado && !enObra('casa') && !guerrerosPrimero) quiere = pedir('casa');
   if (!quiere && queremosSubir && edad === 3) for (const t of paso.requisitos) if (!edificiosDe(estado, bando, t).length && !enObra(t)) { quiere = pedir(t); if (quiere) break; }
   if (!quiere && edad === 2 && minas.length < 1 && !enObra('mina')) quiere = pedir('mina');
   let foco = null;
@@ -288,7 +290,11 @@ function decidirEconomia(estado, bando) {
   if (!quiere && esperaGuerreros) quiere = pedir('guerreros');
   if (!quiere && estado.vivo && edad === 1 && casasG.length && perfil(estado, bando).atalaya && edificiosDe(estado, bando, 'atalaya').length < IA.torreEra1.maximo && !enObra('atalaya')
     && aldeanos.length >= IA.torreEra1.desdeObreros && rec.madera >= IA.torreEra1.madera) quiere = pedir('atalaya'); // fase 14: una torre de vigía de madera en la 1.ª edad, con moderación
-  if (!quiere && estado.vivo && !esperaGuerreros) { const f = entregaQueFalta(estado, bando, [...aldeanos, ...soldados], enObra); if (f) { quiere = pedir(f.tipo); foco = f.foco; } } // fase 14: entrega junto al recurso (antes que el primer campo: el bosque queda lejos del principal)
+  // Fase 19: con la casa de guerreros hecha y obreros de sobra, la torre de la 1.ª edad se espera: la madera no se gasta en entregas hasta juntar lo que cuesta (en el mapa cuadrado la madera llega más despacio y nunca se juntaba).
+  const esperaTorre = estado.vivo && !quiere && edad === 1 && casasG.length && perfil(estado, bando).atalaya && edificiosDe(estado, bando, 'atalaya').length < IA.torreEra1.maximo && !enObra('atalaya')
+    && aldeanos.length >= IA.torreEra1.desdeObreros && rec.madera < IA.torreEra1.madera
+    && ['granero', 'lenera', 'canteria'].some((t) => edificiosDe(estado, bando, t).length); // solo después de la primera entrega: antes, las entregas mandan
+  if (!quiere && estado.vivo && !esperaGuerreros && !esperaTorre) { const f = entregaQueFalta(estado, bando, [...aldeanos, ...soldados], enObra); if (f) { quiere = pedir(f.tipo); foco = f.foco; } } // fase 14: entrega junto al recurso (antes que el primer campo: el bosque queda lejos del principal)
   if (!quiere && !milpas.length && !enObra('milpa')) quiere = pedir('milpa');
   if (!quiere && !casas.length && !enObra('casa') && aldeanos.length >= 4) quiere = pedir('casa');
   if (!quiere && !casasG.length && !enObra('guerreros') && aldeanos.length >= IA.estilos[perfil(estado, bando).estilo].casaGuerrerosCon) quiere = pedir('guerreros');
@@ -370,16 +376,19 @@ const puntoDeSacrificio = (estado, { obrero: u, desde, lejos }) => (u.obra ? 10 
 // Fase 14 (tiempo real): el obrero (o soldado a reentrenar) que menos sale perdiendo, calculado SOLO con distancias en línea recta (sin búsqueda de camino): los que están junto a la casa o a un par de pasos,
 // los que producen o construyen, después. Devuelve la unidad o null.
 function candidatoRapido(estado, edificio, lista, reentrena) {
-  let mejor = null;
   const dMin = (u) => distanciaAlEdificioMasCercano(estado, u);
+  const orden = [];
   for (const u of lista) {
     if (u.actuado || u.destino?.tipo === 'entrenar') continue;
     const d = Math.abs(u.fila - edificio.fila) + Math.abs(u.columna - edificio.columna);
     if (d > 1 && u.movido) continue;
     const p = reentrena ? d : (u.obra ? 10 : 0) + (recursoQueRecoge(estado, u) ? 4 : 0) + (d === 1 ? 0 : d <= 3 ? 1 : 2 + Math.min(6, dMin(u) / 4)) + d * 0.01;
-    if (!mejor || p < mejor.p) mejor = { p, u };
+    orden.push({ p, u, d });
   }
-  return mejor ? mejor.u : null;
+  orden.sort((x, y) => x.p - y.p);
+  // Fase 19 (mapa cuadrado): el mejor por distancia en línea recta puede no tener camino hasta la casa (agua, rocas, muralla): se pasa al siguiente en vez de repetir una orden que falla.
+  for (const { u, d } of orden) if (d === 1 || pasoHaciaMetas(estado, u, vecinos4(edificio.fila, edificio.columna))) return u;
+  return null;
 }
 const distanciaAlEdificioMasCercano = (estado, u) => Math.min(99, ...edificiosDe(estado, u.bando).filter((e) => ['guerreros', 'puesto', 'dardos', 'cuadra'].includes(e.tipo)).map((e) => Math.abs(e.fila - u.fila) + Math.abs(e.columna - u.columna)));
 

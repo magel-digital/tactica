@@ -22,7 +22,7 @@ import {
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
-import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeToques, tituloDeGrupo } from './pantalla-puro.js';
+import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeToques, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { urlFigura } from '../arte.js';
 // Iconos dibujados de la pantalla (arte-comic/icono-<nombre>.webp). Decorativos: el texto de al lado ya dice qué son, así que van con alt vacío y medida fija.
@@ -39,16 +39,15 @@ const ICONO_DE_SIGNO = { '⚒': 'construir', '⚔': 'atacar', '■': 'parar', '�
 
 const ayuda = () => `
 <p><b>Empiezas con</b> el edificio principal, tres obreros y muy poco. Manda a uno al bosque y a otro a por comida; con madera, construye un Campo, manda un obrero a trabajarlo y la comida empezará a entrar.</p>
-<p><b>Qué hay que hacer.</b> No hay turno límite: haz crecer tu ciudad y gana derribando todos los edificios principales rival (el mapa es cuadrado y el rival puede estar en cualquier lado: explora; desde la 2.ª edad puedes levantar una segunda base lejos de la primera). Si lo ves perdido, puedes rendirte desde «☰».</p>
-<p><b>Soldados.</b> El edificio principal solo crea obreros. Para tener tropa, toca una casa de entrenamiento, elige la unidad y toca el obrero que entrará: sale convertido tras unos turnos y mientras tanto no trabaja. Cada soldado es un obrero menos recogiendo.</p>
+<p><b>Qué hay que hacer.</b> No hay tiempo límite: haz crecer tu ciudad y gana derribando todos los edificios principales rival (el mapa es cuadrado y el rival puede estar en cualquier lado: explora; desde la 2.ª edad puedes levantar una segunda base lejos de la primera). Si lo ves perdido, puedes rendirte desde «☰».</p>
+<p><b>Soldados.</b> El edificio principal solo crea obreros. Para tener tropa, toca una casa de entrenamiento, elige la unidad y toca el obrero que entrará: sale convertido pasado un rato y mientras tanto no trabaja. Cada soldado es un obrero menos recogiendo.</p>
 <p><b>Defensa.</b> Las empalizadas cierran el paso a todos, también a los tuyos: para salir pon una Puerta (tu gente pasa por ella; el rival tiene que derribarla). La torre y la puerta se pueden poner sobre un tramo tuyo ya hecho. Las atalayas disparan solas al enemigo que tengan a tiro.</p>
-<p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada turno. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
-<p><b>Tu gente.</b> Toca a un obrero y luego una casilla azul para moverlo. Pegado a un recurso, lo recoge solo turno tras turno, y si se agota va solo al siguiente del mismo tipo. Si tocas una casilla lejana, camina solo hasta allí. Desde la tarjeta puede construir.</p>
+<p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada minuto. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
+<p><b>Tu gente.</b> Toca a un obrero y luego una casilla azul para moverlo. Pegado a un recurso, lo recoge solo sin parar, y si se agota va solo al siguiente del mismo tipo. Si tocas una casilla lejana, camina solo hasta allí. Desde la tarjeta puede construir.</p>
 <p><b>Bosque.</b> Quien está dentro de un bosque no se ve desde más de una casilla. Tu gente escondida lleva el rótulo «Escondida».</p>
 <p><b>Edades.</b> Toca tu edificio principal para mejorarlo: al terminar la obra, todos tus edificios pasan a su dibujo de la edad nueva.</p>
-<p><b>Mejoras.</b> Cada edificio terminado tiene mejoras que se compran una vez (tarjeta del edificio, «Mejoras: 1/2»): más recogida, más comida, soldados más duros, tiradores que llegan más lejos, muros más fuertes. Tardan unos turnos y el edificio sigue funcionando.</p>
-<p><b>Sitios del mapa.</b> A medio camino hay un Manantial (comida), un Templo antiguo (la tropa se entrena un turno antes) y un Mirador (ves un radio grande). Aparecen al explorarlos. Deja un soldado encima un turno entero sin enemigos pegados y son tuyos; si el rival hace lo mismo, los pierdes.</p>
-<p><b>Turno.</b> Cuando acabes, toca «Terminar turno»: juega la ciudad rival.</p>`;
+<p><b>Mejoras.</b> Cada edificio terminado tiene mejoras que se compran una vez (tarjeta del edificio, «Mejoras: 1/2»): más recogida, más comida, soldados más duros, tiradores que llegan más lejos, muros más fuertes. Tardan un rato y el edificio sigue funcionando.</p>
+<p><b>Sitios del mapa.</b> A medio camino hay un Manantial (comida), un Templo antiguo (la tropa se entrena antes) y un Mirador (ves un radio grande). Aparecen al explorarlos. Deja un soldado encima un rato sin enemigos pegados y son tuyos; si el rival hace lo mismo, los pierdes.</p>`;
 
 export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento = false, alSalir = () => {} } = {}) {
   const el = document.createElement('div');
@@ -67,7 +66,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     <div class="ci-pausa" role="status" hidden>En pausa · toca ▶ para seguir</div>
     <button type="button" class="ci-alerta" data-acc="alerta" hidden>¡Te atacan! ›</button>
     <div class="ci-hoja" hidden></div>
-    <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div><button type="button" class="ci-terminar" data-acc="terminar">Terminar turno <span class="ci-insignia" data-s="pend"></span></button></div>
+    <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div></div>
     <div class="ci-rival" hidden><span>Turno de la ciudad rival…</span><button type="button" data-acc="rapido">Más rápido</button></div>
     <div class="ci-celebra" hidden><div class="ci-celebra__destello"></div><div class="ci-celebra__cinta"><small></small><b></b></div></div>
     <div class="ci-modal" hidden></div>`;
@@ -596,12 +595,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (!q('.ci-pobmenu').hidden) pintarPobMenu(dp);
     const p = pendientesDe(estado, J);
     const n = p.aldeanosLibres.length + p.tropa.length;
-    q('[data-s="pend"]').textContent = n ? String(n) : '';
     const libres = vivo ? p.aldeanosLibres.length : p.aldeanosLibres.length + p.tropa.length; // los que de verdad no tienen tarea (los que trabajan, construyen o caminan no cuentan)
     const bl = q('.ci-libres'); bl.hidden = !(libres > 0 && miTurno() && !estado.ganador); bl.innerHTML = `<span class="ci-pie__i">&#9786; ${libres}</span><span>${vivo ? (libres > 1 ? 'Ociosos' : 'Ocioso') : 'Sin tarea'}</span>`;
-    q('.ci-terminar').classList.toggle('ci-terminar--hay', n > 0);
-    q('.ci-terminar').disabled = !miTurno();
-    q('.ci-terminar').hidden = vivo; q('.ci-reloj').hidden = !vivo;
+    q('.ci-reloj').hidden = !vivo;
     for (const b of el.querySelectorAll('.ci-reloj [data-v]')) b.classList.toggle('ci-reloj--on', b.dataset.v === reloj.vel);
     if (vivo && !estado.ganador) { // «Pausar al abrir menús»: con una tarjeta o el menú de obras abiertos el reloj se para (y sigue al cerrarlos)
       const menu = !!sel || !!modo || construirAbierto;
@@ -614,6 +610,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     dibujarHoja();
     pintarPastillas();
     const enPausa = vivo && reloj.vel === 'pausa' && !estado.ganador;
+    vista.fijarCorriendo(vivo && !enPausa && !estado.ganador && !reloj.bloqueado); // fase 21: con la partida en marcha se pinta en cada cuadro
     q('.ci-pausa').hidden = !enPausa; ajustarPausa(); el.dataset.pausa = enPausa ? '1' : '0';
     el.dataset.fase = estado.ganador ? 'fin' : (vivo || (estado.bandoActivo === J && !ocupado) ? 'turno' : 'maquina');
     el.dataset.reloj = vivo ? reloj.vel : '';
@@ -906,11 +903,13 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (!estado?.vivo || estado.ganador) return;
     const ms = msDeVel();
     let r;
+    const t0p = performance.now();
     try { r = avanzarPulso(estado, { ia: [estado.bandoMaquina] }); } catch (e) {
       console.error('Fallo en el reloj de la ciudad:', e);
       reloj.vel = 'pausa'; refrescar(); pista('Algo ha fallado y se ha puesto la partida en pausa.', 4000);
       return;
     }
+    (window.__costePulsos ??= []).push(+(performance.now() - t0p).toFixed(1)); if (window.__costePulsos.length > 600) window.__costePulsos.shift();
     vista.sincronizar(estado);
     mostrarPulso(r, ms);
     if (estado.vivo.pulso % TIEMPO_REAL.guardarCada === 0 && !estado.ganador) guardado.guardar(estado); // guardado automático cada pocos pulsos
@@ -923,7 +922,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   function latido() {
     const ahora = performance.now();
     const dt = ahora - reloj.ultimo; reloj.ultimo = ahora;
-    if (estado?.vivo && !el.hidden && !document.hidden) actualizarCuentas(); // las cuentas atrás bajan también con el reloj en pausa (se quedan quietas) o parado por un menú
+    if (estado?.vivo && !el.hidden && !document.hidden && ahora - reloj.cuentas >= 100) { reloj.cuentas = ahora; actualizarCuentas(); } // las cuentas atrás bajan también con el reloj en pausa (se quedan quietas) o parado por un menú
     if (!estado?.vivo || el.hidden || estado.ganador || reloj.vel === 'pausa' || reloj.bloqueado || !q('.ci-modal').hidden || document.hidden) return;
     reloj.acum += Math.min(dt, 120000);
     const { pulsos, resto } = pulsosQueToca(reloj.acum, msDeVel());
@@ -931,7 +930,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     for (let i = 0; i < pulsos && !estado.ganador && !reloj.bloqueado; i += 1) jugarPulso();
   }
   reloj.ultimo = performance.now();
-  const intervaloReloj = setInterval(latido, 100);
+  reloj.cuentas = 0;
+  const intervaloReloj = setInterval(latido, 20); // fase 21: cada 20 ms (antes 100): un pulso nunca llega más de 20 ms tarde y los deslizamientos encadenan sin parones a ×2 y ×3
   document.addEventListener('visibilitychange', () => { // al ocultar la pestaña la partida se pone en pausa y se guarda; al volver sigue en pausa
     if (document.hidden && estado?.vivo && !estado.ganador && !el.hidden) { reloj.vel = 'pausa'; reloj.pausaAuto = false; guardado.guardar(estado); refrescar(); }
     reloj.ultimo = performance.now(); reloj.acum = 0;
@@ -1000,7 +1000,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   const nombreCiv = (c) => `Ciudad ${c === 'japon' ? 'japonesa' : 'mexica'}`;
   let conNiebla = true; // la niebla está encendida salvo que la dirección lleve &niebla=0
   let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon y &rival=mexica|japon en la dirección
-  function partidaNueva(semilla, vivo = false) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo, civ: civElegida, rival: rivalElegida })); }
+  function partidaNueva(semilla) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo: true, civ: civElegida, rival: rivalElegida })); }
 
   // Pantalla para elegir civilización (y, si se quiere, la del rival) antes de empezar. `perdera`: avisa de que la partida en marcha se pierde.
   const elige = { civ: 'mexica', rival: 'misma', vivo: false, perdera: false, semilla: undefined };
@@ -1016,28 +1016,41 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       ${elige.perdera ? '<p><b>Se perderá la partida actual.</b></p>' : ''}
       <p>Tu civilización</p><div class="ci-modal__bot">${propias}</div>
       <p>Civilización del rival</p><div class="ci-modal__bot">${rivales}</div>
-      <p>Cómo se juega</p><div class="ci-modal__bot">${boton('elige-modo', 'turnos', 'Por turnos', !elige.vivo)}${boton('elige-modo', 'vivo', 'Tiempo real', elige.vivo)}</div>
       <div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="elige-empezar">${elige.perdera ? 'Empezar y perder la actual' : 'Empezar'}</button>${elige.perdera ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">No, seguir con la actual</button>' : ''}</div>`, { cerrable: !!elige.perdera });
   }
   function empezarElegida() {
     civElegida = elige.civ; rivalElegida = elige.rival === 'misma' ? null : elige.rival;
-    partidaNueva(elige.semilla, elige.vivo);
-    pista(elige.vivo ? 'Tiempo real: el reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.' : 'Toca a un obrero para empezar. «☰» explica cómo se juega.', 4200);
+    partidaNueva(elige.semilla);
+    pista('El reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.', 4200);
   }
 
-  function abrir({ semilla, niebla = true, vivo = false, civ = null, rival = null } = {}) {
+  // Portada: lo primero que se ve al abrir el juego sin más (sin &semilla ni &civ en la dirección). Continuar solo sale si hay una partida guardada que seguir.
+  let guardadaPortada = null, avisoAntigua = false;
+  function mostrarPortada() {
+    const g = guardadaPortada, d = g ? descripcionPartida(g) : null;
+    abrirModal(`<h2>Táctica</h2><p>Levanta tu ciudad y conquista en tiempo real.</p>
+      ${g ? `<p class="ci-nota">Partida empezada: ${nombreCiv(civDe(g, g.bandoJugador))}, ${Math.floor(g.vivo.pulso * segNormal / 60)} minutos. Seguirá en pausa.</p>` : ''}
+      ${avisoAntigua ? '<p class="ci-nota">Tu partida guardada era por turnos y ya no se puede continuar: la ciudad va siempre en tiempo real.</p>' : ''}
+      <div class="ci-modal__bot ci-modal__bot--col">${g ? '<button type="button" class="ci-btn" data-acc="continuar">Continuar</button>' : ''}<button type="button" class="ci-btn${g ? ' ci-btn--sec' : ''}" data-acc="nueva-confirmar">Partida nueva</button><button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda-portada">Cómo se juega</button></div>`, { cerrable: false });
+    void d;
+  }
+  function abrir({ semilla, niebla = true, civ = null, rival = null } = {}) {
     conNiebla = niebla;
     civElegida = CIVILIZACIONES[civ] ? civ : 'mexica'; rivalElegida = CIVILIZACIONES[rival] ? rival : null;
     el.hidden = false;
     vista.ajustar();
-    const guardada = guardado.leer();
+    let guardada = guardado.leer();
+    avisoAntigua = false;
+    if (guardada && !guardada.vivo) { guardado.borrar(); guardada = null; avisoAntigua = true; } // partida guardada por turnos: ya no se puede seguir (la ciudad solo va en tiempo real)
+    if (!semilla && !civ) { // sin nada en la dirección: portada
+      guardadaPortada = guardada && !guardada.ganador ? guardada : null;
+      if (guardadaPortada) { estado = guardadaPortada; J = estado.bandoJugador; reloj.vel = 'pausa'; refrescar(); }
+      mostrarPortada();
+      return;
+    }
     if (guardada && !guardada.ganador && !semilla && !(civ && civDe(guardada, guardada.bandoJugador) !== civElegida)) { // con &civ=otra se empieza una partida nueva
-      const d = descripcionPartida(guardada);
-      abrirModal(`<h2>${nombreCiv(civDe(guardada, guardada.bandoJugador))}</h2><p>Tienes una partida empezada: ${d.vivo ? `en tiempo real, ${Math.floor(guardada.vivo.pulso * segNormal / 60)} minutos` : `turno ${d.turno}, ${d.turnoDe}`}.${d.vivo ? ' Seguirá en pausa.' : ''}</p>
-        <div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="continuar">Continuar</button><button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva…</button><button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button></div>`, { cerrable: false });
-      estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; refrescar();
-    } else if (!civ && !semilla && !guardada) { abrirEleccion({ vivo }); // primera vez: se elige civilización (con &civ= en la dirección se salta)
-    } else { partidaNueva(semilla, vivo); pista(vivo ? 'Tiempo real: el reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.' : 'Toca a un obrero para empezar. «☰» explica cómo se juega.', 4200); }
+      estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; empezar(estado, { pausada: true });
+    } else { partidaNueva(semilla); pista('El reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.', 4200); }
   }
 
   // ---------------------------------------------------------------
@@ -1147,13 +1160,19 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   vista.alTocar(alTocarMapa);
   // Fase 16: arrastrar una unidad propia hasta una casilla da la misma orden que tocar la unidad y después la casilla (no se arrastra mientras se coloca un edificio o se traza un muro).
   const sePuedeArrastrar = (id) => !!estado && !ocupado && !estado.ganador && q('.ci-modal').hidden && estado.bandoActivo === J && !modo && unidadPorId(estado, id)?.bando === J;
+  let grupoArrastre = null; // el grupo que estaba elegido al empezar a arrastrar (la tarjeta se cierra, pero si arrastra a uno del grupo van todos)
   vista.alArrastrar((id, f, c) => {
+    const previo = grupoArrastre; grupoArrastre = null;
     if (!sePuedeArrastrar(id)) return;
     const x = unidadPorId(estado, id), otra = unidadEn(estado, f, c);
     if (!x || (otra && otra.bando === J) || (f === x.fila && c === x.columna)) return; // soltar sobre ella misma o sobre otra unidad tuya: nada
-    if (!(sel?.clase === 'unidad' && sel.miembros?.includes(id))) sel = { clase: 'unidad', id }; // si arrastra a uno del grupo elegido, va todo el grupo
+    sel = previo?.includes(id) ? { clase: 'unidad', id, miembros: previo } : { clase: 'unidad', id }; // si arrastra a uno del grupo elegido, va todo el grupo
     alTocarMapa(f, c);
-  }, sePuedeArrastrar);
+    const t = seleccionTrasGesto('arrastre-suelta', { sel, construirAbierto }); sel = t.sel; construirAbierto = t.construirAbierto; refrescar(); // fase 21: dar la orden arrastrando no abre la tarjeta ni el menú
+  }, sePuedeArrastrar, (id) => {
+    if (!sePuedeArrastrar(id)) return;
+    const t = seleccionTrasGesto('arrastre-empieza', { sel, construirAbierto }); grupoArrastre = t.grupo; sel = t.sel; construirAbierto = t.construirAbierto; refrescar();
+  });
 
   // ---------------------------------------------------------------
   // Botones (todos por delegación)
@@ -1208,6 +1227,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         break;
       }
       case 'cerrar-modal': cerrarModal(); break;
+      case 'ayuda-portada': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="portada">Volver</button></div>`); break;
+      case 'portada': mostrarPortada(); break;
       case 'ayuda': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">Entendido</button></div>`); break;
       case 'continuar': empezar(estado, { pausada: true }); break;
       case 'nueva': partidaNueva(); break;
@@ -1220,11 +1241,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'nueva-confirmar': abrirEleccion({ perdera: !!(estado && !estado.ganador), vivo: !!estado?.vivo, civ: estado ? civDe(estado, J) : 'mexica' }); break;
       case 'elige-civ': elige.civ = b.dataset.k; pintarEleccion(); break;
       case 'elige-rival': elige.rival = b.dataset.k; pintarEleccion(); break;
-      case 'elige-modo': elige.vivo = b.dataset.k === 'vivo'; pintarEleccion(); break;
-      case 'elige-empezar': empezarElegida(); break;
+            case 'elige-empezar': empezarElegida(); break;
       case 'salir': cerrarModal(); if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; alSalir(); break;
       case 'cerrar': sel = null; modo = null; construirAbierto = false; grupo = false; construirSinObrero = false; refrescar(); break;
-      case 'terminar': terminarTurno(); break;
       case 'rapido': vista.fijarVelocidad(5); b.textContent = 'Rápido'; break;
       case 'info': infoAbierta = !infoAbierta; refrescar(); break;
       case 'ir-edificio': { const e2 = edificioPorId(estado, b.dataset.id); if (e2) { sel = { clase: 'edificio', id: e2.id }; modo = null; refrescar(); vista.centrarEn(e2.fila, e2.columna); } break; }

@@ -145,8 +145,8 @@ const ZONA = {
 // Segunda corona de cada base (a unas 12 casillas hacia el centro): lo que hace falta para llegar a la 3.ª edad sin salir a buscarlo lejos.
 const CORONA = { yacimientos: [[10, 2]], cobre: [[12, -3]], manadas: [[9, 7, 'venado', 110]] };
 
-function intentoMapa(semilla, intento, nBases) {
-  const N = LADOS[nBases], D = distanciaMinBases(nBases);
+function intentoMapa(semilla, intento, nBases, lado = null) {
+  const N = lado ?? LADOS[nBases], D = lado ? Math.round(lado * 1.02) : distanciaMinBases(nBases); // `lado`: solo para generar el mapa de 50 de la fase 19 (pruebas de partidas guardadas viejas)
   const rnd = mulberry((semilla * 2654435761 + intento * 40503 + 12345) >>> 0);
   const ent = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const g = Array.from({ length: N }, () => new Array(N).fill('.'));
@@ -208,7 +208,7 @@ function intentoMapa(semilla, intento, nBases) {
   const zonas = [];
   const candidatos = [];
   for (let f = 7; f < N - 7; f += 1) for (let c = 7; c < N - 7; c += 1) if (lejos([f, c], 22) && parecida([f, c], 5)) candidatos.push([f, c]);
-  const nZonas = Math.max(2, nBases);
+  const nZonas = Math.max(2, Math.round(N * N / 1250 / 1.5)); // fase 21: más zonas de expansión cuanto más grande es el mapa (2 bandos: 4)
   for (let i = 0; i < nZonas; i += 1) {
     const ok = candidatos.filter((p) => zonas.every((z) => manh(p, z) >= 14));
     if (!ok.length) break;
@@ -266,11 +266,11 @@ export function caminoPorTierra(mapa, desde, hasta) {
   return hasta ? vistos[hasta[0] * m + hasta[1]] === 1 : vistos;
 }
 
-export function construirMapa(semilla = 1, nBases = 2) {
+export function construirMapa(semilla = 1, nBases = 2, lado = null) {
   if (!LADOS[nBases]) throw new Error(`Número de bases no válido: ${nBases}.`);
-  const N = LADOS[nBases];
+  const N = lado ?? LADOS[nBases];
   for (let intento = 0; intento < 200; intento += 1) {
-    const r = intentoMapa(semilla, intento, nBases);
+    const r = intentoMapa(semilla, intento, nBases, lado);
     if (!r) continue;
     const vistos = caminoPorTierra(r.mapa, r.inicio.salidas[0].principal);
     const alcanza = (f, c) => f >= 0 && c >= 0 && f < N && c < N && vistos[f * N + c];

@@ -15,12 +15,13 @@
 // ---------------------------------------------------------------
 // Fase 19: el mapa nuevo es CUADRADO (LADO × LADO) y las dos bases cambian de sitio con la semilla. Las partidas guardadas antes son verticales (60 × 32, `MAPA_VERTICAL`) y se cargan tal cual.
 // `FILAS` y `COLUMNAS` son las medidas del mapa de la partida que está en juego (enlaces vivos: quien las importa ve el valor actual). Las pone `fijarMapa` al crear o cargar una partida.
-export const LADO = 50;                  // 50 × 50 = 2500 casillas (el vertical tenía 60 × 32 = 1920); con 51 de distancia mínima entre bases queda margen para que las posiciones varíen
+export const LADO = 72;                  // 50 × 50 = 2500 casillas (el vertical tenía 60 × 32 = 1920); con 51 de distancia mínima entre bases queda margen para que las posiciones varíen
 export const MAPA_VERTICAL = { filas: 60, columnas: 32 };
 // Lado del mapa según los bandos (2, 3 o 4) y distancia mínima (casillas andando, en línea de Manhattan) entre cualquier pareja de bases. Con dos bandos son 46 y 51 (en el vertical eran 51).
-export const LADOS = { 2: LADO, 3: 56, 4: 64 };
+export const LADOS = { 2: LADO, 3: 80, 4: 88 }; // fase 21: mapa más grande (antes 50, 56 y 64): el rival ya no está a un paso
+export const LADOS_ANTIGUOS = [50, 56, 64]; // fase 21: los lados del mapa de la fase 19; las partidas guardadas con ellos siguen cargando
 export const MARGEN_BASE = 8; // una base no se coloca a menos de esto del borde
-export const distanciaMinBases = (n) => (n <= 2 ? 51 : Math.max(51 - 8 * (n - 2), Math.round(LADOS[n] * 0.68)));
+export const distanciaMinBases = (n) => Math.round(LADOS[n] * (n <= 2 ? 0.75 : n === 3 ? 0.7 : 0.65)); // fase 21: 54 con dos bandos (72), 56 con tres (80) y 57 con cuatro (88)
 export let FILAS = LADO;
 export let COLUMNAS = LADO;
 const oyentesMapa = [];

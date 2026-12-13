@@ -1,7 +1,7 @@
 {
   "name": "Táctica",
   "short_name": "Táctica",
-  "description": "Tácticas por turnos en cuadrícula: Roma contra los mexicas.",
+  "description": "Levanta tu ciudad y conquista en tiempo real.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
