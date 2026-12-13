@@ -21,7 +21,7 @@ import {
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_JAPON, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
-import { decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
+import { fotogramaDeAldeano, figuraAnimada, urlTiraAldeano, miradaDe, decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
 
 const TS = 112;              // tamaño de una casilla en la capa del suelo (píxeles)
@@ -49,6 +49,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   const transformados = new Set();       // edificios que en la celebración ya han pasado a su dibujo nuevo
   const saltos = new Map();              // id de edificio → { t0 } mientras da su saltito de cambio de edad
   const edadVista = {};                  // bando → edad que se dibuja (para cambiar el aspecto justo en la celebración)
+  const fases = new Map();               // fase 26: id → { f, c, d, dir } distancia recorrida y hacia dónde mira, para elegir el fotograma de andar
   const visual = new Map();              // id → { f, c, alfa } mientras se anima una unidad
   const deslizes = new Map();            // fase 12 (tiempo real): id → { pts: [[f, c]…], t0, dur }: la unidad se desliza de casilla en casilla durante todo el pulso
   const suaves = new Map();              // fase 12: clave → { desde, hasta, t0, dur }: valores (barras de obra, de entreno…) que avanzan suaves entre un pulso y el siguiente
@@ -500,6 +501,21 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     }
     return si;
   }
+  // Fase 26: la tira (andar o trabajar) de un campesino japonés. Se pide la primera vez que hace falta (solo si juega Japón); sin cargar, devuelve null y se pinta la figura fija.
+  function animacionDe(u, v, trabajando) {
+    const def = figuraDe(civDe(estado, u.bando), u.tipo, u.id);
+    if (!figuraAnimada(def)) return null;
+    let fa = fases.get(u.id);
+    if (v) { // andando: la distancia recorrida sale de lo que se ha movido desde el cuadro anterior (una resta y una raíz)
+      if (!fa) fa = { f: v.f, c: v.c, d: 0, dir: 1 }; else { fa.d += Math.hypot(v.f - fa.f, v.c - fa.c); fa.dir = miradaDe(v.c - fa.c, fa.dir); fa.f = v.f; fa.c = v.c; }
+      fases.set(u.id, fa);
+    } else if (fa) { fa.f = u.fila; fa.c = u.columna; }
+    const pedida = (anim) => { const url = urlTiraAldeano(def, anim); if (!figuras.has(url)) { figuras.set(url, null); cargarImagen(url).then((im) => { figuras.set(url, im); pedir(); }); } return figuras.get(url); };
+    const fr = fotogramaDeAldeano({ distancia: fa?.d ?? 0, moviendo: !!v, trabajando, tiempo, semilla: hash(u.fila, u.columna, 3) * 4, reducirMovimiento });
+    if (!fr) return null;
+    const im = pedida(fr.anim);
+    return im ? { im, i: fr.i, anim: fr.anim, dir: fa?.dir ?? 1 } : null;
+  }
   function dibujarUnidad(u, esMia, fantasma = false) {
     const v = visual.get(u.id);
     const f = v ? v.f : u.fila, c = v ? v.c : u.columna;
@@ -540,7 +556,12 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const fg = figura(u);
       if (fg?.m) {
         const k = Math.min(CAJA_FIGURA.ancho * s / fg.m.ancho, CAJA_FIGURA.alto * s / fg.m.alto);
-        pinta(fg.im, cx - fg.m.lado * k / 2, base - fg.m.altoImagen * k + s * 0.07 + bote, fg.m.lado * k, fg.m.altoImagen * k);
+        const an = !fantasma && !reducirMovimiento && esAldeano(u) ? animacionDe(u, v, recoge || (esMia && marcas.trabajo.get(u.id) === '⚒' && !v)) : null; // fase 26 (solo Japón)
+        if (an) {
+          const w = fg.m.lado * k, h = fg.m.altoImagen * k, x = cx - w / 2, y = base - h + s * 0.07 + (an.anim === 'andar' ? 0 : 0);
+          if (an.dir < 0) { ctx.save(); ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.drawImage(an.im, an.i * 128, 0, 128, 128, -w / 2, y, w, h); ctx.restore(); }
+          else ctx.drawImage(an.im, an.i * 128, 0, 128, 128, x, y, w, h);
+        } else pinta(fg.im, cx - fg.m.lado * k / 2, base - fg.m.altoImagen * k + s * 0.07 + bote, fg.m.lado * k, fg.m.altoImagen * k);
       } else { ctx.fillStyle = col.color; ctx.fillRect(cx - s * 0.2, base - s * 0.7, s * 0.4, s * 0.65); }
     }
     if (dxu) ctx.restore();

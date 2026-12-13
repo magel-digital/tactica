@@ -331,3 +331,24 @@ export function trozosQueToca(r, trozo, filas, cols) {
   for (let tf = Math.max(0, Math.floor(r.f0 / trozo)); tf <= tf1; tf += 1) for (let tc = Math.max(0, Math.floor(r.c0 / trozo)); tc <= tc1; tc += 1) res.push([tf, tc]);
   return res;
 }
+
+// ---------------------------------------------------------------
+// Fase 26: aldeanos japoneses animados (tiras de 4 fotogramas de 128 px: andar y trabajar). Solo elegir fotograma: nada de trabajo por cuadro más allá de una cuenta.
+// ---------------------------------------------------------------
+export const FOTOGRAMAS_ANIMACION = 4;
+export const FOTOGRAMAS_POR_CASILLA = 4; // un ciclo de andar (4 fotogramas = dos pasos) por casilla recorrida: el paso va con el avance y no patina
+export const MS_FOTOGRAMA_TRABAJO = 220; // cada fotograma de trabajar dura esto (un golpe de azada o de cosecha cada ~0,9 s)
+// Qué fotograma enseñar para un aldeano: { anim: 'andar' | 'trabajar', i } o null (= la figura fija de siempre: quieto, con «reducir movimiento» o con las tiras sin cargar).
+// distancia: casillas que lleva recorridas deslizándose; moviendo: se está deslizando ahora; trabajando: recoge, cultiva o construye; semilla: desfasa a cada aldeano para que no trabajen a la vez.
+export function fotogramaDeAldeano({ distancia = 0, moviendo = false, trabajando = false, tiempo = 0, semilla = 0, reducirMovimiento = false, andar = true, trabajar = true } = {}) {
+  if (reducirMovimiento) return null;
+  const n = FOTOGRAMAS_ANIMACION;
+  if (moviendo) return andar ? { anim: 'andar', i: ((Math.floor((Number.isFinite(distancia) ? distancia : 0) * FOTOGRAMAS_POR_CASILLA) % n) + n) % n } : null;
+  if (trabajando) return trabajar ? { anim: 'trabajar', i: ((Math.floor((Number(tiempo) || 0) / MS_FOTOGRAMA_TRABAJO) + Math.floor(Number(semilla) || 0)) % n + n) % n } : null;
+  return null;
+}
+// ¿Tiene tiras de animación esta figura? Solo los campesinos de Japón (la figura es ['japon-campesino' | 'japon-campesina', rango]).
+export const figuraAnimada = (def) => !!def && (def[0] === 'japon-campesino' || def[0] === 'japon-campesina');
+export const urlTiraAldeano = (def, anim) => `arte-comic/japon/figuras/${def[0]}-${anim}.png`;
+// Hacia dónde mira: +1 derecha, -1 izquierda (por lo que se movió en columnas); sin movimiento, como estaba.
+export const miradaDe = (dc, anterior = 1) => (dc < -1e-4 ? -1 : dc > 1e-4 ? 1 : anterior);
