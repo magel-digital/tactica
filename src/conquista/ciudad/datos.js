@@ -287,7 +287,7 @@ export const EDIFICIOS = {
   mercado:    { nombre: [null, null, 'Mercado', 'Gran mercado'], etiqueta: 'Mercado', coste: { madera: 80, piedra: 60 }, trabajo: 4, edad: 3, pv: [null, null, 50, 65], def: [null, null, 3, 4],
     cuenta: 'Cambia un recurso por otro: se entregan 20 y se reciben menos de otro. Sirve cuando se acaba la piedra o la caza.' },
   templo:     { nombre: [null, null, 'Templo menor', 'Templo del viento'], etiqueta: 'Templo menor', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
-    cuenta: 'Aquí un obrero se convierte en sacerdote. Cura despacio a tus unidades pegadas a él.' },
+    cuenta: 'Aquí un obrero se convierte en sacerdote. Cura despacio a tus unidades pegadas a él. Para curar: descansar dentro de la ciudad (solos y despacio, el doble pegados al edificio principal o a este) o llevar un sanador a la tropa.' },
   // Fase 14: edificios de entrega (solo en tiempo real: ahí los obreros llevan lo que recogen). Se construyen desde la 1.ª edad y, como la mina, se pueden plantar
   // lejos (en terreno explorado) porque su gracia es ponerlos junto al recurso. Qué acepta cada uno: ver ENTREGA.
   // Fase 16: la Casa de molienda (clave genérica `molino`; el nombre y el cultivo salen de CIVILIZACIONES, hoy solo la mexica). Desde la 2.ª edad, solo tiempo real.
@@ -376,7 +376,7 @@ export const UNIDADES = {
   },
   // El sacerdote no pelea (`noPelea`): cura a los que tiene cerca (ver CURA) y acompaña a la tropa. Se entrena en el templo menor.
   sacerdote: {
-    papel: { rol: 'Cura a los que tiene cerca', fuerte: 'mantiene vivos a tus soldados', debil: 'cualquier enemigo que lo alcance: no pelea' },
+    papel: { rol: 'Cura a los que tiene cerca (el triple a quien no pelea)', fuerte: 'mantiene vivos a tus soldados', debil: 'cualquier enemigo que lo alcance: no pelea' },
     nombre: 'Sacerdote', edad: 3, reglas: 'triario', recoge: {}, noPelea: true,
     arma: { categoria: 'lanza', nombre: 'Bastón de copal', facultad: null },
     stats: { pv: 14, fue: 1, def: 2, res: 3, vel: 4, mov: 4, alcance: 1 }, figura: ['sacerdote', 1],
@@ -531,7 +531,16 @@ export const MERCADO = { lote: 20, tasa: 0.7 };
 export const CURA = {
   sacerdote: { radio: 2, cadaPulsos: 6, pv: 1, pvTurno: 3 },
   templo: { radio: 1, cadaPulsos: 9, pv: 1, pvTurno: 2 },
+  reposo: 3, // v 13-21: el sanador cura x3 a quien no está peleando (sin dar ni recibir golpes hace DESCANSO.sinPelear pulsos)
 };
+// Reparar (v 13-21): un obrero pegado a un edificio propio terminado y dañado le devuelve `fraccion` de su vida máxima por pulso (2 obreros, el doble); si el edificio recibió un golpe
+// hace `golpeadoPulsos` pulsos o menos, a la mitad. Cuesta madera: reparar el 100 % cuesta `costeFraccion` del coste en madera del edificio (como mínimo `costeMinimo` madera si no lleva madera).
+export const REPARACION = { fraccion: 0.03, golpeadoPulsos: 6, golpeadoFactor: 0.5, costeFraccion: 0.3, costeMinimo: 8 };
+// Desmantelar (v 13-21): un edificio propio terminado se deshace y devuelve `fraccion` de lo que costó, por la fracción de vida que le queda.
+export const DESMANTELAR = { fraccion: 0.5 };
+// Descanso (v 13-21): una unidad herida que lleva `sinPelear` pulsos sin dar ni recibir golpes y está dentro de su ciudad (a `radioCiudad` casillas o menos de un edificio propio terminado)
+// recupera `fraccion` de su vida máxima cada `cadaPulsos` pulsos (mín. 1); pegada al edificio principal o al templo, `pegado` veces más. No se suma a las demás curas: manda la que más cure.
+export const DESCANSO = { sinPelear: 7, radioCiudad: 3, cadaPulsos: 7, fraccion: 0.1, pegado: 2 };
 // Calzadas: cerca de tus edificios terminados (a `radio` casillas o menos) todas tus unidades andan `masMov` casilla más cada vez.
 export const CALZADAS = { radio: 3, masMov: 1 };
 

@@ -10,7 +10,7 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REBROTE, ENTRENAMIENTO_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
@@ -169,22 +169,74 @@ export function aplicarCuras(estado, bando, vivo = !!estado.vivo) {
   if (!heridas.length) return 0;
   const sacerdotes = unidadesDe(estado, bando).filter((u) => UNIDADES[u.tipo].noPelea);
   const templos = edificiosDe(estado, bando, 'templo').filter((e) => e.terminado);
-  if (!sacerdotes.length && !templos.length) return 0;
+  const propios = vivo ? edificiosDe(estado, bando).filter((e) => e.terminado) : [];
+  const centros = vivo ? propios.filter((e) => e.tipo === 'principal' || e.tipo === 'templo') : [];
+  if (!sacerdotes.length && !templos.length && !propios.length) return 0;
   const mas = 1 + bonoDe(estado, bando, 'curaSacerdote');
   const toca = (c) => !vivo || estado.vivo.pulso % c.cadaPulsos === 0;
   let curadas = 0;
   for (const u of heridas) {
     let mejor = 0;
-    if (toca(CURA.sacerdote) && sacerdotes.some((s) => s !== u && distancia(s, u) <= CURA.sacerdote.radio)) mejor = vivo ? CURA.sacerdote.pv : CURA.sacerdote.pvTurno;
+    const reposo = vivo && !golpeadoHace(estado, u, DESCANSO.sinPelear); // v 13-21: quien no pelea se cura más rápido
+    if (toca(CURA.sacerdote) && sacerdotes.some((s) => s !== u && distancia(s, u) <= CURA.sacerdote.radio)) mejor = (vivo ? CURA.sacerdote.pv : CURA.sacerdote.pvTurno) * (reposo ? CURA.reposo : 1);
     if (toca(CURA.templo) && templos.some((t) => distancia(t, u) <= CURA.templo.radio)) mejor = Math.max(mejor, vivo ? CURA.templo.pv : CURA.templo.pvTurno);
+    // Descanso (v 13-21): dentro de la ciudad y sin pelear un rato, cura sola despacio (el doble pegada al edificio principal o al templo). Una sola fuente: la que más cure.
+    if (reposo && estado.vivo.pulso % DESCANSO.cadaPulsos === 0 && propios.some((e) => distancia(e, u) <= DESCANSO.radioCiudad)) {
+      const base = Math.max(1, Math.round(u.pvMax * DESCANSO.fraccion));
+      mejor = Math.max(mejor, base * (centros.some((e) => distancia(e, u) <= 1) ? DESCANSO.pegado : 1) / mas);
+    }
     const pv = Math.round(mejor * mas);
-    if (pv > 0) { u.pv = Math.min(u.pvMax, u.pv + pv); curadas += 1; }
+    if (pv > 0) { u.pv = Math.min(u.pvMax, u.pv + pv); curadas += 1; if (vivo) u.curadoEn = estado.vivo.pulso; }
   }
   return curadas;
 }
 
+// ¿Ha recibido un golpe (o ha dado uno) hace poco? `golpe` lo apunta el pulso al cerrarse (ver pulso.js).
+export const golpeadoHace = (estado, x, pulsos) => !!estado.vivo && x.golpe !== undefined && estado.vivo.pulso - x.golpe <= pulsos;
+// Coste total en madera de reparar un edificio del todo (un 30 % de lo que costó en madera; mínimo fijo si no llevaba madera).
+export const costeReparacionMadera = (estado, e) => Math.max(REPARACION.costeMinimo, Math.round((costeDeEdificio(estado, e.bando, e.tipo, !!e.sobreMuro).madera ?? 0) * REPARACION.costeFraccion));
+// Motivo por el que ese obrero no puede reparar ese edificio ahora (null si puede).
+export function motivoNoReparar(estado, u, e) {
+  if (!estado.vivo) return 'Reparar solo se puede con el reloj en marcha.';
+  if (!u || !esAldeano(u)) return 'Solo los obreros reparan.';
+  if (!e || e.bando !== u.bando) return 'Solo se reparan edificios propios.';
+  if (!e.terminado) return 'Una obra sin terminar no se repara: ayuda a construirla.';
+  if (e.pv >= e.pvMax) return 'Ese edificio está entero.';
+  if (recursosDe(estado, e.bando).madera < 1) return 'Falta madera para reparar.';
+  return null;
+}
+// Reparar: cada obrero con `repara` camina hasta quedar pegado y suma vida; la madera se gasta a medida que se repara (si falta, se para y avisa).
+function pasoDeReparacion(estado, bando, propias, lineas) {
+  const porEdificio = new Map();
+  for (const u of propias) {
+    if (!esAldeano(u) || !u.repara) continue;
+    const e = estado.edificios.find((x) => x.id === u.repara && x.bando === bando);
+    if (!e || !e.terminado || e.pv >= e.pvMax) { u.repara = null; continue; } // entero (o ya no existe): el obrero queda ocioso
+    if (distancia(u, e) !== 1) {
+      const paso = pasoHaciaMetas(estado, u, vecinos4(e.fila, e.columna));
+      if (paso) { u.fila = paso[0]; u.columna = paso[1]; u.movido = true; u.actuado = true; } else u.repara = null;
+      continue;
+    }
+    u.movido = true; u.actuado = true;
+    (porEdificio.get(e) ?? porEdificio.set(e, []).get(e)).push(u);
+  }
+  for (const [e, obreros] of porEdificio) {
+    const rec = recursosDe(estado, bando), total = costeReparacionMadera(estado, e);
+    const factor = golpeadoHace(estado, e, REPARACION.golpeadoPulsos) ? REPARACION.golpeadoFactor : 1;
+    let vida = obreros.length * REPARACION.fraccion * factor * e.pvMax; // vida que se recupera este pulso
+    e.reparaCosto = (e.reparaCosto ?? 0) + (vida / e.pvMax) * total;
+    const madera = Math.floor(e.reparaCosto + 1e-9);
+    if (madera > rec.madera) { for (const u of obreros) u.repara = null; e.reparaCosto = 0; lineas.push(`Falta madera: los obreros dejan de reparar ${EDIFICIOS[e.tipo].etiqueta.toLowerCase()}.`); continue; }
+    rec.madera -= madera; e.reparaCosto -= madera;
+    e.reparaVida = (e.reparaVida ?? 0) + vida;
+    const n = Math.floor(e.reparaVida + 1e-9);
+    if (n > 0) { e.pv = Math.min(e.pvMax, e.pv + n); e.reparaVida -= n; }
+    if (e.pv >= e.pvMax) { e.reparaVida = 0; e.reparaCosto = 0; for (const u of obreros) u.repara = null; lineas.push(`${EDIFICIOS[e.tipo].etiqueta} reparada.`); }
+  }
+}
+
 // Un aldeano «parado»: no recoge ni construye, o sea, espera órdenes.
-export const aldeanoLibre = (estado, u) => esAldeano(u) && !u.obra && !recursoQueRecoge(estado, u) && !(estado.vivo && u.campo && edificioPorId(estado, u.campo)); // el que espera junto a su corral no está ocioso
+export const aldeanoLibre = (estado, u) => esAldeano(u) && !u.obra && !u.repara && !recursoQueRecoge(estado, u) && !(estado.vivo && u.campo && edificioPorId(estado, u.campo)); // el que espera junto a su corral no está ocioso
 
 // ---------------------------------------------------------------
 // Caza controlada y puntos (para el final por turno límite)
@@ -501,6 +553,9 @@ export function iniciarTurno(estado, bando) {
   }
   for (const u of propias) if (u.obra && !estado.edificios.some((e) => e.id === u.obra && !e.terminado)) { u.obra = null; if (!siguienteObra(estado, u)) u.volverA = null; }
   for (const u of propias) if (!u.obra && u.cadena?.length && esAldeano(u)) siguienteObra(estado, u); // la obra que tenía se derribó: sigue con el próximo tramo
+
+  // 1c. Reparaciones (v 13-21, solo tiempo real): el obrero camina hasta quedar pegado al edificio dañado y le devuelve vida poco a poco, gastando madera.
+  if (vivo) pasoDeReparacion(estado, bando, propias, lineas);
 
   // 2. Recolección: cada unidad junto a una fuente produce sola. Las reservas se agotan (el bosque y la cantera vaciados pasan a llano; la pesca no se agota).
   const agotadas = [], sinReserva = [];

@@ -14,7 +14,7 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
+  ORDENES, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, esAtalaya,
@@ -22,7 +22,7 @@ import {
   esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, costeDeMejora, costeDeAvance, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
 import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
-import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, metasDe, rebrotar, faltaTexto, recursoQueRecoge } from './economia.js';
+import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
@@ -258,11 +258,13 @@ export function retirarUnidad(estado, u, sucesos) {
   sucesos.push({ tipo: 'cae', clase: 'unidad', id: u.id, nombre: nombreU(u), bando: u.bando, fila: u.fila, columna: u.columna });
 }
 
-function derribarEdificio(estado, e, sucesos) {
+// `desmontar` (v 13-21): lo desmonta su dueño (no lo derriba nadie): suceso propio, sin daño a quien estuviera dentro de una atalaya y sin dejar a nadie trabajando en él.
+function derribarEdificio(estado, e, sucesos, { desmontar = false } = {}) {
   const nombre = nombreEdificio(estado, e);
   estado.edificios = estado.edificios.filter((x) => x.id !== e.id);
-  sucesos.push({ tipo: 'cae', clase: 'edificio', id: e.id, nombre, bando: e.bando, fila: e.fila, columna: e.columna, edificio: e.tipo });
-  if (esAtalaya(e)) { // quien estaba dentro de una atalaya derribada cae al suelo con daño
+  sucesos.push({ tipo: desmontar ? 'desmantela' : 'cae', clase: 'edificio', id: e.id, nombre, bando: e.bando, fila: e.fila, columna: e.columna, edificio: e.tipo });
+  if (desmontar) for (const u of estado.unidades) { if (u.repara === e.id) u.repara = null; if (u.campo === e.id) u.campo = null; }
+  if (esAtalaya(e) && !desmontar) { // quien estaba dentro de una atalaya derribada cae al suelo con daño
     const dentro = unidadEn(estado, e.fila, e.columna);
     if (dentro) dentro.pv = Math.max(1, dentro.pv - DANO_AL_CAER_ATALAYA);
   }
@@ -350,7 +352,7 @@ function construir(estado, u, orden) {
   const e = nuevoEdificio(estado, tipo, u.bando, [orden.fila, orden.columna], { terminado: false });
   if (viejo && tipo === 'atalaya') e.sobreMuro = true;
   if (viejo && tipo === 'puerta') e.progreso = 0; // la torre sobre el muro sigue cerrando el paso, también a los tuyos
-  u.obra = e.id; if (u.cadena) u.cadena = null; u.actuado = true; u.movido = true;
+  u.obra = e.id; u.repara = null; if (u.cadena) u.cadena = null; u.actuado = true; u.movido = true;
   sucesos.push({ tipo: 'construir', unidad: u.id, bando: u.bando, edificio: e.id, clase: tipo, fila: e.fila, columna: e.columna, lejos: !!sitio.lejos });
   return sucesos;
 }
@@ -370,7 +372,7 @@ function ayudar(estado, u, orden) {
   recordarTarea(estado, u);
   if (estado.vivo) { u.destino = null; u.tarea = null; u.postura = null; }
   const sucesos = estado.vivo ? [] : (obra.desde ? moverA(estado, u, obra.desde[0], obra.desde[1]) : caminarHacia(estado, u, obra.edificio.fila, obra.edificio.columna));
-  u.obra = obra.edificio.id; if (u.cadena) u.cadena = null; u.actuado = true; u.movido = true;
+  u.obra = obra.edificio.id; u.repara = null; if (u.cadena) u.cadena = null; u.actuado = true; u.movido = true;
   sucesos.push({ tipo: 'ayudar', unidad: u.id, bando: u.bando, edificio: obra.edificio.id, lejos: !obra.desde });
   return sucesos;
 }
@@ -409,7 +411,7 @@ function entrenar(estado, orden) {
   const opcion = obrerosParaEntrenar(estado, e, orden.unidadTipo, true).find((o) => o.obrero.id === u.id);
   if (!opcion) falla('Esa unidad no puede ir a entrenar ahí.');
   if (estado.vivo && distancia(u, e) !== 1) { // tiempo real: camina sola hacia la casa y entra al llegar (paga entonces)
-    u.destino = { tipo: 'entrenar', edificio: e.id, unidadTipo: orden.unidadTipo, metas: [] }; u.tarea = null; u.postura = null; u.obra = null; if (u.cadena) u.cadena = null; u.volverA = null;
+    u.destino = { tipo: 'entrenar', edificio: e.id, unidadTipo: orden.unidadTipo, metas: [] }; u.tarea = null; u.postura = null; u.obra = null; u.repara = null; if (u.cadena) u.cadena = null; u.volverA = null;
     return [{ tipo: 'destino', unidad: u.id, bando: u.bando }];
   }
   if (opcion.lejos) { // está lejos: camina sola cada turno y entra al llegar (paga entonces)
@@ -442,7 +444,7 @@ function ir(estado, u, orden) {
     u.campo = campoNuevo;
   }
   const { coste } = alcanzables(estado, u);
-  u.volverA = null;
+  u.volverA = null; u.repara = null;
   recordarReunion(estado, u, orden.fila, orden.columna, orden);
   if (estado.vivo) { // tiempo real: solo se fija el destino; el paso lo da el pulso siguiente (para los dos bandos a la vez)
     if (metas.some(([f, c]) => f === u.fila && c === u.columna)) { u.destino = null; u.tarea = null; u.postura = null; return [{ tipo: 'destino', unidad: u.id, bando: u.bando }]; }
@@ -691,6 +693,48 @@ function rendirse(estado) {
   return [{ tipo: 'fin-de-partida', motivo: 'rendicion', bando: estado.bandoActivo }];
 }
 
+// Reparar (v 13-21, tiempo real): el obrero va hasta el edificio propio dañado y lo repara poco a poco (ver pasoDeReparacion en economia.js).
+function reparar(estado, u, orden) {
+  const e = edificioPorId(estado, orden.edificio);
+  const motivo = motivoNoReparar(estado, u, e);
+  if (motivo) falla(motivo);
+  if (distancia(u, e) !== 1 && !pasoHaciaMetas(estado, u, vecinos4(e.fila, e.columna))) falla('No hay camino hasta ese edificio.');
+  u.repara = e.id; u.destino = null; u.tarea = null; u.postura = null; u.campo = null; u.obra = null; u.volverA = null; if (u.cadena) u.cadena = null;
+  return [{ tipo: 'destino', unidad: u.id, bando: u.bando }];
+}
+
+// Desmantelar (v 13-21): lo que devuelve un edificio propio terminado: la mitad de lo que costó, por la fracción de vida que le queda (cada recurso, hacia abajo).
+export function devolucionDeDesmantelar(estado, e) {
+  const salida = {};
+  for (const [r, n] of Object.entries(costeDeEdificio(estado, e.bando, e.tipo, !!e.sobreMuro))) { const v = Math.floor(n * DESMANTELAR.fraccion * Math.max(0, e.pv) / e.pvMax + 1e-9); if (v > 0) salida[r] = v; }
+  return salida;
+}
+export function motivoNoDesmantelar(estado, bando, e) {
+  if (!e || e.bando !== bando) return 'Solo puedes desmantelar edificios tuyos.';
+  if (!e.terminado) return 'Una obra sin terminar se cancela, no se desmantela.';
+  if (e.tipo === 'principal') return 'El edificio principal no se puede desmantelar.';
+  if (e.tipo === 'maravilla') return 'La Maravilla no se puede desmantelar.';
+  if (golpeadoHace(estado, e, REPARACION.golpeadoPulsos)) return 'Lo están golpeando: no se puede desmantelar ahora.';
+  return null;
+}
+function desmantelar(estado, orden) {
+  if (estado.ganador) falla('La partida ya ha terminado.');
+  const e = edificioPorId(estado, orden.edificio);
+  const motivo = motivoNoDesmantelar(estado, estado.bandoActivo, e);
+  if (motivo) falla(motivo);
+  const rec = recursosDe(estado, e.bando), devuelve = devolucionDeDesmantelar(estado, e);
+  const sueltos = []; // lo que estaba en cola o entrenando se cancela como una cancelación de hoy: vuelve lo pagado y el obrero sale
+  for (const it of e.cola ?? []) { for (const [r, n] of Object.entries(costeDeEntrenar(it.tipo, it.de !== 'aldeano'))) rec[r] += n; sueltos.push(it.de ?? 'aldeano'); }
+  if (e.entrena) { for (const [r, n] of Object.entries(costeDeEntrenar(e.entrena.tipo, e.entrena.de !== 'aldeano'))) rec[r] += n; sueltos.push(e.entrena.de ?? 'aldeano'); }
+  if (e.produccion) for (const [r, n] of Object.entries(UNIDADES[e.produccion.tipo].coste)) rec[r] += n;
+  for (const [r, n] of Object.entries(devuelve)) rec[r] += n;
+  const sucesos = [];
+  derribarEdificio(estado, e, sucesos, { desmontar: true });
+  for (const de of sueltos) { const sitio = casillaLibreCerca(estado, e); if (sitio) { const o = crearUnidad(estado, de, e.bando, sitio); o.movido = true; o.actuado = true; } }
+  sucesos[0].devuelve = devuelve;
+  return sucesos;
+}
+
 function cancelar(estado, orden) {
   const e = edificioPorId(estado, orden.edificio);
   if (!e || e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
@@ -872,6 +916,8 @@ function aplicarOrden(estado, orden) {
     case 'muro': return aplicarMuro(estado, orden, orden.unidad ? propia(estado, orden.unidad) : null, falla); // fase 15: muro seguido
     case 'reclutar': return reclutar(estado, orden);
     case 'cancelar': return cancelar(estado, orden);
+    case 'reparar': return reparar(estado, propia(estado, orden.unidad), orden); // v 13-21
+    case 'desmantelar': return desmantelar(estado, orden); // v 13-21
     case 'entrenar': return entrenar(estado, orden);
     case 'ir': return ir(estado, propia(estado, orden.unidad), orden);
     case 'reunion': return fijarReunion(estado, orden);
@@ -895,7 +941,7 @@ export function pendientesDe(estado, bando) {
   const aldeanosLibres = [], tropa = [], edificios = [];
   for (const u of unidadesDe(estado, bando)) {
     if (u.actuado || u.movido || u.destino || u.postura) continue;
-    if (esAldeano(u)) { if (!u.obra && !trabajaDondeEsta(estado, u)) aldeanosLibres.push(u); } else tropa.push(u);
+    if (esAldeano(u)) { if (!u.obra && !u.repara && !trabajaDondeEsta(estado, u)) aldeanosLibres.push(u); } else tropa.push(u);
   }
   for (const e of edificiosDe(estado, bando)) {
     if (!e.terminado || e.produccion || e.repetir || e.entrena) continue;

@@ -89,6 +89,11 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
   for (const b of orden) { if (estado.ganador) break; estado.bandoActivo = b; pasoDeSoldados(estado, b, intentos, sucesos, lineas); }
   if (!estado.ganador) sucesos.push(...resolverGolpes(estado, intentos, primero));
 
+  // 4b. v 13-21: se apunta quién ha dado o recibido golpes en este pulso (`golpe` = nº de pulso): sirve para no curar ni reparar a medias en pleno combate. Se nota por la vida que baja.
+  for (const x of estado.unidades) { if (x.pvVisto !== undefined && x.pv < x.pvVisto) x.golpe = v.pulso; x.pvVisto = x.pv; }
+  for (const x of estado.edificios) { if (x.pvVisto !== undefined && x.pv < x.pvVisto) x.golpe = v.pulso; x.pvVisto = x.pv; }
+  for (const s of sucesos) if (s.tipo === 'ataque') { const a = unidadPorId(estado, s.atacante); if (a) a.golpe = v.pulso; }
+
   // 5. Cierre del pulso.
   for (const u of estado.unidades) { u.movido = false; u.actuado = false; u.casillasMovidas = 0; u.origen = null; }
   estado.bandoActivo = estado.bandoJugador;

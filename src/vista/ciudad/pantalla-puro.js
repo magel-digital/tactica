@@ -169,7 +169,7 @@ export function lineaQueDa(estado, e, porMinuto = null) {
 const turnosTxt = (n) => `${n} turno${n === 1 ? '' : 's'}`;
 // Lista de acciones de la tarjeta de un edificio TUYO y terminado. Cada una: { acc, datos, titulo, sub, motivo, icono: {tipo:'glifo'|'tropa'|'edificio', valor}, info, grupo: 'principal'|'mas' }.
 // Máximo 4 principales (botones grandes); lo demás (mejoras, cancelar) va en «más». `activo`: se pueden dar órdenes ahora.
-export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
+export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesmantelar = null } = {}) {
   const out = [];
   if (!e.terminado || e.bando !== J || !activo) return out;
   const edad = R.edadDe(estado, J);
@@ -219,6 +219,18 @@ export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
     if (j.mejoras.includes(id)) continue;
     const cerrada = m.edad > edad;
     M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${cerrada ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
+  }
+  // v 13-21: reparar (solo con el reloj en marcha; manda al obrero más cercano) y desmantelar (dos toques: el primero enseña lo que se recupera).
+  if (estado.vivo && e.pv < e.pvMax) {
+    const obreros = R.unidadesDe(estado, J).filter(R.esAldeano).sort((a, b) => R.distancia(a, e) - R.distancia(b, e));
+    const mot = obreros.length ? R.motivoNoReparar(estado, obreros[0], e) : 'No tienes obreros.';
+    M({ acc: 'reparar', datos: {}, titulo: 'Reparar', sub: `${R.costeReparacionMadera(estado, e)} madera si es entero · lo hace el obrero más cercano`, motivo: mot ?? '', icono: { tipo: 'glifo', valor: '🔧' }, info: 'Un obrero camina hasta el edificio y le devuelve vida poco a poco, gastando madera. Más obreros, más rápido; si lo golpean, va más lento.' });
+  }
+  if (e.tipo !== 'principal') {
+    const dev = R.costeTexto(R.devolucionDeDesmantelar(estado, e)) || 'nada';
+    const mot = R.motivoNoDesmantelar(estado, J, e) ?? '';
+    const seguro = confirmaDesmantelar === e.id && !mot;
+    M({ acc: 'desmantelar', datos: {}, titulo: seguro ? '¿Seguro?' : 'Desmantelar', sub: seguro ? `Recuperas ${dev}. Toca otra vez para hacerlo` : `Recuperas ${dev}`, motivo: mot, icono: { tipo: 'glifo', valor: '⛏' }, info: 'Deshace el edificio y devuelve la mitad de lo que costó (menos si está dañado).' });
   }
   // Como mucho 4 grandes: si hubiera más, las últimas pasan a «más».
   let n = 0;

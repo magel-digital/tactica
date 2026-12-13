@@ -11,7 +11,7 @@
 // Fase 15: la máquina sube a la 3.ª edad cuando puede (con al menos 4 soldados), mete algún guerrero águila entre la tropa de cuerpo y compra calzadas, armadura de algodón y flechas de fuego.
 // Fase 13: la máquina entrena tropa antes que obras en la 2.ª edad, manda a su obrero más cercano a la casa si andan lejos y usa el corral de fieras.
 
-import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO, alCambiarMapa } from './datos.js';
+import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO, REPARACION, alCambiarMapa } from './datos.js';
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   unidadesDe, edificiosDe, principal, otroBando, rivalConocido, edificiosRivalesConocidos, esAldeano, esSoldado, esAtalaya, distancia, alcanzables, unidadEn, edificioEn, vecinos4,
@@ -20,7 +20,7 @@ import {
 } from './estado.js';
 import { aplicar, sitiosDeObra, motivoNoConstruir, motivoNoAvanzar, motivoNoInvestigar, objetivosDe, obrasParaAyudar } from './acciones.js';
 import { preverAtaque } from './combate.js';
-import { motivoNoReclutar, recursoQueRecoge, tieneMina, motivoNoEntrenar, obrerosParaEntrenar, ingresosPorTurno } from './economia.js';
+import { motivoNoReclutar, recursoQueRecoge, tieneMina, motivoNoEntrenar, obrerosParaEntrenar, ingresosPorTurno, golpeadoHace } from './economia.js';
 
 // ---------------------------------------------------------------
 // Personalidad de cada máquina (sale de la semilla de la partida; varía un poco entre partidas)
@@ -281,6 +281,15 @@ function decidirEconomia(estado, bando) {
   };
   // 2 bis. En la 2.ª edad, con pocos soldados y recursos de sobra, primero la tropa (las obras pueden esperar un par de decisiones).
   if (edad >= 2 && soldados.length < 6 && !prep) { const t0 = ordenDeTropa(); if (t0) return t0; }
+
+  // 2 ter. Reparar (v 13-21, solo con nivel fácil o normal explícito: sin nivel o en difícil la máquina es la de siempre): un obrero al edificio más dañado cuando no la atacan.
+  if (estado.vivo && (estado.dificultad === 'facil' || estado.dificultad === 'normal') && !peligro && rec.madera >= 20 && !aldeanos.some((u) => u.repara)) {
+    const dañado = edificiosDe(estado, bando).filter((e) => e.terminado && e.pv < e.pvMax * 0.7 && !golpeadoHace(estado, e, REPARACION.golpeadoPulsos)).sort((a, b) => a.pv / a.pvMax - b.pv / b.pvMax)[0];
+    if (dañado && aldeanos.length > minimoObreros) {
+      const o = aldeanos.filter((u) => !u.obra && !u.actuado).sort((a, b) => distancia(a, dañado) - distancia(b, dañado))[0];
+      if (o) return { tipo: 'reparar', unidad: o.id, edificio: dañado.id };
+    }
+  }
 
   // 3. Construir: casa si se acaba la población; casa de guerreros pronto; una milpa; atalaya en la 2.ª edad.
   const obras = edificiosDe(estado, bando).filter((e) => !e.terminado);
