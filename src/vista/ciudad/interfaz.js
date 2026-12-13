@@ -24,6 +24,7 @@ import {
 import { crearMapaVista } from './mapa-vista.js';
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
+import { arbolHtml, irAEdadActual } from './arbol-vista.js';
 import { crearMinimapa } from './minimapa.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { urlFigura } from '../arte.js';
@@ -1064,6 +1065,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         ${estado?.vivo ? '' : `<button type="button" class="ci-btn ci-btn--sec" data-acc="ritmo">Velocidad: ${ritmo === 'normal' ? '<b>normal</b> · rápida' : 'normal · <b>rápida</b>'}</button>`}
         ${estado?.vivo ? `<button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="menus">Pausar al abrir menús: <b>${opcPausarMenus ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="camara">Saltar la cámara si te atacan: <b>${opcSaltoCamara ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="alerta">Pausar al tocar el aviso de ataque: <b>${opcPausarAlerta ? 'sí' : 'no'}</b></button>` : ''}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda">Cómo se juega</button>
+        ${estado ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="arbol">Árbol de la civilización</button>' : ''}
         ${guiaOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="mostrar-meta">Ver el siguiente objetivo</button>' : ''}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="rendirse-confirmar">Rendirme</button>
@@ -1335,6 +1337,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'ayuda-portada': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="portada">Volver</button></div>`); break;
       case 'portada': mostrarPortada(); break;
       case 'actualizar': if (estado?.vivo && !estado.ganador) guardado.guardar(estado); location.reload(); break;
+      case 'arbol': abrirModal(`${arbolHtml(estado, J)}<div class="ci-modal__bot"><button type="button" class="ci-btn ci-arbol__cerrar" data-acc="cerrar-modal">Cerrar</button></div>`); irAEdadActual(q('.ci-modal')); break;
       case 'ayuda': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">Entendido</button></div>`); break;
       case 'continuar': empezar(estado, { pausada: true }); break;
       case 'nueva': partidaNueva(); break;

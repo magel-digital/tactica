@@ -226,11 +226,13 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   }
   if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   const j = estado.jugadores[J];
+  const hechas = []; // v 13-26: las ya compradas siguen a la vista, al final, apagadas y marcadas con ✓
   for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo || x.tambienEn?.includes(e.tipo))) {
-    if (j.mejoras.includes(id)) continue;
+    if (j.mejoras.includes(id)) { hechas.push([id, m]); continue; }
     const antes = m.requiere && !j.mejoras.includes(m.requiere) ? MEJORAS[m.requiere].nombre : null, cerrada = m.edad > edad || !!antes;
     M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${antes ? `Antes: ${antes} · ` : m.edad > edad ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}<br><span class="ci-mtxt">${m.texto}</span>`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
   }
+  for (const [id, m] of hechas) M({ acc: 'investigar', datos: { m: id }, titulo: `✓ ${m.nombre}`, sub: `<span class="ci-mtxt">${m.texto}</span>`, motivo: 'Ya la tienes.', icono: { tipo: 'glifo', valor: '✓' }, info: m.texto });
   // v 13-21: reparar (solo con el reloj en marcha; manda al obrero más cercano) y desmantelar (dos toques: el primero enseña lo que se recupera).
   if (estado.vivo && e.pv < e.pvMax) {
     const obreros = R.unidadesDe(estado, J).filter(R.esAldeano).sort((a, b) => R.distancia(a, e) - R.distancia(b, e));

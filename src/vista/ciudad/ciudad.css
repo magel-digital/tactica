@@ -258,3 +258,28 @@
 @media (max-width: 520px) { .ci-dioses { gap: 8px; } .ci-dios span { font-size: 0.72rem; } .ci-dios img { max-height: 40vh; } }
 
 .ci-btn .ci-mtxt { display: block; font-size: 0.6rem; line-height: 1.1; opacity: 0.9; margin-top: 2px; }
+
+/* Árbol de la civilización (ventana de solo lectura): un bloque por edad, con edificios, tropas, mejoras y los dos dioses. */
+.ci-modal__caja:has(.ci-arbol) { max-width: 440px; max-height: 94vh; padding-bottom: 0; overscroll-behavior: contain; }
+.ci-arbol h2 { margin: 0 0 4px; }
+.ci-arbol__intro { color: #d9c9a8; }
+.ci-arbol__edad { margin: 10px 0 14px; padding: 8px 10px 4px; border-radius: 12px; border: 1px solid rgba(214,170,100,0.35); background: rgba(255,255,255,0.03); }
+.ci-arbol__edad--actual { border: 2px solid #f0c45a; background: rgba(240,196,90,0.1); }
+.ci-arbol__edad h3 { margin: 0 0 4px; font-size: 1.05rem; color: #ffe08a; }
+.ci-arbol__edad h3 small { color: #f0c45a; font-weight: normal; font-size: 0.75rem; }
+.ci-arbol__grupo { margin: 10px 0 4px; font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; color: #c9b48a; }
+.ci-arbol__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ci-arbol__el { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; background: rgba(0,0,0,0.25); }
+.ci-arbol__el--hecho { border-left: 3px solid #7fcf7f; }
+.ci-arbol__el--bloqueado { opacity: 0.55; filter: grayscale(0.8); }
+.ci-arbol__ico { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; }
+.ci-arbol__txt { flex: 1 1 auto; min-width: 0; }
+.ci-arbol__nom { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 0.92rem; }
+.ci-arbol__marca { color: #7fcf7f; }
+.ci-arbol__el--bloqueado .ci-arbol__marca { color: inherit; }
+.ci-arbol__coste { margin-left: auto; font-size: 0.75rem; color: #e3d3b3; }
+.ci-arbol__que { font-size: 0.8rem; line-height: 1.35; color: #e8dcc4; margin-top: 2px; overflow-wrap: anywhere; }
+.ci-arbol__motivo { font-size: 0.78rem; color: #f0c45a; margin-top: 2px; }
+.ci-arbol__nota { font-size: 0.75rem; color: #c9b48a; margin: 4px 0 6px; }
+.ci-arbol + .ci-modal__bot { position: sticky; bottom: 0; margin: 0 -16px; padding: 10px 16px 12px; background: rgba(30,18,12,0.98); }
+.ci-arbol__cerrar { min-height: 52px; font-size: 1.05rem; }

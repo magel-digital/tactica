@@ -592,7 +592,7 @@ export const MEJORAS = {
   // para ir más deprisa hacia las edades altas. Claves nuevas de `bonoDe`: recogidaCantera (piedra), recogidaMineral (mineral de las minas), recogidaComida (recolección, caza y pesca),
   // comidaMilpaPct (fracción más de comida por campo) y molienda (puntos más sobre el extra de la casa de molienda).
   sierra1:       { nombre: 'Sierra de cuerda', en: 'lenera', edad: 1, coste: { madera: 45, piedra: 10 }, turnos: 2, efecto: { recogidaBosque: 0.25 }, texto: 'Un 25 % más de madera de los bosques.' },
-  sierra2:       { nombre: 'Sierra de obsidiana', en: 'lenera', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaBosque: 0.25 }, texto: 'Otro 25 % más de madera de los bosques.' },
+  sierra2:       { nombre: 'Sierra de obsidiana', en: 'lenera', edad: 2, requiere: 'sierra1', coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaBosque: 0.25 }, texto: 'Otro 25 % más de madera de los bosques.' },
   cincel1:       { nombre: 'Cinceles de pedernal', en: 'canteria', edad: 1, coste: { madera: 50, comida: 20 }, turnos: 2, efecto: { recogidaCantera: 0.25 }, texto: 'Un 25 % más de piedra de las canteras.' },
   cincel2:       { nombre: 'Cinceles de cobre', en: 'canteria', edad: 2, requiere: 'cincel1', coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaCantera: 0.25 }, texto: 'Otro 25 % más de piedra de las canteras.' },
   picos1:        { nombre: 'Picos de asta', en: 'mina', edad: 1, coste: { madera: 50, piedra: 20 }, turnos: 2, efecto: { recogidaMineral: 0.25 }, texto: 'Un 25 % más de mineral de las minas.' },

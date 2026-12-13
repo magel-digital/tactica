@@ -473,6 +473,15 @@ function mandarAlPuntoDeReunion(estado, u, lineas) {
   const nodo = nodoEn(estado, r.fila, r.columna);
   if (nodo && nodo.cantidad > 0 && buscarSiguienteReserva(estado, u, nodo.fuente, [])) return; // el más cercano a su salida, del mismo tipo
   if (!nodo && r.fijada && pisableMeta(estado, r.fila, r.columna)) { u.destino = { tipo: 'ir', fila: r.fila, columna: r.columna, metas: metasDe(estado, r.fila, r.columna) }; return; }
+  if (!nodo && r.fijada) { // v 13-26: punto sobre agua, roca o un edificio: va a la casilla libre más cercana a él
+    let mejor = null;
+    for (let f = r.fila - 6; f <= r.fila + 6; f += 1) for (let c = r.columna - 6; c <= r.columna + 6; c += 1) {
+      if (!pisableMeta(estado, f, c) || unidadEn(estado, f, c)) continue;
+      const d = Math.abs(f - r.fila) + Math.abs(c - r.columna);
+      if (!mejor || d < mejor.d) mejor = { d, f, c };
+    }
+    if (mejor) { u.destino = { tipo: 'ir', fila: mejor.f, columna: mejor.c, metas: [[mejor.f, mejor.c]] }; return; }
+  }
   lineas.push('El punto de reunión ya no tiene reserva: el obrero nuevo sale libre.');
 }
 
