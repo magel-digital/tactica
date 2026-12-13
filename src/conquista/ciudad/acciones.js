@@ -841,6 +841,7 @@ export function motivoNoInvestigar(estado, e, id) {
   if (estado.edificios.some((x) => x.bando === e.bando && x.investiga?.id === id)) return 'Ya se está investigando.';
   if (e.investiga) return `Este edificio ya investiga «${MEJORAS[e.investiga.id].nombre}».`;
   if (m.edad > j.edad) return `Hace falta la ${EDADES[m.edad - 1]}.`;
+  if (m.requiere && !j.mejoras.includes(m.requiere)) return `Antes: ${MEJORAS[m.requiere].nombre}.`; // v 13-24: la básica va primero
   if (!puedePagar(estado, e.bando, costeDeMejora(estado, e.bando, id))) return faltaTexto(estado, e.bando, costeDeMejora(estado, e.bando, id));
   return null;
 }

@@ -222,8 +222,8 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   const j = estado.jugadores[J];
   for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo)) {
     if (j.mejoras.includes(id)) continue;
-    const cerrada = m.edad > edad;
-    M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${cerrada ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
+    const antes = m.requiere && !j.mejoras.includes(m.requiere) ? MEJORAS[m.requiere].nombre : null, cerrada = m.edad > edad || !!antes;
+    M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${antes ? `Antes: ${antes} · ` : m.edad > edad ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}<br><span class="ci-mtxt">${m.texto}</span>`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
   }
   // v 13-21: reparar (solo con el reloj en marcha; manda al obrero más cercano) y desmantelar (dos toques: el primero enseña lo que se recupera).
   if (estado.vivo && e.pv < e.pvMax) {

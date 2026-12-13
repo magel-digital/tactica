@@ -555,6 +555,7 @@ export const CALZADAS = { radio: 3, masMov: 1 };
 // ---------------------------------------------------------------
 // Mejoras de edificios (fase 9): decisiones de en qué gastar. Cada una se compra UNA vez, en un edificio de su tipo (`en`) terminado, cuesta recursos y
 // tarda `turnos` (el edificio queda ocupado investigando; las demás cosas no se paran). Las de edad 2 salen con candado hasta entonces.
+// requiere (v 13-24): id de otra mejora que hay que tener antes (la básica antes de la avanzada; vale aunque estén en edificios distintos).
 // efecto: claves que suma `bonoDe()` (economia/estado): recogida (fracción de más para todo lo que recogen los obreros), recogidaBosque (fracción extra solo en el bosque),
 // comidaMilpa y comidaCorral (comida fija más por campo y por corral), defensaCuerpo y fuerzaCuerpo (soldados cuerpo a cuerpo), alcanceDist y fuerzaDist (tiradores),
 // pvMuro (fracción más de vida de las empalizadas), vistaAtalaya y alcanceAtalaya (casillas más).
@@ -562,12 +563,12 @@ export const CALZADAS = { radio: 3, masMov: 1 };
 export const MEJORAS = {
   cestos:        { nombre: 'Cestos grandes', en: 'principal', edad: 1, coste: { madera: 50, comida: 40 }, turnos: 2, efecto: { recogida: 0.2 }, texto: 'Los obreros recogen un 20 % más de todo.' },
   hachas:        { nombre: 'Hachas de piedra pulida', en: 'principal', edad: 1, coste: { madera: 40, piedra: 20 }, turnos: 2, efecto: { recogidaBosque: 0.3 }, texto: 'Un 30 % más de madera de los bosques.' },
-  acequias:      { nombre: 'Acequias', en: 'milpa', edad: 1, coste: { madera: 50, piedra: 10 }, turnos: 2, efecto: { comidaMilpa: 3 }, texto: 'Cada campo da 3 de comida más por turno.' },
-  cria:          { nombre: 'Cría selecta', en: 'corral', edad: 1, coste: { madera: 40, comida: 30 }, turnos: 2, efecto: { comidaCorral: 2 }, texto: 'Cada corral da 2 de comida más por turno.' },
+  acequias:      { nombre: 'Acequias', en: 'milpa', edad: 1, coste: { madera: 50, piedra: 10 }, turnos: 2, efecto: { comidaMilpa: 3 }, texto: 'Cada campo da 3 de comida más.' },
+  cria:          { nombre: 'Cría selecta', en: 'corral', edad: 1, coste: { madera: 40, comida: 30 }, turnos: 2, efecto: { comidaCorral: 2 }, texto: 'Cada corral da 2 de comida más.' },
   escudos:       { nombre: 'Escudos de caña', en: 'guerreros', edad: 1, coste: { madera: 40, piedra: 15 }, turnos: 2, efecto: { defensaCuerpo: 1 }, texto: 'Los guerreros reciben menos daño (+1 de defensa).' },
-  filo:          { nombre: 'Filo de obsidiana', en: 'guerreros', edad: 2, coste: { madera: 30, piedra: 20, mineral: 30 }, turnos: 3, efecto: { fuerzaCuerpo: 1 }, texto: 'Los guerreros pegan más fuerte (+1 de fuerza).' },
+  filo:          { nombre: 'Filo de obsidiana', en: 'guerreros', edad: 2, requiere: 'escudos', coste: { madera: 30, piedra: 20, mineral: 30 }, turnos: 3, efecto: { fuerzaCuerpo: 1 }, texto: 'Los guerreros pegan más fuerte (+1 de fuerza).' },
   emplumados:    { nombre: 'Dardos emplumados', en: 'puesto', edad: 1, coste: { madera: 40, comida: 30 }, turnos: 2, efecto: { alcanceDist: 1 }, texto: 'Cazadores y lanzadores disparan una casilla más lejos.' },
-  lanzadardos:   { nombre: 'Lanzadardos largo', en: 'dardos', edad: 2, coste: { madera: 30, mineral: 25 }, turnos: 3, efecto: { fuerzaDist: 2 }, texto: 'Cazadores y lanzadores hacen más daño (+2 de fuerza).' },
+  lanzadardos:   { nombre: 'Lanzadardos largo', en: 'dardos', edad: 2, requiere: 'emplumados', coste: { madera: 30, mineral: 25 }, turnos: 3, efecto: { fuerzaDist: 2 }, texto: 'Cazadores y lanzadores hacen más daño (+2 de fuerza).' },
   muro:          { nombre: 'Muro reforzado', en: 'empalizada', edad: 1, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { pvMuro: 0.3 }, texto: 'Las empalizadas aguantan un 30 % más.' },
   braseros:      { nombre: 'Braseros de vigía', en: 'atalaya', edad: 2, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { vistaAtalaya: 1, alcanceAtalaya: 1 }, texto: 'Las atalayas ven y disparan una casilla más lejos.' },
   // Fase 24: mejoras de recogida en los edificios donde se entrega lo que se recoge (leñera, cantería, mina, granero, casa de molienda y campos): una de la 1.ª edad y otra de la 2.ª
@@ -576,13 +577,13 @@ export const MEJORAS = {
   sierra1:       { nombre: 'Sierra de cuerda', en: 'lenera', edad: 1, coste: { madera: 45, piedra: 10 }, turnos: 2, efecto: { recogidaBosque: 0.25 }, texto: 'Un 25 % más de madera de los bosques.' },
   sierra2:       { nombre: 'Sierra de obsidiana', en: 'lenera', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaBosque: 0.25 }, texto: 'Otro 25 % más de madera de los bosques.' },
   cincel1:       { nombre: 'Cinceles de pedernal', en: 'canteria', edad: 1, coste: { madera: 50, comida: 20 }, turnos: 2, efecto: { recogidaCantera: 0.25 }, texto: 'Un 25 % más de piedra de las canteras.' },
-  cincel2:       { nombre: 'Cinceles de cobre', en: 'canteria', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaCantera: 0.25 }, texto: 'Otro 25 % más de piedra de las canteras.' },
+  cincel2:       { nombre: 'Cinceles de cobre', en: 'canteria', edad: 2, requiere: 'cincel1', coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { recogidaCantera: 0.25 }, texto: 'Otro 25 % más de piedra de las canteras.' },
   picos1:        { nombre: 'Picos de asta', en: 'mina', edad: 1, coste: { madera: 50, piedra: 20 }, turnos: 2, efecto: { recogidaMineral: 0.25 }, texto: 'Un 25 % más de mineral de las minas.' },
-  picos2:        { nombre: 'Picos de cobre', en: 'mina', edad: 2, coste: { madera: 70, piedra: 40 }, turnos: 3, efecto: { recogidaMineral: 0.25 }, texto: 'Otro 25 % más de mineral de las minas.' },
+  picos2:        { nombre: 'Picos de cobre', en: 'mina', edad: 2, requiere: 'picos1', coste: { madera: 70, piedra: 40 }, turnos: 3, efecto: { recogidaMineral: 0.25 }, texto: 'Otro 25 % más de mineral de las minas.' },
   cestas1:       { nombre: 'Cestas de recolecta', en: 'granero', edad: 1, coste: { madera: 45, comida: 20 }, turnos: 2, efecto: { recogidaComida: 0.25 }, texto: 'Un 25 % más de comida recogida, cazada y pescada.' },
-  cestas2:       { nombre: 'Redes y trampas', en: 'granero', edad: 2, coste: { madera: 70, piedra: 20 }, turnos: 3, efecto: { recogidaComida: 0.25 }, texto: 'Otro 25 % más de comida recogida, cazada y pescada.' },
+  cestas2:       { nombre: 'Redes y trampas', en: 'granero', edad: 2, requiere: 'cestas1', coste: { madera: 70, piedra: 20 }, turnos: 3, efecto: { recogidaComida: 0.25 }, texto: 'Otro 25 % más de comida recogida, cazada y pescada.' },
   surcos:        { nombre: 'Surcos hondos', en: 'milpa', edad: 1, coste: { madera: 45, comida: 20 }, turnos: 2, efecto: { comidaMilpaPct: 0.2 }, texto: 'Cada campo da un 20 % más de comida.' },
-  riego:         { nombre: 'Canales de riego', en: 'milpa', edad: 2, coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { comidaMilpaPct: 0.25 }, texto: 'Cada campo da otro 25 % más de comida.' },
+  riego:         { nombre: 'Canales de riego', en: 'milpa', edad: 2, requiere: 'surcos', coste: { madera: 70, piedra: 30 }, turnos: 3, efecto: { comidaMilpaPct: 0.25 }, texto: 'Cada campo da otro 25 % más de comida.' },
   muelas:        { nombre: 'Muelas de piedra', en: 'molino', edad: 2, coste: { madera: 60, piedra: 40 }, turnos: 3, efecto: { molienda: 0.2 }, texto: 'La casa de molienda paga un 20 % más por lo que entregas (además de su extra).' },
   // Fase 15 (3.ª edad)
   calzadas:      { nombre: 'Calzadas', en: 'principal', edad: 3, coste: { madera: 80, piedra: 60, mineral: 25 }, turnos: 3, efecto: { calzadas: 1 }, texto: 'Todos tus soldados y obreros andan una casilla más cerca de tus edificios.' },
@@ -592,13 +593,13 @@ export const MEJORAS = {
   // Fase 15 (4.ª edad)
   orden:         { nombre: 'Orden de los guerreros', en: 'guerreros', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { entrenarRapido: 0.3 }, texto: 'Entrenar tropa en la Casa de guerreros tarda un 30 % menos.' },
   jinetes:       { nombre: 'Jinetes del señor', en: 'cuadra', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { fuerzaJinetes: 2 }, texto: 'Tus jinetes pegan más fuerte (+2 de fuerza).' },
-  tributo:       { nombre: 'Tributo', en: 'principal', edad: 4, coste: { madera: 80, piedra: 80, mineral: 40 }, turnos: 3, efecto: { tributo: 4 }, texto: 'Sin hacer nada entran 4 de cada recurso por turno.' },
+  tributo:       { nombre: 'Tributo', en: 'principal', edad: 4, coste: { madera: 80, piedra: 80, mineral: 40 }, turnos: 3, efecto: { tributo: 4 }, texto: 'Sin hacer nada entran 4 de cada recurso cada medio minuto.' },
   ofrenda:       { nombre: 'Ofrenda de lluvia', en: 'templo', edad: 4, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { areaTlaloc: 1, alcanceTlaloc: 1 }, texto: 'Los sacerdotes de Tláloc llegan una casilla más lejos y su rayo alcanza a más enemigos.' },
   granmuralla:   { nombre: 'Gran muralla', en: 'empalizada', edad: 4, coste: { madera: 70, piedra: 90, mineral: 30 }, turnos: 3, efecto: { pvDefensas: 0.5 }, texto: 'Murallas y torres aguantan un 50 % más.' },
   flechas:       { nombre: 'Flechas de fuego', en: 'atalaya', edad: 3, coste: { madera: 50, piedra: 40, mineral: 25 }, turnos: 3, efecto: { danoAtalaya: 2 }, texto: 'Las torres hacen más daño (+2 por disparo).' },
   // v 13-23: defensa del edificio principal (dispara solo, ver DEFENSA_PRINCIPAL).
   guardia:       { nombre: 'Guardia', en: 'principal', edad: 1, coste: { madera: 30, piedra: 20 }, turnos: 2, efecto: { guardiaPrincipal: 1, alcancePrincipal: 1, danoPrincipal: 1 }, texto: 'El edificio principal empieza a disparar solo a los enemigos que se acercan (alcance 4).' },
-  baluarte:      { nombre: 'Baluarte', en: 'principal', edad: 3, coste: { madera: 60, piedra: 60, mineral: 20 }, turnos: 3, efecto: { pvPrincipal: 0.25, tirosPrincipal: 1 }, texto: 'El edificio principal aguanta un 25 % más y dispara a dos enemigos a la vez.' },
+  baluarte:      { nombre: 'Baluarte', en: 'principal', edad: 3, requiere: 'guardia', coste: { madera: 60, piedra: 60, mineral: 20 }, turnos: 3, efecto: { pvPrincipal: 0.25, tirosPrincipal: 1 }, texto: 'El edificio principal aguanta un 25 % más y dispara a dos enemigos a la vez.' },
 };
 
 // ---------------------------------------------------------------

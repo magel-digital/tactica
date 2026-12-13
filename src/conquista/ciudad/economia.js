@@ -428,6 +428,7 @@ const limitaReparto = (estado, bando) => !!estado.vivo && !(estado.vivo.ia ?? []
 // Cuando se agota lo que recogía, busca la reserva más cercana del mismo tipo, segura y alcanzable, y manda allí a la unidad. true si encontró una.
 // v 13-23: con `limitar` (solo obreros de un jugador, en tiempo real) la reserva tiene que estar explorada y a `REPARTO.lejos` casillas o menos de un edificio propio que acepte lo que da;
 // si hay reservas pero todas quedan más lejos, no va (la unidad se queda libre) y `motivoSinReserva` queda en 'lejos' para avisar al jugador. La máquina no limita.
+let sinTareaPulso = 0; // v 13-24: obreros de un jugador que acabaron algo sin tener a qué volver, en este pulso
 let motivoSinReserva = null, lejosPulso = []; // lejosPulso: de qué fuente se quedó sin trabajo cada obrero en este pulso (se avisa junto, una vez)
 function buscarSiguienteReserva(estado, u, fuente, lineas, limitar = false) {
   motivoSinReserva = null;
@@ -454,7 +455,10 @@ function buscarSiguienteReserva(estado, u, fuente, lineas, limitar = false) {
 
 // Quien levantó o ayudó en una obra y antes recogía algo, vuelve solo allí cuando la obra se termina (queda con destino; si ya no se puede, se queda libre).
 function volverASuTarea(estado, u) {
-  if (!u.volverA) { mandarAlPuntoDeReunion(estado, u, []); return; } // si no recogía nada antes, va al punto de reunión
+  if (!u.volverA) { // si no recogía nada antes: el de un jugador se queda donde está, ocioso, y se avisa (v 13-24); el de la máquina va al punto de reunión como siempre
+    if (limitaReparto(estado, u.bando)) sinTareaPulso += 1; else mandarAlPuntoDeReunion(estado, u, []);
+    return;
+  }
   const [f, c] = u.volverA;
   u.volverA = null;
   if (u.fila !== f || u.columna !== c) u.destino = { tipo: 'ir', fila: f, columna: c, metas: [[f, c]] };
@@ -529,7 +533,7 @@ function tomarSitios(estado, bando, lineas) {
 export function iniciarTurno(estado, bando) {
   const entra = Object.fromEntries(RECURSOS.map((r) => [r, 0]));
   const lineas = [];
-  lejosPulso = [];
+  lejosPulso = []; sinTareaPulso = 0;
   // Fase 12 (tiempo real): un pulso vale 1/pulsosPorTurno de turno. `k` es esa fracción (1 en el modo por turnos) y `porPulso` reparte una cifra por turno
   // en cantidades enteras: guarda el resto en `dueno[clave]` y entrega el entero cuando se completa (así los recursos siempre son números enteros).
   const vivo = !!estado.vivo, k = vivo ? 1 / TIEMPO_REAL.pulsosPorTurno : 1;
@@ -795,6 +799,7 @@ export function iniciarTurno(estado, bando) {
     }
   }
 
+  if (sinTareaPulso) lineas.push(sinTareaPulso === 1 ? 'Aldeano sin tarea.' : `${sinTareaPulso} aldeanos sin tarea.`); // v 13-24: se quedan donde acabaron; cuentan como ociosos
   if (lejosPulso.length) { // v 13-23: no se van lejos solos; se avisa una vez por cada tanda que se queda sin trabajo
     const que = { bosque: 'la madera', cantera: 'la piedra', silvestre: 'la comida', venado: 'la caza', guajolote: 'la caza', yacimiento: VOCAB.yacimiento, cobre: 'el cobre', oro: 'el oro' };
     for (const f of [...new Set(lejosPulso)]) { const n = lejosPulso.filter((x) => x === f).length; lineas.push(`Se acabó ${que[f] ?? 'lo que había'} cerca: ${n === 1 ? '1 aldeano sin trabajo' : `${n} aldeanos sin trabajo`}.`); }
