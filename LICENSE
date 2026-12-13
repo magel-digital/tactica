@@ -1,0 +1,30 @@
+Táctica
+Copyright © 2026 Magel Digital. Todos los derechos reservados.
+
+Este repositorio es público solo para que el juego pueda probarse desde su
+enlace. No es software libre ni de código abierto.
+
+Se permite: ver el contenido de este repositorio y jugar al juego desde su
+enlace oficial.
+
+No se permite, sin permiso previo y por escrito de Magel Digital: copiar,
+modificar, redistribuir, publicar, vender ni usar de ningún otro modo, en todo
+o en parte, el código, los textos, el diseño del juego, los dibujos, los
+iconos ni el resto de materiales de este repositorio, ni usarlos para entrenar
+sistemas de inteligencia artificial.
+
+Excepción: la carpeta vendor/three contiene la librería Three.js, de sus
+autores, que se distribuye con su propia licencia MIT (vendor/three/LICENSE).
+Este aviso no se aplica a ella.
+
+El juego se ofrece «tal cual», sin garantía de ningún tipo.
+
+Contacto para permisos: a través del perfil de GitHub magel-digital.
+
+---
+
+All rights reserved. This repository is public only so the game can be tested
+from its link. No licence is granted to copy, modify, redistribute or
+otherwise use its code, art or other materials, in whole or in part, without
+prior written permission from Magel Digital. Third-party code in vendor/three
+(Three.js) remains under its own MIT licence.
