@@ -1,0 +1,503 @@
+// Datos de la «prueba de ciudad mexica»: TODOS los números (mapa, recursos, caza, edificios, edades, unidades, costes, puntos y máquina).
+// Para quién: quien ajuste el equilibrio de la prueba. Módulo: Conquista · ciudad mexica (reglas puras, sin pantalla).
+// Fuente: docs/CIUDAD-MEXICA.md (manda sobre el prototipo anterior). Regla de la casa: ningún número de reglas se escribe fuera de este archivo.
+// Es un juego aparte del Conquista de Roma contra mexicas (src/conquista/): aquel sigue como estaba y este tiene sus propias reglas.
+// Fase 15: Edad de los Señoríos (3.ª edad jugable): `AVANCES_EDAD` por paso, mercado y templo menor, guerrero águila, sacerdote, jinete veterano, cobre (`yacimiento` de la 3.ª edad), avances nuevos y muro seguido (`MURO`). La 4.ª edad sigue cerrada: añadirla es sumar datos aquí (una fila en cada lista por edad).
+// Fase 14 (reglas): torre de vigía desde la 1.ª edad (solo en tiempo real), edificios de entrega (granero, leñera, cantería: `ENTREGA`, `TIEMPO_REAL.carga`) y población con techo por edad (`POBLACION`).
+// Fase 7: `FILAS` pasa a 30 (las ciudades quedan a más de 5 turnos de marcha, `DISTANCIA_MIN_TURNOS`) y la niebla de guerra tiene sus radios de vista en `VISION`.
+// Fase 12: `TIEMPO_REAL` (al final del archivo): todos los números del reloj de la prueba en tiempo real (pulsos por turno, pasos, recarga, velocidades, límite de recuperación).
+// Fase 10: la zona de obra sube a 4 casillas (entre dos edificios ahora queda una casilla libre, así que el pueblo necesita más sitio).
+// Fase 9: los tiradores alcanzan más lejos (`alcanceMin`), `MEJORAS` (cosas que se compran una vez en cada edificio) y `SITIOS` (lugares del mapa por los que pelear).
+// Fase 8: `OBRA` (se construye a 3 casillas de otro edificio tuyo; atalaya y mina, lejos y en terreno explorado), más recursos y +27 % de recogida, `papel` («Fuerte contra / Débil contra») y tropa reequilibrada.
+
+// ---------------------------------------------------------------
+// Tamaño y límites de la partida
+// ---------------------------------------------------------------
+export const FILAS = 60;                 // el mapa es vertical: 60 filas por 32 columnas (fase 13); tú abajo, el rival arriba (entre los dos edificios principales hay más de 10 turnos de marcha)
+export const COLUMNAS = 32;
+// No hay turno límite ni victoria por puntos: la partida dura lo que haga falta y se gana derribando el edificio principal rival (o si el rival se rinde).
+// Los dos bandos son ciudades mexicas; solo cambia el color del estandarte. «turquesa» es el jugador y «granate» la máquina.
+export const BANDOS = ['turquesa', 'granate'];
+export const CIUDADES = {
+  turquesa: { nombre: 'tu ciudad', color: '#1fb5a8', oscuro: '#0b6b63', claro: '#7fe6dc' },
+  granate: { nombre: 'la ciudad rival', color: '#c2334f', oscuro: '#781b2e', claro: '#f08aa0' },
+};
+export const CLAVE_GUARDADO = 'tactica-ciudad-mexica-4'; // clave propia: no pisa ni la partida de batalla ni la de Conquista
+export const CLAVE_GUARDADO_ANTERIOR = ['tactica-ciudad-mexica-1', 'tactica-ciudad-mexica-2', 'tactica-ciudad-mexica-3']; // las de antes (carne y maíz aparte; límite de 36 turnos): no sirven y se borran al abrir
+
+// ---------------------------------------------------------------
+// Recursos y población
+// ---------------------------------------------------------------
+// Cuatro recursos: la comida es UNA sola (varias fuentes aportan cantidades distintas) y el mineral es la obsidiana de esta prueba.
+export const RECURSOS = ['comida', 'madera', 'piedra', 'mineral'];
+export const NOMBRE_RECURSO = { comida: 'comida', madera: 'madera', piedra: 'piedra', mineral: 'obsidiana' };
+// Se empieza con muy poco: lo justo para un obrero más y casi una casa. La primera decisión es ir a por madera y comida.
+export const RECURSOS_INICIALES = { comida: 50, madera: 35, piedra: 0, mineral: 0 };
+// Cómo se llama cada fuente en el desglose de lo que entra por turno («Caza +14 · Campo +8 · Corral +3»).
+export const ETIQUETA_FUENTE = { cobre: 'Mina', oro: 'Mina', venado: 'Caza', guajolote: 'Caza', pesca: 'Pesca', silvestre: 'Recolección', milpa: 'Campo', corral: 'Corral', bosque: 'Bosque', cantera: 'Cantera', yacimiento: 'Mina' };
+// Trabajo persistente y destinos lejanos: la unidad con destino camina sola cada turno; se para si ve un soldado enemigo a esta distancia o menos.
+// Órdenes que duran (fase 6): a cuántas casillas cuenta como «cercano» un soldado para darle una orden al grupo de un toque; y cuántos obreros seguidos se pueden encargar.
+export const ORDENES = { radioGrupo: 4, obrerosSeguidosMax: 5 };
+export const DESTINO = { radioEnemigo: 5, radioSeguro: 3 };
+export const ENTRENAMIENTO_COLA = 3;   // cuántos obreros pueden esperar dentro de un edificio de entrenamiento además del que entrena
+// Fase 14: la población máxima sale del edificio principal y de las casas, y cada edad tiene su techo (la lista va por edad: 1.ª, 2.ª, 3.ª y 4.ª).
+export const POBLACION = { principal: [8, 10, 12, 15], casa: [2, 3, 4, 5], techo: [20, 35, 50, 60] };
+
+// Fase 8: todo sube en torno a un 27 % («un poquito más»). Lo que da cada fuente por turno a una unidad que la trabaja. Toda la comida (caza, pesca, recolección) suma en el mismo contador.
+// De más a menos comida por turno: caza (finita, lejos y disputada), recolección de maíz silvestre (media, cerca de casa), campo, pesca y corral (los dos seguros).
+export const PRODUCCION = {
+  bosque: 10,       // madera: la unidad está dentro del bosque
+  silvestre: 11,    // comida: maíz silvestre, la unidad está encima de la mata
+  cantera: 9,       // piedra: la unidad está pegada a la roca
+  venado: 18,       // comida: la unidad está en la manada o pegada a ella (los guerreros, la mitad)
+  guajolote: 18,
+  pesca: 5,         // comida que rinde poco y no se agota: la unidad está pegada a una orilla con peces
+  yacimiento: 9,    // obsidiana: el obrero está pegado a un yacimiento que tiene una mina terminada de su ciudad
+  oro: 20,          // fase 15: oro (4.ª edad): los yacimientos más ricos, en el centro del mapa; mismo contador de mineral
+  cobre: 14,        // fase 15: cobre (3.ª edad): yacimientos más ricos y más lejos de casa; suma al mismo contador de mineral
+};
+// Campo (milpa) terminado: comida fija por turno sin obrero, según la edad; la chinampa (campo pegado al agua en la 2.ª edad) suma un extra.
+// Datos por civilización (fase 16): lo que cambia de nombre o de cultivo de una a otra. Hoy solo la mexica; una civilización nueva añade su entrada y su nombre de molino sin tocar reglas.
+export const CIVILIZACIONES = {
+  mexica: {
+    cultivo: 'maíz', campo: { clave: 'milpa', nombre: ['Milpa', 'Milpa con surcos', 'Chinampa', 'Chinampas'] },
+    molino: { nombre: ['Casa de molienda', 'Casa de molienda', 'Casa de molienda de piedra', 'Gran casa de molienda'], etiqueta: 'Casa de molienda' },
+    dibujos: { carpeta: 'arte-comic/', papel: { milpa: 'campo', empalizada: 'defensa' } },
+  },
+};
+// Fase 18: Japón. Mismo juego y mismos números con otro «traje»: los identificadores internos no cambian (milpa, corral, guerrero, jaguar…); aquí solo van los nombres, el cultivo y qué figura
+// pinta cada unidad. Los nombres de la civilización mexica son los que ya traen EDIFICIOS, UNIDADES y MEJORAS (`traje.js` los guarda al arrancar y los repone con `vestir('mexica')`).
+// `nombres.edificios[tipo]` = { nombre: [era 1..4], etiqueta, cuenta?, cuentaVivo? }. `dibujos`: subcarpeta de arte-comic (los iconos de los avances van dentro) y claves de papel distintas.
+CIVILIZACIONES.japon = {
+  nombre: 'Japón', cultivo: 'arroz', dibujos: { carpeta: 'arte-comic/japon/', papel: { milpa: 'campo', empalizada: 'defensa', puesto: 'arqueros', dardos: 'tiro', cuadra: 'establo' } },
+  campo: { clave: 'milpa', nombre: ['Arrozal pequeño', 'Arrozal con diques', 'Arrozal inundado', 'Arrozal con noria'] },
+  molino: { nombre: ['Molino de agua', 'Molino de agua para el arroz', 'Molino con rueda grande', 'Gran molino del señor'], etiqueta: 'Molino de agua' },
+  nombres: {
+    edades: ['Edad de las Aldeas', 'Edad de los Clanes', 'Edad de la Corte', 'Edad de los Castillos'],
+    recursos: { mineral: 'arena de hierro' },
+    // Palabras mexicas que aparecen dentro de frases largas (papel de la unidad, frase del edificio, texto de la mejora): `traje.js` las cambia por estas al vestir a Japón. El orden importa (lo largo primero).
+    armas: { cazador: 'Arco corto', lanzador: 'Arco largo', guerrero_obs: 'Naginata', aguila: 'Naginata de monje', cuachic: 'Katana', sacerdote_tlaloc: 'Cohete de pólvora' },
+    reemplazos: [[/Edad de la Obsidiana/g, 'Edad de los Clanes'], [/Edad de los Señoríos/g, 'Edad de la Corte'], [/Edad del Imperio/g, 'Edad de los Castillos'], [/guerreros de obsidiana/g, 'lanceros de hierro'], [/guerrero de obsidiana/g, 'lancero de hierro'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'arena de hierro'],
+      [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'artificieros'], [/Sacerdote de Tláloc/g, 'Artificiero'], [/Rayo de Tláloc/g, 'Cohete'], [/guerreros águila/g, 'monjes guerreros'], [/Guerrero águila/g, 'Monje guerrero'],
+      [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'arqueros de arco largo'], [/lanzador de dardos/g, 'arquero de arco largo'],
+      [/lanzadores/g, 'arqueros de arco largo'], [/lanzador/g, 'arquero de arco largo'], [/Lanzadores/g, 'Arqueros de arco largo'], [/guajolotes/g, 'aves'], [/maíz silvestre/g, 'arroz silvestre'], [/milpas y chinampas \(maíz\)/g, 'arrozales (arroz)'],
+      [/milpas y chinampas/g, 'arrozales'], [/chinampas/g, 'arrozales inundados'], [/chinampa/g, 'arrozal inundado'], [/Milpa/g, 'Arrozal'], [/milpas/g, 'arrozales'], [/milpa/g, 'arrozal'], [/maíz/g, 'arroz'], [/Calpulli/g, 'Salón del clan'],
+      [/Escuela de guerreros/g, 'Salón de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero']],
+    vocab: { cultivo: 'arroz', silvestre: 'Arroz silvestre', ave: 'aves', bandada: 'Bandada de faisanes', yacimiento: 'arena de hierro', campoAgua: 'arrozales inundados', tropaMejorada: 'Lancero de hierro' },
+    fuentes: { milpa: 'Arrozal', silvestre: 'Arroz silvestre', yacimiento: 'Arena de hierro' },
+    edificios: {
+      principal: { nombre: ['Casa del jefe', 'Salón del clan', 'Mansión del señor', 'Castillo'] },
+      casa: { nombre: ['Choza de paja', 'Casa elevada de madera', 'Casa con tejado de corteza', 'Casa de tejas encalada'] },
+      milpa: { nombre: ['Arrozal pequeño', 'Arrozal con diques', 'Arrozal inundado', 'Arrozal con noria'], etiqueta: 'Arrozal',
+        cuenta: 'Da arroz cada turno sin obrero. En la 2.ª edad, pegado al agua, se inunda y rinde más.',
+        cuentaVivo: 'Solo da arroz mientras un obrero lo trabaja (uno por arrozal): toca el obrero y después el arrozal, o arrástralo hasta él. Lo que cosecha lo lleva al almacén, al molino de agua o al edificio principal. En la 2.ª edad, pegado al agua, se inunda y rinde más.' },
+      corral: { nombre: ['Corral de cañas', 'Corral de madera', 'Corral con estanque', 'Criadero del señor'], cuenta: 'Cría aves: da poca comida cada turno sin obrero y nunca se agota.',
+        cuentaVivo: 'Las aves crían solas: el corral va guardando comida hasta un tope y un obrero tiene que ir a recogerla (toca el obrero y después el corral). Se la lleva al almacén o al edificio principal.' },
+      guerreros: { nombre: ['Cercado de lanzas', 'Casa de armas', 'Sala de entrenamiento', 'Cuartel de samuráis'] },
+      puesto: { nombre: ['Cobertizo de arcos', 'Puesto de madera', 'Galería de tiro', 'Gran galería con estandartes'], etiqueta: 'Puesto de arqueros' },
+      dardos: { nombre: ['Campo de dianas', 'Campo de dianas', 'Campo de tiro techado', 'Campo del señor'], etiqueta: 'Campo de tiro' },
+      empalizada: { nombre: ['Empalizada de troncos', 'Muro de tierra y madera', 'Muro de piedra y tablas', 'Muralla encalada'] },
+      puerta: { nombre: ['Portón de troncos', 'Portón de madera con tejadillo', 'Puerta de vigas con tejado', 'Gran puerta de castillo'] },
+      atalaya: { nombre: ['Torre de vigía de madera', 'Torre de troncos con tejadillo', 'Torre de madera y teja', 'Torre de esquina de castillo'], etiqueta: 'Torre de vigía' },
+      cuadra: { nombre: ['Cercado de caballos', 'Cercado de caballos', 'Establo de madera', 'Establo del señor'], etiqueta: 'Establo' },
+      mina: { nombre: ['Mina', 'Horno de arena de hierro', 'Mina de cobre', 'Mina de oro'], cuenta: 'Saca arena de hierro (o cobre y oro más adelante) si hay un obrero pegado.' },
+      maravilla: { nombre: [null, null, null, 'Gran pagoda de cinco pisos'] },
+      mercado: { nombre: [null, null, 'Puestos con toldos', 'Calle de comerciantes'] },
+      templo: { nombre: [null, null, 'Santuario con arco de entrada', 'Pagoda pequeña'], etiqueta: 'Santuario' },
+      molino: { nombre: ['Molino de agua', 'Molino de agua para el arroz', 'Molino con rueda grande', 'Gran molino del señor'], etiqueta: 'Molino de agua',
+        cuenta: 'Aquí se entrega lo que cosechan los obreros de los arrozales (arroz), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los arrozales.' },
+      granero: { nombre: ['Almacén elevado de paja', 'Almacén elevado de madera', 'Almacén de tablas', 'Almacén encalado'], etiqueta: 'Almacén' },
+      lenera: { nombre: ['Cobertizo de troncos', 'Leñera de madera', 'Taller de carpinteros', 'Gran taller de carpinteros'], etiqueta: 'Leñera' },
+      canteria: { nombre: ['Cobertizo de bloques', 'Taller de piedra', 'Taller de canteros', 'Gran taller de canteros'], etiqueta: 'Cantería' },
+    },
+    unidades: { aldeano: 'Campesino', guerrero: 'Lancero', cazador: 'Arquero', guerrero_obs: 'Lancero de hierro', jaguar: 'Jinete', lanzador: 'Arquero de arco largo', aguila: 'Monje guerrero',
+      sacerdote: 'Monje sanador', cuachic: 'Samurái', sacerdote_tlaloc: 'Artificiero', jaguar_vet: 'Jinete veterano' },
+    mejoras: { cestos: 'Cestos de bambú', hachas: 'Hachas de hierro', acequias: 'Acequias de arrozal', cria: 'Cría selecta', escudos: 'Escudos de tablas', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
+      lanzadardos: 'Arco largo lacado', muro: 'Empalizada reforzada', braseros: 'Faroles de vigía', calzadas: 'Caminos empedrados', armadura: 'Armadura de láminas', hierbas: 'Hierbas de curación',
+      trueque: 'Trueque justo', orden: 'Orden de los samuráis', jinetes: 'Jinetes del señor', tributo: 'Tributo', ofrenda: 'Ofrenda del santuario', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego' },
+  },
+  // Figuras (arte-comic/japon/figuras/<tipo>-<rango>.png, preparadas con tools/preparar-figuras-japon.mjs): [tipo, rango]. El campesino alterna hombre y mujer según el número de la unidad.
+  figuras: { aldeano: ['japon-campesino', 'japon-campesina'], guerrero: ['japon-lancero', 1], cazador: ['japon-arquero', 1], guerrero_obs: ['japon-lancero-hierro', 1], jaguar: ['japon-jinete', 1],
+    lanzador: ['japon-arco-largo', 1], aguila: ['japon-monje-guerrero', 1], sacerdote: ['japon-monje-sanador', 1], cuachic: ['japon-samurai', 1], sacerdote_tlaloc: ['japon-artificiero', 1], jaguar_vet: ['japon-jinete', 2] },
+};
+export const CIVS = Object.keys(CIVILIZACIONES);
+// Palabras sueltas que salen en las frases de la pantalla y de la guía y que cambian de una civilización a otra (`vestir` las pone según la civilización del jugador). Empieza con las mexicas.
+export const VOCAB = { cultivo: 'maíz', silvestre: 'Maíz silvestre', ave: 'guajolotes', bandada: 'Bandada de guajolotes', yacimiento: 'obsidiana', campoAgua: 'chinampas', tropaMejorada: 'Guerrero de obsidiana' }; // ['mexica', 'japon']
+export const MILPA = { porEdad: [18, 22, 26, 31], extraChinampa: 5 }; // fase 16: más por turno (antes 10, 13, 16, 20): ahora hace falta un obrero y sus viajes
+// Corral: comida fija por turno sin obrero, poca y sin agotarse, según la edad. Máximo de corrales por ciudad (para que no sustituya a todo lo demás).
+export const CORRAL = { porEdad: [4, 5, 6, 7], maxPorCiudad: 3 };
+// Cuánto contiene cada fuente antes de agotarse (la pesca no se agota: se guarda como «inagotable»).
+export const CANTIDAD_NODO = { bosque: 60, silvestre: 60, cantera: 100, venado: 80, guajolote: 55, pesca: 9999, yacimiento: 300, cobre: 700, oro: 1500 };
+export const INAGOTABLE = 9999;
+// Fase 15: las fuentes que son yacimientos de mineral (hace falta una mina terminada encima). El cobre solo se explota desde la edad indicada.
+export const FUENTES_YACIMIENTO = ['yacimiento', 'cobre', 'oro'];
+export const EDAD_MINA_COBRE = 3;
+export const EDAD_MINA_FUENTE = { yacimiento: 1, cobre: 3, oro: 4 }; // desde qué edad se puede levantar una mina sobre cada tipo de yacimiento
+
+// Esconderse en el bosque: una unidad dentro de un bosque no la ve el rival desde más de `vision` casillas.
+// Quien ocupa una atalaya ve algo más lejos (se suma a `vision` y a su alcance de tiro, ver BONO_ATALAYA).
+// Las reservas agotadas renacen: sin turno límite, si no la madera, la piedra o la caza se acabarían y la partida quedaría bloqueada.
+// A los `turnos` de agotarse vuelve la `fraccion` de su cantidad inicial (el bosque vuelve a ser bosque, la roca a ser roca).
+export const REBROTE = { fraccion: 0.5, turnos: { bosque: 25, cantera: 35, silvestre: 20, venado: 40, guajolote: 40, yacimiento: 45, cobre: 60, oro: 90 }, terreno: { bosque: 'B', cantera: 'R' } };
+// Niebla de guerra: a cuántas casillas ve cada cosa tuya. Lo que cae fuera de esto no se ve; lo ya visto queda dibujado atenuado (explorado).
+// Distancia mínima entre las dos ciudades: turnos de marcha de un soldado normal por el camino real (no en línea recta). Lo comprueba una prueba con muchas semillas.
+export const DISTANCIA_MIN_TURNOS = 5;
+// Fase 15: muro seguido (orden `muro`): como mucho tantos tramos de una vez y cuántos obreros lo levantan a la vez (los tramos se reparten entre ellos).
+// Fase 15 (4.ª edad): turnos que tiene que aguantar en pie la Maravilla terminada (contados en turnos de su dueño) para ganar.
+export const MARAVILLA = { turnos: 8 };
+// Fase 16: los grupos (selección por doble y triple toque, orden de grupo con casillas repartidas).
+// Fase 16: la torre sobre un tramo propio terminado ya tiene cimiento: cuesta y tarda el 60 %. Y el muro (y la puerta) no mejoran solos al subir de edad: se encarga la mejora
+// nivel a nivel (hasta el de la edad actual). `coste[n]` y `turnos[n]` son lo que cuesta/tarda llegar AL nivel n desde el anterior.
+export const TORRE_SOBRE_MURO = { coste: 0.6, trabajo: 0.6 };
+export const MURO_MEJORA = { coste: [null, null, { madera: 8, piedra: 6 }, { madera: 10, piedra: 12 }, { madera: 12, piedra: 22 }], turnos: [0, 0, 1, 1.5, 2] };
+export const GRUPOS = { maxUnidades: 40, radioReparto: 7 };
+export const MURO = { maxTramos: 40, obrerosMax: 2 };
+export const VISION = { unidad: 4, edificio: 3, atalaya: 7 };
+export const BOSQUE = { vision: 1, atalayaExtra: 1 };
+
+// ---------------------------------------------------------------
+// Edades (solo dos en la prueba)
+// ---------------------------------------------------------------
+// El juego completo tendrá cuatro edades por civilización; esta prueba deja jugar las tres primeras (EDADES_JUGABLES). La cuarta está declarada
+// para que el catálogo de dibujos y los nombres ya tengan sitio, pero no tiene reglas: se avanza solo hasta la última jugable.
+export const EDADES = ['Edad de Piedra', 'Edad de la Obsidiana', 'Edad de los Señoríos', 'Edad del Imperio'];
+export const EDADES_JUGABLES = 4;
+// Lo que cuesta subir de edad, paso a paso (el elemento 0 es de la 1.ª a la 2.ª edad; el 1, de la 2.ª a la 3.ª; el 2, de la 3.ª a la 4.ª, que sigue cerrada).
+// `requisitos`: edificios terminados que hacen falta. Mientras avanza, el edificio principal no recluta. Para abrir la 4.ª edad basta subir EDADES_JUGABLES a 4.
+export const AVANCES_EDAD = [
+  { coste: { comida: 110, piedra: 30 }, turnos: 3, requisitos: ['casa', 'guerreros'] },
+  { coste: { comida: 250, madera: 150, piedra: 150, mineral: 40 }, turnos: 4, requisitos: ['atalaya', 'mina'] },
+  { coste: { comida: 400, piedra: 300, mineral: 150 }, turnos: 5, requisitos: ['mercado', 'templo'] },
+];
+export const AVANCE_EDAD = AVANCES_EDAD[0];   // el primer paso (como siempre); para el paso de cada edad, `avanceDe(edad)` en estado.js
+
+// ---------------------------------------------------------------
+// Edificios. coste: lo que se paga al empezar. trabajo: turnos de aldeano que hacen falta (cada aldeano pegado a la obra aporta 1).
+// pv y def van por edad (la 1.ª y la 2.ª). nombre: por edad; etiqueta: lo que dice el botón de construir. Todos ocupan una casilla.
+// ---------------------------------------------------------------
+export const EDIFICIOS = {
+  principal:  { nombre: ['Calpulli', 'Teocalli', 'Templo del señorío', 'Templo Mayor'], etiqueta: 'Edificio principal', coste: {}, trabajo: 0, edad: 1, pv: [30, 48, 70, 91], def: [2, 3, 4, 5],
+    cuenta: 'Solo crea obreros. Guarda los recursos y es donde se avanza de edad. Si cae, pierdes.' },
+  casa:       { nombre: ['Choza de carrizo', 'Casa de adobe', 'Casa de piedra', 'Casa noble'], etiqueta: 'Casa', coste: { madera: 30 }, trabajo: 2, edad: 1, pv: [20, 30, 42, 55], def: [1, 2, 3, 4], poblacion: 2,
+    cuenta: 'Sube la población máxima (2 en la 1.ª edad, 3 en la 2.ª…).' },
+  milpa:      { nombre: ['Milpa', 'Milpa con surcos', 'Chinampa', 'Chinampas'], etiqueta: 'Milpa', coste: { madera: 40 }, trabajo: 2, edad: 1, pv: [16, 24, 32, 42], def: [1, 1, 2, 3],
+    cuenta: 'Da comida cada turno sin obrero. En la 2.ª edad, pegada al agua, se vuelve chinampa y rinde más.', cuentaVivo: 'Solo da comida mientras un obrero la trabaja (uno por campo): toca el obrero y después el campo, o arrástralo hasta él. Lo que cosecha lo lleva al granero, a la casa de molienda o al edificio principal. En la 2.ª edad, pegada al agua, se vuelve chinampa y rinde más.' },
+  corral:     { nombre: ['Corral de varas', 'Corral de adobe', 'Corral grande', 'Corral real'], etiqueta: 'Corral', coste: { madera: 30 }, trabajo: 2, edad: 1, pv: [18, 28, 38, 49], def: [1, 1, 2, 3],
+    cuenta: 'Cría guajolotes: da poca comida cada turno sin obrero y nunca se agota.', cuentaVivo: 'Los guajolotes crían solos: el corral va guardando comida hasta un tope y un obrero tiene que ir a recogerla (toca el obrero y después el corral). Se la lleva al granero o al edificio principal.' },
+  guerreros:  { nombre: ['Casa de guerreros', 'Escuela de guerreros', 'Casa de guerreros de piedra', 'Casa de las Águilas'], etiqueta: 'Casa de guerreros', coste: { madera: 50, piedra: 10 }, trabajo: 3, edad: 1, pv: [40, 60, 80, 104], def: [2, 3, 4, 5],
+    cuenta: 'Aquí un obrero se convierte en guerrero (paga el coste y entrena unos turnos). En la 2.ª edad es la Escuela de guerreros: además del guerrero, ofrece el de obsidiana (y un guerrero puede reentrenarse más barato). Avanzar de edad añade opciones, nunca quita.' },
+  puesto:     { nombre: ['Puesto de caza', 'Puesto de caza de adobe', 'Puesto de caza de piedra', 'Gran puesto de caza'], etiqueta: 'Puesto de caza', coste: { madera: 40 }, trabajo: 2, edad: 1, pv: [24, 36, 48, 62], def: [1, 2, 3, 4],
+    cuenta: 'Aquí un obrero se convierte en cazador con cerbatana (dispara y caza a pleno rendimiento).' },
+  dardos:     { nombre: ['Casa de dardos', 'Casa de dardos', 'Casa de dardos de piedra', 'Gran casa de dardos'], etiqueta: 'Casa de dardos', coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 44, 58, 75], def: [1, 2, 3, 4],
+    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí un obrero (o un cazador) se convierte en lanzador de dardos.' },
+  empalizada: { nombre: ['Empalizada de estacas', 'Muro de adobe y piedra', 'Muralla de piedra', 'Muralla estucada'], etiqueta: 'Empalizada', coste: { madera: 12 }, trabajo: 1, edad: 1, pv: [25, 38, 60, 78], def: [3, 4, 6, 8], bloquea: true,
+    cuenta: 'Cierra el paso a todos, también a los tuyos: para salir hace falta una Puerta. Hay que derribarla para pasar.' },
+  // Fase 16: la Puerta va en una casilla libre o sobre un tramo tuyo de empalizada terminado (lo sustituye). Tus unidades la cruzan; las enemigas, no: tienen que derribarla.
+  puerta:     { nombre: ['Portón de estacas', 'Puerta de adobe y madera', 'Puerta de piedra labrada', 'Gran puerta estucada'], etiqueta: 'Puerta', coste: { madera: 20 }, costePorEdad: [{ madera: 20 }, { madera: 20, piedra: 10 }, { madera: 25, piedra: 20 }, { madera: 30, piedra: 30 }], trabajo: 2, edad: 1, pv: [22, 34, 54, 70], def: [2, 3, 5, 7], bloquea: true,
+    cuenta: 'Se pone en un hueco de tu muralla (o sobre un tramo). Tus unidades pasan por ella; las enemigas tienen que derribarla.' },
+  // Fase 14: en tiempo real la torre se puede construir desde la 1.ª edad (`edadVivo`): de madera, más barata y más floja (ver ATALAYA_POR_EDAD). `costePorEdad` y
+  // `trabajoPorEdad` mandan sobre `coste` y `trabajo` (que son los de la 2.ª edad, los de siempre). En el modo por turnos sigue siendo solo de la 2.ª edad.
+  atalaya:    { nombre: ['Torre de vigía', 'Atalaya de piedra', 'Torre de piedra labrada', 'Torre alta'], etiqueta: 'Atalaya', coste: { madera: 30, piedra: 40 }, trabajo: 5, edad: 2, edadVivo: 1, pv: [45, 60, 85, 110], def: [4, 5, 6, 8],
+    costePorEdad: [{ madera: 45 }, { madera: 30, piedra: 40 }, { madera: 40, piedra: 60 }], trabajoPorEdad: [3, 5, 6],
+    cuenta: 'Dispara sola cada turno al enemigo que tenga a tiro. Quien la ocupa dispara más lejos, se defiende mejor y descubre a quien se esconde en el bosque. En la 1.ª edad es una torre de madera: dispara más cerca y más flojo; en la 3.ª, de piedra labrada, llega más lejos y aguanta más.' },
+  cuadra:     { nombre: ['Corral de fieras', 'Corral de fieras', 'Corral de fieras de piedra', 'Gran corral de fieras'], etiqueta: 'Corral de fieras', coste: { madera: 60, piedra: 30 }, trabajo: 4, edad: 2, pv: [34, 50, 66, 86], def: [2, 3, 4, 5],
+    cuenta: 'Solo desde la Edad de la Obsidiana. Aquí un obrero se convierte en jinete de jaguar: rápido y fuerte contra tiradores. No pide obsidiana, pero sí mucha comida. (Nombre provisional: «cuadra».)' },
+  mina:       { nombre: ['Mina', 'Tajo de obsidiana', 'Mina de cobre', 'Mina de oro'], etiqueta: 'Mina', coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 40, 56, 73], def: [2, 3, 4, 5],
+    cuenta: 'Se construye sobre un yacimiento. Un obrero pegado a ella saca obsidiana cada turno; desde la Edad de los Señoríos también sobre los yacimientos de cobre, mucho más ricos.' },
+  // Fase 15 (4.ª edad): la Maravilla (solo una por ciudad). Si se termina y aguanta en pie `MARAVILLA.turnos` turnos de su dueño, gana quien la tiene (`motivoFin: 'maravilla'`).
+  maravilla:  { nombre: [null, null, null, 'Juego de pelota monumental'], etiqueta: 'Maravilla', coste: { comida: 300, madera: 400, piedra: 400, mineral: 250 }, trabajo: 24, edad: 4, pv: [null, null, null, 220], def: [null, null, null, 4],
+    cuenta: 'Muy cara. Si la terminas y aguanta en pie 8 turnos (unos 4 minutos), ganas la partida. Tu rival la verá y irá a derribarla.' },
+  // Fase 15 (3.ª edad): el mercado cambia un recurso por otro (ver MERCADO) y el templo menor entrena sacerdotes y cura despacio a lo que tenga pegado (ver CURA).
+  mercado:    { nombre: [null, null, 'Mercado', 'Gran mercado'], etiqueta: 'Mercado', coste: { madera: 80, piedra: 60 }, trabajo: 4, edad: 3, pv: [null, null, 50, 65], def: [null, null, 3, 4],
+    cuenta: 'Cambia un recurso por otro: se entregan 20 y se reciben menos de otro. Sirve cuando se acaba la piedra o la caza.' },
+  templo:     { nombre: [null, null, 'Templo menor', 'Templo del viento'], etiqueta: 'Templo menor', coste: { madera: 60, piedra: 80 }, trabajo: 4, edad: 3, pv: [null, null, 55, 70], def: [null, null, 3, 4],
+    cuenta: 'Aquí un obrero se convierte en sacerdote. Cura despacio a tus unidades pegadas a él.' },
+  // Fase 14: edificios de entrega (solo en tiempo real: ahí los obreros llevan lo que recogen). Se construyen desde la 1.ª edad y, como la mina, se pueden plantar
+  // lejos (en terreno explorado) porque su gracia es ponerlos junto al recurso. Qué acepta cada uno: ver ENTREGA.
+  // Fase 16: la Casa de molienda (clave genérica `molino`; el nombre y el cultivo salen de CIVILIZACIONES, hoy solo la mexica). Desde la 2.ª edad, solo tiempo real.
+  molino:     { nombre: CIVILIZACIONES.mexica.molino.nombre, etiqueta: CIVILIZACIONES.mexica.molino.etiqueta, coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 40, 56, 72], def: [1, 2, 3, 4], soloVivo: true,
+    cuenta: `Aquí se entrega lo que cosechan los obreros de milpas y chinampas (${CIVILIZACIONES.mexica.cultivo}), y rinde más que en el granero. No recibe caza, pesca ni la comida del corral. Ponla junto a los campos.` },
+  granero:    { nombre: ['Cuezcomate', 'Granero de adobe', 'Granero de piedra', 'Granero real'], etiqueta: 'Granero', coste: { madera: 35 }, trabajo: 2, edad: 1, pv: [20, 30, 40, 52], def: [1, 2, 3, 4], soloVivo: true,
+    cuenta: 'Aquí entregan los obreros la comida (caza, recolección y pesca). Ponlo cerca de la caza o del maíz silvestre.' },
+  lenera:     { nombre: ['Leñera', 'Leñera de adobe', 'Taller de carpinteros', 'Gran taller de madera'], etiqueta: 'Leñera', coste: { madera: 35 }, trabajo: 2, edad: 1, pv: [20, 30, 40, 52], def: [1, 2, 3, 4], soloVivo: true,
+    cuenta: 'Aquí entregan los obreros la madera. Ponla cerca del bosque.' },
+  canteria:   { nombre: ['Cantería', 'Taller de losas', 'Taller de canteros', 'Gran taller de escultura'], etiqueta: 'Cantería', coste: { madera: 40 }, trabajo: 2, edad: 1, pv: [20, 30, 40, 52], def: [1, 2, 3, 4], soloVivo: true,
+    cuenta: 'Aquí entregan los obreros la piedra. Ponla cerca de la cantera.' },
+};
+// Edificios del juego completo que aquí quedan CERRADOS («próximamente», sin reglas ni coste): solo tienen nombre por edad y sitio en el catálogo de dibujos.
+// desde: primera edad en que existirán.
+export const EDIFICIOS_CERRADOS = {
+  almacen:    { etiqueta: 'Almacén', desde: 1, nombre: ['Cobertizo de cestos', 'Almacén de adobe', 'Petlacalli', 'Almacén real'], cuenta: 'Los recursos cercanos rinden más.' },
+};
+export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'maravilla', 'puerta', 'molino'];
+// Fase 14 (solo tiempo real): qué recursos acepta cada edificio de entrega. El principal acepta todo; la mina, el mineral del yacimiento que tiene debajo.
+export const ENTREGA = { principal: ['comida', 'madera', 'piedra', 'mineral'], granero: ['comida'], lenera: ['madera'], canteria: ['piedra'], mina: ['mineral'], molino: ['comida'] };
+// Fase 16: hay edificios que solo reciben lo que sale de cierta fuente (la casa de molienda, solo la cosecha de los campos) y que pagan más por ella (`bonoPorEdad`, por edad).
+export const ENTREGA_SOLO_FUENTE = { molino: 'milpa' };
+export const MOLINO = { bonoPorEdad: [0, 0.25, 0.3, 0.35] };
+// Fase 16: campos y corrales con trabajo (tiempo real). Un obrero por campo. El corral guarda comida hasta `topeTurnos` turnos de cría y el obrero la recoge cuando hay `recogerDesde`.
+export const CAMPO = { obreros: 1 };
+export const CORRAL_TRABAJO = { topeTurnos: 6, recogerDesde: 8, recogida: 14 };
+// Quien ocupa una atalaya gana esto. «coste» es lo que cuesta entrar en ella.
+export const BONO_ATALAYA = { alcance: 2, defensa: 2, coste: 2 };
+// Disparo automático de cada atalaya terminada: al empezar el turno de su dueño, al enemigo visible más débil que tenga a tiro.
+export const ATALAYA_DISPARO = { alcance: 3, dano: 4 };
+// Fase 14: en tiempo real el disparo depende de la edad de su dueño (la 1.ª es la torre de vigía de madera: no para sola ni a dos guerreros; la 2.ª es la de siempre).
+// `tiros`: a cuántos enemigos dispara a la vez (si falta, a uno; la de la 4.ª edad, a dos).
+export const ATALAYA_POR_EDAD = [{ alcance: 2, dano: 2 }, ATALAYA_DISPARO, { alcance: 4, dano: 5 }, { alcance: 5, dano: 6, tiros: 2 }];
+export const DANO_AL_CAER_ATALAYA = 3;     // quien estaba dentro de una atalaya derribada recibe esto
+export const AUMENTO_MAZA_A_OBRAS = 2;     // la maza hace el doble de daño a los edificios
+
+// ---------------------------------------------------------------
+// Unidades (iguales para los dos bandos). Solo el obrero sale del edificio principal; el resto se ENTRENA: un obrero entra en el edificio `en`, paga `coste`
+// y tras `turnos` turnos sale convertido (mientras tanto no trabaja). Para sumar oficios y edificios de entrenamiento basta añadir unidades con su `en`.
+// recoge: qué fuentes trabaja y a qué fracción (los guerreros cazan a la mitad).
+// reglas: el tipo del combate de batalla que se usa solo para sus búsquedas internas. figura: dibujo de assets/figuras/ o null (aldeano, dibujado en código).
+// ---------------------------------------------------------------
+const TODAS = { bosque: 1, silvestre: 1, cantera: 1, venado: 1, guajolote: 1, pesca: 1, yacimiento: 1, cobre: 1, oro: 1 };
+export const UNIDADES = {
+  aldeano: {
+    nombre: 'Obrero', edad: 1, en: 'principal', coste: { comida: 35 }, turnos: 1, esAldeano: true, reglas: 'zapador', recoge: TODAS,
+    arma: { categoria: 'ninguna', nombre: 'Herramientas', facultad: null },
+    stats: { pv: 10, fue: 2, def: 1, res: 1, vel: 3, mov: 4, alcance: 1 }, figura: null,
+  },
+  guerrero: {
+    papel: { rol: 'Aguanta y protege', fuerte: 'tiradores y obreros', debil: 'guerreros de obsidiana (dos juntos igualan a uno)' },
+    nombre: 'Guerrero', edad: 1, reglas: 'triario', recoge: { venado: 0.5, guajolote: 0.5 },
+    arma: { categoria: 'hacha', nombre: 'Maza de madera', facultad: null }, mejoraA: 'guerrero_obs',
+    stats: { pv: 20, fue: 5, def: 3, res: 1, vel: 5, mov: 4, alcance: 1 }, figura: ['guerrero', 1],
+  },
+  cazador: {
+    papel: { rol: 'Hace daño a distancia', fuerte: 'obreros y quien se acerca despacio', debil: 'cualquier guerrero que lo alcance (cae rápido)' },
+    nombre: 'Cazador', edad: 1, reglas: 'triario', recoge: { venado: 1, guajolote: 1, pesca: 1 },
+    arma: { categoria: 'distancia', nombre: 'Cerbatana', facultad: null }, mejoraA: 'lanzador',
+    stats: { pv: 8, fue: 8, def: 0, res: 1, vel: 5, mov: 4, alcance: 3, alcanceMin: 2 }, figura: ['lanzador', 1],
+  },
+  guerrero_obs: {
+    papel: { rol: 'Aguanta y protege, mejor que el guerrero', fuerte: 'guerreros, cazadores y lanzadores', debil: 'dos guerreros juntos y los tiros desde una atalaya' },
+    nombre: 'Guerrero de obsidiana', edad: 2, reglas: 'triario', recoge: { venado: 0.5, guajolote: 0.5 },
+    arma: { categoria: 'hacha', nombre: 'Macuahuitl', facultad: 'filo_obsidiana' }, // maza con filos de obsidiana: no entra en el triángulo (así no aplasta a la maza de madera)
+    stats: { pv: 18, fue: 6, def: 3, res: 1, vel: 5, mov: 4, alcance: 1 }, figura: ['guerrero', 2],
+  },
+  jaguar: { // fase 13: el «Jinete de jaguar» del juego de batalla (figura assets/figuras/jaguar-1.png y -2.png), con cifras propias de la ciudad (ver tools/equilibrio-unidades.mjs)
+    papel: { rol: 'Rápido: da caza', fuerte: 'cazadores, lanzadores y obreros (los alcanza enseguida)', debil: 'guerreros de obsidiana juntos, atalayas y casas de dardos' },
+    nombre: 'Jinete de jaguar', edad: 2, reglas: 'jaguar', recoge: {}, montada: true,
+    arma: { categoria: 'hacha', nombre: 'Maza de guerra montada', facultad: null },
+    stats: { pv: 22, fue: 8, def: 2, res: 1, vel: 6, mov: 6, alcance: 1 }, figura: ['jaguar', 1],
+  },
+  lanzador: {
+    papel: { rol: 'Hace mucho daño a distancia', fuerte: 'guerreros que se acercan y cazadores', debil: 'guerreros de obsidiana: si lo alcanzan, cae' },
+    nombre: 'Lanzador', edad: 2, reglas: 'triario', recoge: { venado: 1, guajolote: 1, pesca: 1 },
+    arma: { categoria: 'distancia', nombre: 'Átlatl (lanzadardos)', facultad: null },
+    stats: { pv: 15, fue: 11, def: 1, res: 1, vel: 5, mov: 4, alcance: 4, alcanceMin: 2 }, figura: ['lanzador', 2],
+  },
+  // Fase 15 (3.ª edad). El guerrero águila va a pie pero es muy rápido (3 casillas por pulso, como los jinetes) y rompe torres y murallas (`contraDefensas`: más daño a atalayas y empalizadas).
+  aguila: {
+    papel: { rol: 'Rápido y rompe defensas', fuerte: 'torres, murallas, cazadores y lanzadores', debil: 'los tiros desde una atalaya y los guerreros de obsidiana juntos' },
+    nombre: 'Guerrero águila', edad: 3, reglas: 'triario', recoge: { venado: 0.5, guajolote: 0.5 }, pasos: 3, contraDefensas: 1.5,
+    arma: { categoria: 'hacha', nombre: 'Macuahuitl de águila', facultad: null },
+    stats: { pv: 20, fue: 8, def: 2, res: 1, vel: 7, mov: 5, alcance: 1 }, figura: ['aguila', 1],
+  },
+  // El sacerdote no pelea (`noPelea`): cura a los que tiene cerca (ver CURA) y acompaña a la tropa. Se entrena en el templo menor.
+  sacerdote: {
+    papel: { rol: 'Cura a los que tiene cerca', fuerte: 'mantiene vivos a tus soldados', debil: 'cualquier enemigo que lo alcance: no pelea' },
+    nombre: 'Sacerdote', edad: 3, reglas: 'triario', recoge: {}, noPelea: true,
+    arma: { categoria: 'lanza', nombre: 'Bastón de copal', facultad: null },
+    stats: { pv: 14, fue: 1, def: 2, res: 3, vel: 4, mov: 4, alcance: 1 }, figura: ['sacerdote', 1],
+  },
+  // Fase 15 (4.ª edad). El Cuachic: la élite cuerpo a cuerpo de la ciudad (la más dura y la que más pega; cara).
+  cuachic: {
+    papel: { rol: 'Élite: el mejor cuerpo a cuerpo', fuerte: 'guerreros, jinetes y lo que se le ponga delante', debil: 'los tiros desde lejos y su precio' },
+    nombre: 'Cuachic', edad: 4, reglas: 'cuachic', recoge: {},
+    arma: { categoria: 'hacha', nombre: 'Macuahuitl de guerra', facultad: 'filo_obsidiana' },
+    stats: { pv: 28, fue: 10, def: 4, res: 2, vel: 6, mov: 4, alcance: 1 }, figura: ['cuachic', 1],
+  },
+  // El Sacerdote de Tláloc: tira rayos desde lejos y el golpe alcanza también a los enemigos pegados al blanco (`area`: radio y fracción del daño). No ve de cerca: es frágil.
+  sacerdote_tlaloc: {
+    papel: { rol: 'Daña a varios enemigos juntos desde lejos', fuerte: 'grupos apretados de soldados y cazadores', debil: 'jinetes y cualquiera que lo alcance' },
+    nombre: 'Sacerdote de Tláloc', edad: 4, reglas: 'tlaloc', recoge: {}, area: { radio: 1, fraccion: 0.6 },
+    arma: { categoria: 'distancia', nombre: 'Rayo de Tláloc', facultad: null },
+    stats: { pv: 14, fue: 10, def: 1, res: 3, vel: 5, mov: 4, alcance: 4, alcanceMin: 2 }, figura: ['tlaloc', 1],
+  },
+  // El jinete de jaguar veterano: el jinete con más aguante (más vida y defensa).
+  jaguar_vet: {
+    papel: { rol: 'Rápido y duro: da caza', fuerte: 'cazadores, lanzadores y obreros', debil: 'guerreros de obsidiana juntos, atalayas y casas de dardos' },
+    nombre: 'Jinete de jaguar veterano', edad: 3, reglas: 'jaguar', recoge: {}, montada: true,
+    arma: { categoria: 'hacha', nombre: 'Maza de guerra montada', facultad: null },
+    stats: { pv: 30, fue: 8, def: 3, res: 1, vel: 6, mov: 6, alcance: 1 }, figura: ['jaguar', 2],
+  },
+};
+// ---------------------------------------------------------------
+// Entrenamiento: tabla edificio → qué enseña. Cada fila: unidad, edad desde la que se ofrece (y en la que está vigente), coste desde obrero, turnos y, si se
+// puede reentrenar a un soldado que ya tienes, `reentrena: { de, coste, turnos }` (más barato). Para las edades 3 y 4 basta añadir filas (y los edificios).
+// El edificio de una edad posterior sale en el menú de construir con candado hasta alcanzar esa edad (campo `edad` de EDIFICIOS).
+// ---------------------------------------------------------------
+export const ENTRENAMIENTO = {
+  guerreros: [
+    { unidad: 'guerrero', edad: 1, coste: { comida: 40, madera: 10 }, turnos: 1 },
+    { unidad: 'guerrero_obs', edad: 2, coste: { comida: 55, madera: 10, mineral: 8 }, turnos: 2, reentrena: { de: 'guerrero', coste: { comida: 25, mineral: 5 }, turnos: 1 } },
+    { unidad: 'cuachic', edad: 4, coste: { comida: 120, madera: 20, mineral: 35 }, turnos: 3, reentrena: { de: 'aguila', coste: { comida: 60, mineral: 15 }, turnos: 2 } },
+    { unidad: 'aguila', edad: 3, coste: { comida: 75, madera: 15, mineral: 15 }, turnos: 2, reentrena: { de: 'guerrero_obs', coste: { comida: 35, mineral: 8 }, turnos: 1 } },
+  ],
+  puesto: [
+    { unidad: 'cazador', edad: 1, coste: { comida: 30, madera: 20 }, turnos: 1 },
+  ],
+  cuadra: [
+    { unidad: 'jaguar', edad: 2, coste: { comida: 85, madera: 25 }, turnos: 3 },
+    { unidad: 'jaguar_vet', edad: 3, coste: { comida: 100, madera: 25, mineral: 10 }, turnos: 3, reentrena: { de: 'jaguar', coste: { comida: 45, mineral: 8 }, turnos: 2 } },
+  ],
+  templo: [
+    { unidad: 'sacerdote', edad: 3, coste: { comida: 60, madera: 10, mineral: 10 }, turnos: 2 },
+    { unidad: 'sacerdote_tlaloc', edad: 4, coste: { comida: 90, madera: 15, mineral: 30 }, turnos: 3, reentrena: { de: 'sacerdote', coste: { comida: 40, mineral: 15 }, turnos: 2 } },
+  ],
+  dardos: [
+    { unidad: 'lanzador', edad: 2, coste: { comida: 55, madera: 20, mineral: 5 }, turnos: 2, reentrena: { de: 'cazador', coste: { comida: 20, mineral: 4 }, turnos: 1 } },
+  ],
+};
+// Lo anterior, volcado en cada unidad (en qué edificio se entrena, coste y turnos) para que el resto del código lo lea de la unidad.
+for (const [edificio, filas] of Object.entries(ENTRENAMIENTO)) {
+  for (const f of filas) Object.assign(UNIDADES[f.unidad], { en: edificio, coste: f.coste, turnos: f.turnos, reentrena: f.reentrena ?? null });
+}
+// Tropa que se entrena en cada edad (la vigente en esa edad).
+// Fase 13: pasar de edad AÑADE opciones y nunca quita: en cada edad se pueden entrenar todas las unidades de esa edad y de las anteriores (la más nueva primero).
+// Así, sin obsidiana, un bando de la 2.ª edad sigue pudiendo hacer guerreros y cazadores solo con comida y madera.
+const EDADES_JUGABLES_TROPA = 4; // las 4 edades existen en las tablas (la 4.ª aún sin tropa propia)
+export const TROPA_POR_EDAD = {};
+const _filas = Object.values(ENTRENAMIENTO).flat();
+for (let edad = 1; edad <= EDADES_JUGABLES_TROPA; edad += 1) {
+  TROPA_POR_EDAD[edad] = _filas.filter((f) => f.edad <= edad).sort((x, y) => y.edad - x.edad).map((f) => f.unidad);
+}
+
+// Lo que tienen los dos bandos al empezar (el mapa pone las casillas).
+// Sin soldados al principio: solo el edificio principal y tres obreros.
+export const INICIO = { aldeanos: 3, tropa: [] };
+
+// ---------------------------------------------------------------
+// Puntos para el final por turno límite
+// ---------------------------------------------------------------
+// porManada: por cada manada que controlas (la que tiene más de tus unidades a `radioCaza` casillas o menos y ninguna rival cerca de más).
+export const PUNTOS = { porEdad: 30, porEdificio: 4, porAldeano: 1, porSoldado: 2, porManada: 6 };
+export const CAZA = { radioControl: 2 };
+
+// ---------------------------------------------------------------
+// Dónde se puede construir: a 4 casillas o menos de un edificio propio terminado; empalizada y atalaya, además, en cualquier casilla libre que el
+// obrero alcance, salvo a 2 casillas o menos de un edificio enemigo. Sin tope de edificios: lo limitan el terreno y los recursos.
+// ---------------------------------------------------------------
+// Dónde se construye (fase 8): un edificio nuevo va a `radio` casillas o menos de otro edificio tuyo terminado (la ciudad crece como una mancha).
+// `libres` son los puestos avanzados que se pueden plantar lejos (en terreno ya explorado); desde ellos ya se construye cerca.
+// Fase 14: en tiempo real también se plantan lejos los edificios de entrega (`libresVivo`).
+export const OBRA = { radio: 4, libres: ['atalaya', 'mina'], libresVivo: ['granero', 'lenera', 'canteria'], distanciaEnemigo: 2 };
+
+// ---------------------------------------------------------------
+// Datos de la máquina (todo lo que se pueda ajustar sin tocar su lógica)
+// ---------------------------------------------------------------
+export const IA = {
+  ahorroMaxTurnos: 30, // fase 15: como mucho tantos turnos seguidos ahorrando para subir de edad o para la Maravilla
+  aldeanosObjetivo: 10,        // cuántos aldeanos quiere tener (cambia un poco por semilla: extraAldeanos)
+  soldadosParaAtacar: [2, 3], // con cuántos soldados ataca (según su semilla, entre estos dos)
+  ventajaParaAtacar: 0.9,    // ataca si su fuerza es esta vez la del rival (visible) o más
+  turnoAtaqueForzado: 24,    // desde este turno ataca con lo que tenga si ya tiene al menos 2 y no está en desventaja clara
+  turnoAtaqueTotal: 60,      // desde este turno ataca con todo lo que tenga (si son 3 o más), sin mirar la ventaja: así no hay empates eternos
+  estilos: {                 // según la semilla, cada máquina elige: presión temprana o crecer y atacar tarde
+    presion: { prob: 0.4, umbral: [4, 5], casaGuerrerosCon: 4, aldeanosObjetivo: 7 },
+    crece:   { prob: 0.6, umbral: [6, 9], casaGuerrerosCon: 6, aldeanosObjetivo: 10 },
+  },
+  radioDefensa: 7,            // si un enemigo está a esta distancia de su edificio principal, todos defienden
+  radioGuardiaCaza: 3,        // si un enemigo está a esta distancia de sus cazadores, la tropa acude
+  reservaComida: 20,          // comida que guarda antes de gastar en mejoras
+  mejorasDesdeAldeanos: 6,    // fase 9: empieza a comprar mejoras de edificios cuando tiene al menos tantos obreros
+  mejoraReserva: 60,          // fase 9: recursos que deja sin gastar al comprar una mejora (para no frenar casas ni tropa)
+  sitiosConSoldados: 3,       // fase 9: manda a un soldado a tomar un sitio del mapa cuando tiene al menos tantos soldados
+  distanciaEntrega: 5,        // fase 14 (tiempo real): si sus obreros recogen a más de tantas casillas de un punto de entrega, construye uno junto al recurso
+  obrerosParaEntrega: 2,      // fase 14: …pero solo cuando hay al menos tantos obreros lejos de la entrega (merece la pena el edificio)
+  apegoPuesto: 4,              // fase 14: puntos extra que gana su puesto de guardia actual frente a cualquier otro (0 = antes: cambiaba de puesto por puro azar)
+  paradosPrimero: true,        // fase 14 (tiempo real): da trabajo a un obrero parado antes que cualquier otra decisión de economía
+  pesoEntrega: 0.3,            // fase 14 (tiempo real): lo que le pesa a un obrero cada casilla que queda una fuente lejos de un punto de entrega (en casillas de camino)
+  sesgoComida: 150,              // fase 14 (tiempo real): puntos extra de necesidad de comida mientras faltan obreros
+  margenBosqueRival: 1,        // fase 14 (tiempo real): no tala un bosque que queda más cerca del rival que de su edificio principal por más de tantas casillas
+  candidatosObra: 4,           // fase 14 (tiempo real): a cuántos obreros mira como mucho para encargarles una obra
+  extraAldeanosVivo: { presion: 5, crece: 6 }, // fase 14 (tiempo real): obreros de más que el estilo quiere por turnos (en tiempo real la comida es el cuello de botella)
+  maxEntregas: 9,              // fase 14 (tiempo real): como mucho, entre leñeras, graneros y canterías, por bando
+  guerrerosAntesDeEntrega: 0,  // fase 14: con tantos obreros por encima de lo que pide el estilo, la casa de guerreros va antes que otra entrega
+  enfriarObra: 8,              // fase 14 (tiempo real): pulsos que espera antes de volver a buscar sitio para una obra que no tenía sitio
+  descansoSoldado: 4,          // fase 14 (tiempo real): pulsos que un soldado quieto sin rivales a la vista no vuelve a decidir
+  torreEra1: { desdeObreros: 7, madera: 50, maximo: 1 }, // fase 14: con moderación, una torre de vigía en la 1.ª edad (con tantos obreros y tanta madera)
+};
+
+// ---------------------------------------------------------------
+// Fase 15: mercado, curación y calzadas
+// ---------------------------------------------------------------
+// Mercado: cada cambio entrega `lote` de un recurso y devuelve `tasa` × lote de otro (redondeado hacia abajo). «Trueque justo» sube la tasa (efecto `trueque`).
+export const MERCADO = { lote: 20, tasa: 0.7 };
+// Curación: los sanadores devuelven vida a las unidades propias heridas (cada unidad recibe de UNA sola fuente por pulso: la que más cure). Un sacerdote cura a las que están
+// a `radio` casillas o menos; el templo menor, solo a las pegadas a él y más despacio. En tiempo real se cura `pv` cada `cadaPulsos` pulsos (6 pulsos = un tercio de turno); por turnos, `pvTurno` en cada turno. «Hierbas de curación» multiplica por (1 + efecto `curaSacerdote`).
+export const CURA = {
+  sacerdote: { radio: 2, cadaPulsos: 6, pv: 1, pvTurno: 3 },
+  templo: { radio: 1, cadaPulsos: 9, pv: 1, pvTurno: 2 },
+};
+// Calzadas: cerca de tus edificios terminados (a `radio` casillas o menos) todas tus unidades andan `masMov` casilla más cada vez.
+export const CALZADAS = { radio: 3, masMov: 1 };
+
+// ---------------------------------------------------------------
+// Mejoras de edificios (fase 9): decisiones de en qué gastar. Cada una se compra UNA vez, en un edificio de su tipo (`en`) terminado, cuesta recursos y
+// tarda `turnos` (el edificio queda ocupado investigando; las demás cosas no se paran). Las de edad 2 salen con candado hasta entonces.
+// efecto: claves que suma `bonoDe()` (economia/estado): recogida (fracción de más para todo lo que recogen los obreros), recogidaBosque (fracción extra solo en el bosque),
+// comidaMilpa y comidaCorral (comida fija más por campo y por corral), defensaCuerpo y fuerzaCuerpo (soldados cuerpo a cuerpo), alcanceDist y fuerzaDist (tiradores),
+// pvMuro (fracción más de vida de las empalizadas), vistaAtalaya y alcanceAtalaya (casillas más).
+// ---------------------------------------------------------------
+export const MEJORAS = {
+  cestos:        { nombre: 'Cestos grandes', en: 'principal', edad: 1, coste: { madera: 50, comida: 40 }, turnos: 2, efecto: { recogida: 0.2 }, texto: 'Los obreros recogen un 20 % más de todo.' },
+  hachas:        { nombre: 'Hachas de piedra pulida', en: 'principal', edad: 1, coste: { madera: 40, piedra: 20 }, turnos: 2, efecto: { recogidaBosque: 0.3 }, texto: 'Un 30 % más de madera de los bosques.' },
+  acequias:      { nombre: 'Acequias', en: 'milpa', edad: 1, coste: { madera: 50, piedra: 10 }, turnos: 2, efecto: { comidaMilpa: 3 }, texto: 'Cada campo da 3 de comida más por turno.' },
+  cria:          { nombre: 'Cría selecta', en: 'corral', edad: 1, coste: { madera: 40, comida: 30 }, turnos: 2, efecto: { comidaCorral: 2 }, texto: 'Cada corral da 2 de comida más por turno.' },
+  escudos:       { nombre: 'Escudos de caña', en: 'guerreros', edad: 1, coste: { madera: 40, piedra: 15 }, turnos: 2, efecto: { defensaCuerpo: 1 }, texto: 'Los guerreros reciben menos daño (+1 de defensa).' },
+  filo:          { nombre: 'Filo de obsidiana', en: 'guerreros', edad: 2, coste: { madera: 30, piedra: 20, mineral: 30 }, turnos: 3, efecto: { fuerzaCuerpo: 1 }, texto: 'Los guerreros pegan más fuerte (+1 de fuerza).' },
+  emplumados:    { nombre: 'Dardos emplumados', en: 'puesto', edad: 1, coste: { madera: 40, comida: 30 }, turnos: 2, efecto: { alcanceDist: 1 }, texto: 'Cazadores y lanzadores disparan una casilla más lejos.' },
+  lanzadardos:   { nombre: 'Lanzadardos largo', en: 'dardos', edad: 2, coste: { madera: 30, mineral: 25 }, turnos: 3, efecto: { fuerzaDist: 2 }, texto: 'Cazadores y lanzadores hacen más daño (+2 de fuerza).' },
+  muro:          { nombre: 'Muro reforzado', en: 'empalizada', edad: 1, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { pvMuro: 0.3 }, texto: 'Las empalizadas aguantan un 30 % más.' },
+  braseros:      { nombre: 'Braseros de vigía', en: 'atalaya', edad: 2, coste: { madera: 30, piedra: 30 }, turnos: 2, efecto: { vistaAtalaya: 1, alcanceAtalaya: 1 }, texto: 'Las atalayas ven y disparan una casilla más lejos.' },
+  // Fase 15 (3.ª edad)
+  calzadas:      { nombre: 'Calzadas', en: 'principal', edad: 3, coste: { madera: 80, piedra: 60, mineral: 25 }, turnos: 3, efecto: { calzadas: 1 }, texto: 'Todos tus soldados y obreros andan una casilla más cerca de tus edificios.' },
+  armadura:      { nombre: 'Armadura de algodón', en: 'guerreros', edad: 3, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { defensaSoldados: 1 }, texto: 'Todos tus soldados reciben menos daño de golpes y disparos (+1 de defensa).' },
+  hierbas:       { nombre: 'Hierbas de curación', en: 'templo', edad: 3, coste: { comida: 60, madera: 40, mineral: 20 }, turnos: 3, efecto: { curaSacerdote: 0.5 }, texto: 'Los sacerdotes y el templo curan un 50 % más.' },
+  trueque:       { nombre: 'Trueque justo', en: 'mercado', edad: 3, coste: { madera: 60, piedra: 40 }, turnos: 3, efecto: { trueque: 0.15 }, texto: 'En el mercado recibes más por lo que entregas (de 14 a 17 por cada 20).' },
+  // Fase 15 (4.ª edad)
+  orden:         { nombre: 'Orden de los guerreros', en: 'guerreros', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { entrenarRapido: 0.3 }, texto: 'Entrenar tropa en la Casa de guerreros tarda un 30 % menos.' },
+  jinetes:       { nombre: 'Jinetes del señor', en: 'cuadra', edad: 4, coste: { comida: 80, madera: 40, mineral: 40 }, turnos: 3, efecto: { fuerzaJinetes: 2 }, texto: 'Tus jinetes pegan más fuerte (+2 de fuerza).' },
+  tributo:       { nombre: 'Tributo', en: 'principal', edad: 4, coste: { madera: 80, piedra: 80, mineral: 40 }, turnos: 3, efecto: { tributo: 4 }, texto: 'Sin hacer nada entran 4 de cada recurso por turno.' },
+  ofrenda:       { nombre: 'Ofrenda de lluvia', en: 'templo', edad: 4, coste: { comida: 60, madera: 40, mineral: 30 }, turnos: 3, efecto: { areaTlaloc: 1, alcanceTlaloc: 1 }, texto: 'Los sacerdotes de Tláloc llegan una casilla más lejos y su rayo alcanza a más enemigos.' },
+  granmuralla:   { nombre: 'Gran muralla', en: 'empalizada', edad: 4, coste: { madera: 70, piedra: 90, mineral: 30 }, turnos: 3, efecto: { pvDefensas: 0.5 }, texto: 'Murallas y torres aguantan un 50 % más.' },
+  flechas:       { nombre: 'Flechas de fuego', en: 'atalaya', edad: 3, coste: { madera: 50, piedra: 40, mineral: 25 }, turnos: 3, efecto: { danoAtalaya: 2 }, texto: 'Las torres hacen más daño (+2 por disparo).' },
+};
+
+// ---------------------------------------------------------------
+// Sitios del mapa (fase 9): lugares por los que pelear, a medio camino y ocultos por la niebla hasta explorarlos. Su sitio está en mapa.js.
+// Se toman dejando una unidad encima durante un turno completo sin enemigos pegados; se pierden si el rival hace lo mismo.
+// ---------------------------------------------------------------
+export const SITIOS = {
+  manantial: { nombre: 'Manantial', cuenta: 'Mientras es tuyo, da comida cada turno.', comida: 12 },
+  templo:    { nombre: 'Templo antiguo', cuenta: 'Mientras es tuyo, entrenar tropa tarda un turno menos (mínimo uno).', menosTurnos: 1 },
+  mirador:   { nombre: 'Mirador', cuenta: 'Mientras es tuyo, ves un radio grande a su alrededor.', radio: 6 },
+};
+export const TOMA_SITIO = { distanciaEnemigo: 1 }; // un enemigo a esta distancia (casillas) o menos de la casilla impide tomarla
+
+// ---------------------------------------------------------------
+// Tiempo real (fase 12): el juego avanza por «pulsos»; un pulso es un turno de AMBOS bandos resuelto a la vez. Estos números SOLO se usan con `estado.vivo`
+// (el modo por turnos no los toca). Un «turno» de las cifras de arriba equivale a `pulsosPorTurno` pulsos: la recogida, las obras, los entrenos y las
+// mejoras avanzan 1/pulsosPorTurno de turno en cada pulso. La marcha y el golpe tienen cifras propias porque con el reloj corriendo se sienten distinto.
+// ---------------------------------------------------------------
+export const TIEMPO_REAL = {
+  pulsosPorTurno: 18,                                     // cuántos pulsos valen un turno de economía (recogida, obra, entreno, mejora, edad)
+  pasosMontada: 3,                                        // fase 13: los jinetes de jaguar andan 3 casillas por pulso (las rápidas)
+  pasos: 2,                                               // casillas que anda una unidad por pulso (en el modo por turnos son 4 por turno)
+  cadenciaGolpe: 3,                                       // un soldado golpea una vez cada tantos pulsos (los primeros golpes se reparten por su número)
+  cadenciaAtalaya: 3,                                     // lo mismo para el disparo de la atalaya
+  segundosPorPulso: { lenta: 3, normal: 1.5, rapida: 0.7 }, // lo que dura un pulso en cada velocidad
+  cadaIA: 2,                                              // la máquina decide una vez cada tantos pulsos…
+  ordenesIA: 2,                                           // …y da como mucho tantas órdenes en cada decisión (una persona no pulsa más deprisa)
+  maxRecuperacion: 4,                                     // si la pestaña estuvo oculta, al volver se juegan como mucho tantos pulsos de golpe
+  guardarCada: 6,                                         // guardado automático cada tantos pulsos
+  // Fase 14: los obreros llevan lo que recogen. `max`: lo que cabe en una carga; `factor`: cuánto más rápido se recoge en tiempo real para compensar los viajes
+  // (con la entrega a 3-4 casillas sale parecido al ritmo de antes; a 8 o más, claramente peor); `esperaMax`: pulsos que espera junto a la entrega llena antes de rendirse.
+  carga: { max: 10, factor: 1.25, esperaMax: 8 },
+};

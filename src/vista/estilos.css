@@ -1,0 +1,461 @@
+/* Estilos del juego: tablero a pantalla completa y, encima, solo lo mínimo flotando (turno, menú, ayuda, recentrar, terminar
+   turno) y las tarjetas que aparecen junto a la unidad cuando toca. También portada, ayuda, menú, ficha y pantalla final.
+   Para quién: quien juega (móvil vertical primero, apaisado y escritorio también). Módulo: vista.
+   Sistema visual: piedra y bronce con textura oscura (Roma en rojo y oro, mexicas en turquesa y jade), marcos de 9 cortes con
+   `border-image` (arte de assets-ui/, escala ×2 sobre el píxel del dibujo), botones de oro y de piedra en tres estados,
+   títulos con una pila de fuentes serif del sistema (no se descarga ninguna fuente), texto con la fuente legible del sistema.
+   Botones de al menos 44 px; foco visible con teclado; respeta prefers-reduced-motion y ?quieto. */
+
+/* ---------------------------------------------------------------
+   Base, colores y tipografía
+   --------------------------------------------------------------- */
+:root {
+  --tinta: #2a1219;            /* fondo oscuro cálido (el del interior de los marcos) */
+  --tinta2: #3b1c25;
+  --oro: #f4c84f;
+  --bronce: #b9792f;
+  --marmol: #f6eed9;           /* texto sobre fondo oscuro */
+  --suave: #d6c7aa;            /* texto secundario: contraste alto sobre --tinta */
+  --roma: #d8393f;
+  --mexica: #25bfb2;
+  --bueno: #a9ecb9;
+  --malo: #ffb3a8;
+  --f-titulo: 'Palatino Linotype', 'Book Antiqua', Palatino, 'Iowan Old Style', 'Hoefler Text', Georgia, serif;
+  --f-texto: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14090e; color: var(--marmol); font-family: var(--f-texto); font-size: 16px; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #000a; }
+img { image-rendering: pixelated; }
+.retrato, .retrato--grande, .previa, .bando-btn__retrato img { image-rendering: auto; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------------------------------------------------------------
+   Aplicación: el tablero ocupa toda la pantalla (de borde a borde, bajo las zonas seguras)
+   --------------------------------------------------------------- */
+#app {
+  position: fixed; inset: 0;
+  --seg-arriba: env(safe-area-inset-top, 0px); --seg-abajo: env(safe-area-inset-bottom, 0px);
+  --seg-izq: env(safe-area-inset-left, 0px); --seg-der: env(safe-area-inset-right, 0px);
+}
+#escenario { position: absolute; inset: 0; overflow: hidden; background: url('../../assets/tablero/fondo.png') center / cover no-repeat, radial-gradient(ellipse at 50% 38%, #4a4390 0%, #2b2450 45%, #14152a 100%); }
+#escenario::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 60%, rgba(20,6,12,0.55) 100%); }
+#lienzo { position: absolute; inset: 0; }
+.lienzo-juego { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+
+/* ---------------------------------------------------------------
+   Lo permanente, pequeño y flotando: turno, menú y ayuda (arriba); recentrar y terminar turno (abajo)
+   --------------------------------------------------------------- */
+#cabecera { position: absolute; z-index: 9; top: max(8px, var(--seg-arriba)); left: max(8px, var(--seg-izq)); right: max(8px, var(--seg-der)); display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+#cabecera > * { pointer-events: auto; }
+.turno { flex: 1 1 0; max-width: max-content; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; min-height: 44px; border-radius: 12px; border: 2px solid var(--bronce); border-left-width: 5px; background: url('../../assets-ui/interfaz/textura-panel.png') #2a1219; background-size: 128px; box-shadow: 0 3px 0 #0007; line-height: 1.15; }
+.turno--vacio { display: none; }
+.turno--romanos { border-left-color: var(--roma); }
+.turno--mexicas { border-left-color: var(--mexica); }
+.turno__emblema { height: 34px; width: auto; flex: none; }
+.turno__texto { display: flex; flex-direction: column; min-width: 0; }
+.turno__num { font-size: 0.72rem; color: var(--suave); }
+.turno strong { font: 700 1rem var(--f-titulo); letter-spacing: 0.02em; }
+.cabecera__botones { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.giro { width: 16px; height: 16px; border: 3px solid #5b3a2f; border-top-color: var(--oro); border-radius: 50%; animation: gira 0.9s linear infinite; flex: none; }
+@keyframes gira { to { transform: rotate(360deg); } }
+/* El contenedor no recoge toques (solo sus botones): si no, su caja vacía —p. ej. donde está «Terminar turno» oculto— tapaba los botones del menú que cayeran debajo. */
+.flota--abajo { pointer-events: none; }
+.flota--abajo > * { pointer-events: auto; }
+.flota--abajo { position: absolute; z-index: 9; right: max(10px, var(--seg-der)); bottom: max(10px, var(--seg-abajo)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* Mientras se elige acción o se mira una previsión, «Terminar turno» se retira para no estorbar. */
+#app[data-fase="menu"] #btn-terminar, #app[data-fase="objetivo"] #btn-terminar, #app[data-fase="prevision"] #btn-terminar, #app[data-fase="confirmar"] #btn-terminar { visibility: hidden; }
+@media (max-width: 280px) { .cabecera__botones { flex-wrap: wrap; max-width: 100%; } }
+/* Con zoom alto (pantalla útil de ~190 px) el rótulo del turno se queda en el escudo, el nombre y el número, en una caja baja, y no crece en vertical tapando el mapa. */
+@media (max-width: 230px) { .turno { padding: 3px 6px 3px 4px; gap: 4px; } .turno__emblema { height: 26px; } .turno strong { font-size: 0.78rem; line-height: 1.05; overflow-wrap: anywhere; } .turno__num { display: none; } }
+
+/* ---------------------------------------------------------------
+   Botones: oro (principal) y piedra (secundario) en reposo, pulsado y desactivado; redondos para los iconos.
+   La imagen cambia al instante al tocar (sin esperar al soltar).
+   --------------------------------------------------------------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; min-width: 48px; padding: 0 2px; cursor: pointer; border: solid transparent; border-width: 12px 12px 14px 12px; background: none; color: #2b1500; font: 700 1rem var(--f-titulo); letter-spacing: 0.02em; text-shadow: 0 1px 0 #fff6; border-image: url('../../assets-ui/interfaz/boton-oro-reposo.png') 6 6 7 6 fill / 12px 12px 14px 12px stretch; image-rendering: pixelated; user-select: none; }
+.btn:active:not(:disabled) { border-image-source: url('../../assets-ui/interfaz/boton-oro-pulsado.png'); padding-top: 3px; }
+.btn:disabled { border-image-source: url('../../assets-ui/interfaz/boton-oro-desactivado.png'); color: #4b4b52; cursor: default; }
+/* Piedra: el medio de cada lado y el relleno se REPITEN al doble del píxel (el arte está hecho simétrico para que no se noten las
+   uniones); no se estiran, así el grano de la piedra queda nítido como el del botón dorado. */
+.btn--sec { color: #fff; text-shadow: 0 2px 0 #000, 0 0 3px #000, 0 0 6px #000a; border-image-source: url('../../assets-ui/interfaz/boton-piedra-reposo.png'); border-image-repeat: repeat; }
+.btn--sec:active:not(:disabled) { border-image-source: url('../../assets-ui/interfaz/boton-piedra-pulsado.png'); }
+.btn--sec:disabled { border-image-source: url('../../assets-ui/interfaz/boton-piedra-desactivado.png'); color: #b4b4bd; text-shadow: 0 2px 0 #000, 0 0 3px #000; }
+.btn--peligro { color: #fff; text-shadow: 0 2px 0 #5a0d12; filter: hue-rotate(-38deg) saturate(1.5) brightness(0.95); }
+.btn--ancho { width: 100%; }
+.btn small { font-weight: 400; opacity: 0.85; }
+.btn--turno { font-size: 0.92rem; white-space: nowrap; box-shadow: 0 6px 12px #0006; }
+.btn-redondo { width: 44px; height: 44px; padding: 0; border: 0; flex: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; background: url('../../assets-ui/interfaz/boton-redondo-reposo.png') center / 100% 100% no-repeat; image-rendering: pixelated; color: #f8dfa6; font: 700 1.25rem/1 var(--f-titulo); text-shadow: 0 2px 0 #000; }
+.btn-redondo:active:not(:disabled) { background-image: url('../../assets-ui/interfaz/boton-redondo-pulsado.png'); }
+.btn-redondo:active:not(:disabled) span { transform: translateY(2px); }
+.btn-redondo:disabled { background-image: url('../../assets-ui/interfaz/boton-redondo-desactivado.png'); opacity: 0.75; }
+
+/* ---------------------------------------------------------------
+   Marco de piedra y bronce (9 cortes) para diálogos grandes
+   --------------------------------------------------------------- */
+.marco { border: solid transparent; border-width: 28px 40px; border-image: url('../../assets-ui/interfaz/marco-grande.png') 14 20 14 20 fill / 28px 40px 28px 40px round; background: none; }
+.titulo-pergamino { margin: 0 0 10px; text-align: center; font: 700 1.3rem var(--f-titulo); color: var(--oro); letter-spacing: 0.04em; text-shadow: 0 2px 0 #000; }
+.ayuda { margin: 4px 0 8px; color: var(--suave); font-size: 0.9rem; line-height: 1.35; }
+.ayuda--grande { font-size: 1.05rem; color: var(--marmol); margin: 8px 0 14px; }
+
+/* ---------------------------------------------------------------
+   Capa de tarjetas flotantes: no se come los gestos del mapa; solo lo que tiene botones o texto los recoge
+   --------------------------------------------------------------- */
+.panel { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.panel > *, .panel .flotante { pointer-events: auto; }
+.flotante { position: fixed; left: 0; top: 0; z-index: 8; width: min(268px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 6px; touch-action: manipulation; }
+.flotante--duelo { width: min(332px, calc(100vw - 16px)); }
+.entra { animation: entra 0.17s ease-out both; }
+@keyframes entra { from { opacity: 0; transform: translateY(6px) scale(0.94); } to { opacity: 1; transform: none; } }
+
+/* Tarjeta corta: retrato pequeño, nombre, vida y arma. Tocarla abre la ficha completa. */
+.tarjeta { position: relative; display: flex; border-radius: 12px; border: 2px solid var(--bronce); border-left-width: 6px; background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; box-shadow: 0 6px 14px #0008; }
+.tarjeta--romanos { border-left-color: var(--roma); }
+.tarjeta--mexicas { border-left-color: var(--mexica); }
+.tarjeta__abrir { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 66px; padding: 6px 8px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 10px; }
+.tarjeta__abrir:active { background: #fff1; }
+.retrato { width: 52px; height: 52px; flex: none; border-radius: 8px; border: 2px solid var(--bronce); object-fit: cover; background: #0005; }
+.tarjeta--romanos .retrato, .lado--romanos .retrato { border-color: var(--roma); }
+.tarjeta--mexicas .retrato, .lado--mexicas .retrato { border-color: var(--mexica); }
+.tarjeta__datos { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.tarjeta__titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.tarjeta__titulo strong { font: 700 1.02rem var(--f-titulo); }
+.tarjeta__arma { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; color: var(--suave); min-width: 0; }
+.tarjeta__arma span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Versión compacta de la tarjeta (cuando no hay hueco para la normal sin tapar casillas marcadas): sin el nombre del arma ni la mochila (quedan el icono y los usos) y con retrato menor. */
+.flotante[data-disp="compacta"] .tarjeta__arma { display: none; }
+.flotante[data-disp="compacta"] .retrato { width: 40px; height: 40px; }
+.flotante[data-disp="compacta"] .tarjeta__abrir { min-height: 52px; padding-top: 4px; padding-bottom: 4px; }
+.flotante[data-disp="compacta"] .tarjeta__cerrar { width: 40px; }
+.tarjeta__cerrar { width: 44px; flex: none; border: 0; border-left: 1px solid #fff2; background: none; color: var(--suave); font-size: 1.1rem; cursor: pointer; border-radius: 0 10px 10px 0; }
+.tarjeta__cerrar:active { background: #fff2; }
+.tarjeta--terreno { flex-direction: column; padding: 8px 10px; gap: 4px; }
+.tarjeta--terreno p { margin: 0; font-size: 0.88rem; line-height: 1.3; }
+.suave { color: var(--suave); }
+.terreno__nombre { font: 700 1.1rem var(--f-titulo); color: var(--oro); }
+.icono { height: 26px; width: auto; flex: none; }
+.rango { font-size: 0.68rem; padding: 1px 7px; border-radius: 99px; background: #4a3036; color: var(--suave); white-space: nowrap; }
+.rango--2 { background: #6b5410; color: #ffe27a; }
+.rango--3 { background: #7a2a8a; color: #ffd6ff; }
+
+/* Barra de vida con el marco nuevo: el relleno cambia de color y la cifra va al lado */
+.barra-vida { display: flex; align-items: center; gap: 6px; }
+.barra { position: relative; flex: 1; min-width: 56px; max-width: 130px; height: 24px; border: solid transparent; border-width: 0 12px; border-image: url('../../assets-ui/interfaz/barra-marco.png') 0 6 fill / 0 12px 0 12px stretch; image-rendering: pixelated; }
+.barra__relleno { position: absolute; left: -6px; top: 5px; bottom: 5px; max-width: calc(100% + 12px); background: url('../../assets-ui/interfaz/barra-verde.png') left / 100% 100% no-repeat; image-rendering: pixelated; }
+.barra__relleno--medio { background-image: url('../../assets-ui/interfaz/barra-amarilla.png'); }
+.barra__relleno--bajo { background-image: url('../../assets-ui/interfaz/barra-roja.png'); }
+.barra__num { font: 700 0.84rem var(--f-titulo); white-space: nowrap; }
+
+/* Menú de acciones pegado a la unidad: una placa pequeña con solo los botones y una punta que señala a la unidad.
+   Se pone en columna cuando va a un lado y en fila (o en dos columnas si no cabe) cuando va arriba o abajo; hud.js elige. */
+.flotante--menu { width: max-content; max-width: calc(100vw - 16px); padding: 5px 6px 4px; border-radius: 12px; border: 2px solid var(--bronce); background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; image-rendering: pixelated; box-shadow: 0 6px 14px #0008; gap: 0; }
+.flotante--menu .acciones { display: flex; flex-direction: column; gap: 0; }
+.flotante--menu[data-disp="fila"] .acciones { flex-direction: row; }
+.flotante--menu[data-disp="rejilla"] .acciones { display: grid; grid-template-columns: repeat(2, auto); gap: 0 2px; }
+.accion { padding: 0 4px; justify-content: flex-start; font-size: 0.95rem; min-height: 44px; }
+.accion span { white-space: nowrap; }
+.flotante--menu .btn { min-width: 112px; }
+/* Con zoom alto la pantalla útil es muy estrecha: los botones se encogen en vez de salirse de la placa. */
+@media (max-width: 230px) { .flotante--menu .btn { min-width: 0; } }
+.flotante--menu .icono { height: 18px; }
+/* Punta: triángulo en el borde de la placa que mira a la unidad; --punta es su posición a lo largo de ese borde. */
+.punta { position: absolute; width: 0; height: 0; display: none; pointer-events: none; border: 12px solid transparent; }
+.punta::after { content: ''; position: absolute; width: 0; height: 0; border: 8px solid transparent; }
+.flotante--menu[data-lado="derecha"] .punta, .flotante--menu[data-lado="izquierda"] .punta, .flotante--menu[data-lado="arriba"] .punta, .flotante--menu[data-lado="abajo"] .punta { display: block; }
+.flotante--menu[data-lado="derecha"] .punta { left: -24px; top: calc(var(--punta, 30px) - 12px); border-right-color: var(--oro); }
+.flotante--menu[data-lado="derecha"] .punta::after { left: -5px; top: -8px; border-right-color: var(--tinta2); }
+.flotante--menu[data-lado="izquierda"] .punta { right: -24px; top: calc(var(--punta, 30px) - 12px); border-left-color: var(--oro); }
+.flotante--menu[data-lado="izquierda"] .punta::after { right: -5px; top: -8px; border-left-color: var(--tinta2); }
+.flotante--menu[data-lado="abajo"] .punta { top: -24px; left: calc(var(--punta, 30px) - 12px); border-bottom-color: var(--oro); }
+.flotante--menu[data-lado="abajo"] .punta::after { top: -5px; left: -8px; border-bottom-color: var(--tinta2); }
+.flotante--menu[data-lado="arriba"] .punta { bottom: -24px; left: calc(var(--punta, 30px) - 12px); border-top-color: var(--oro); }
+.flotante--menu[data-lado="arriba"] .punta::after { bottom: -5px; left: -8px; border-top-color: var(--tinta2); }
+
+/* Barra de «elige objetivo» (abajo, pasajera) y diálogo de confirmar */
+.barra-objetivo { position: fixed; z-index: 8; left: 50%; transform: translateX(-50%); bottom: max(12px, var(--seg-abajo)); width: min(420px, calc(100vw - 150px)); min-width: 270px; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; justify-content: center; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--bronce); background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; box-shadow: 0 6px 14px #0008; }
+.barra-objetivo p { margin: 0; flex: 1 1 160px; font-size: 0.95rem; line-height: 1.3; }
+.barra-objetivo.entra { animation-name: entra-centro; }
+@keyframes entra-centro { from { opacity: 0; transform: translateX(-50%) translateY(8px); } to { opacity: 1; transform: translateX(-50%); } }
+.dialogo { position: fixed; z-index: 12; left: 50%; top: 50%; width: min(340px, calc(100vw - 24px)); transform: translate(-50%, -50%); padding: 14px; border-radius: 14px; border: 2px solid var(--bronce); background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; box-shadow: 0 0 0 100vmax #0007, 0 10px 24px #000a; text-align: center; }
+.dialogo.entra { animation-name: entra-dialogo; }
+@keyframes entra-dialogo { from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.dialogo p { margin: 0 0 8px; font-size: 1.05rem; line-height: 1.35; }
+.dialogo__botones { display: flex; flex-direction: column; gap: 2px; }
+
+/* Pista breve que se desvanece (no es un panel fijo) */
+.pista { position: absolute; z-index: 7; left: 50%; top: calc(max(8px, var(--seg-arriba)) + 56px); transform: translateX(-50%); max-width: min(86%, 420px); padding: 7px 14px; border-radius: 99px; background: #1c0f16e8; border: 1px solid var(--bronce); font-size: 0.9rem; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.22s; line-height: 1.3; }
+.pista.visible { opacity: 1; }
+.pista.cede, .pista.tapada { opacity: 0; }
+
+/* Previsión de combate: tarjeta con marco pequeño, entre los dos contendientes */
+.duelo-card { border: solid transparent; border-width: 16px 22px; border-image: url('../../assets-ui/interfaz/marco-pequeno.png') 8 11 8 11 fill / 16px 22px 16px 22px round; background: none; filter: drop-shadow(0 6px 10px #0009); }
+.duelo-card__titulo { margin: -4px 0 6px; text-align: center; font: 700 0.95rem var(--f-titulo); color: var(--oro); letter-spacing: 0.04em; }
+.duelo { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 6px; position: relative; }
+.lado { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 0.85rem; }
+.lado strong { font: 700 0.95rem var(--f-titulo); }
+.lado__rol { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--suave); }
+.lado .retrato { width: 60px; height: 60px; }
+.lado__dano b { font: 700 1.3rem var(--f-titulo); color: var(--oro); }
+.lado__dano { display: flex; align-items: center; gap: 4px; }
+.lado .barra-vida { width: 100%; justify-content: center; }
+.duelo__vs { align-self: center; font-size: 1.3rem; color: var(--oro); flex: none; }
+.baja { color: var(--malo); }
+.cae { color: #ff8a7d; font-style: normal; font-weight: 700; }
+.oro { color: var(--oro); }
+.insignia { font-size: 0.72rem; padding: 1px 8px; border-radius: 99px; border: 1px solid; font-weight: 700; }
+.insignia--bueno { border-color: #3f9d57; background: #173a25; color: var(--bueno); }
+.insignia--malo { border-color: #c0483f; background: #451c1d; color: var(--malo); }
+.golpes-detalle { margin-top: 6px; font-size: 0.8rem; }
+.golpes-detalle summary { cursor: pointer; color: var(--suave); padding: 8px 0; min-height: 36px; }
+.golpes { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 32dvh; overflow-y: auto; }
+.golpe { padding: 4px 8px; border-radius: 6px; border-left: 3px solid #fff4; background: #0004; }
+.golpe--romanos { border-color: var(--roma); } .golpe--mexicas { border-color: var(--mexica); }
+.golpe__rotulo { color: var(--suave); font-size: 0.72rem; }
+.golpe__dano { font-size: 1rem; color: var(--oro); }
+.motivos { display: flex; flex-wrap: wrap; gap: 3px 5px; list-style: none; margin: 3px 0 0; padding: 0; }
+.motivo { font-size: 0.74rem; line-height: 1.3; padding: 1px 8px 1px 5px; border-radius: 99px; border: 1px solid #fff4; color: var(--suave); margin: 4px 0 0; }
+.motivos .motivo { margin: 0; }
+.motivo__marca { margin-right: 3px; font-size: 0.68rem; }
+.motivo--bueno { border-color: #3f9d57; background: #173a25; color: var(--bueno); }
+.motivo--malo { border-color: #c0483f; background: #451c1d; color: var(--malo); }
+/* Facultad pasiva: borde de trazos (no es un botón) y etiqueta «Pasiva»; verde con ✓ si se aplica, gris con – si no */
+.motivo--pasiva { border-style: dashed; border-color: #b9a37a; display: block; border-radius: 10px; background: #0003; }
+.motivo--aplica { border-color: #3f9d57; background: #173a25; color: var(--bueno); }
+.pasiva__tag, .pasiva__etiqueta { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; color: var(--oro); }
+.duelo-card__botones { display: flex; gap: 6px; margin-top: 4px; }
+.duelo-card__botones .btn { flex: 1; font-size: 0.92rem; }
+
+/* Ficha completa: se abre solo si se pide; se cierra tocando fuera */
+.ficha__cabeza { display: flex; gap: 12px; align-items: flex-start; }
+.retrato--grande { width: 108px; height: 144px; border-radius: 10px; border-width: 3px; }
+.ficha--romanos .retrato { border-color: var(--roma); } .ficha--mexicas .retrato { border-color: var(--mexica); }
+.ficha__titulos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ficha__titulos h2 { margin: 0; font: 700 1.4rem var(--f-titulo); color: var(--oro); text-shadow: 0 2px 0 #000; }
+.ficha__rangos { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; align-items: center; }
+.bando { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; padding: 1px 8px 1px 4px; border-radius: 99px; color: #fff; }
+.bando--romanos { background: #a32a30; } .bando--mexicas { background: #0e7d75; }
+.bando img { width: auto; }
+.papel { font-size: 0.72rem; color: var(--suave); }
+.chips { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 10px; background: #0004; border: 1px solid #fff2; text-align: center; }
+.chip b { font: 700 1.15rem var(--f-titulo); }
+.chip span { font-size: 0.7rem; color: var(--suave); }
+.ficha__arma { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 0.92rem; line-height: 1.3; }
+.ficha__arma span { color: var(--suave); }
+.pasiva { margin: 4px 0 8px; padding: 6px 10px; border: 1px dashed #b9a37a; border-radius: 10px; background: #0003; }
+.pasiva p { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.35; }
+.ficha__linea { margin: 6px 0 0; font-size: 0.88rem; display: flex; align-items: center; gap: 6px; }
+.ficha__linea--suave { color: var(--suave); }
+.ficha__linea--oro { color: var(--oro); }
+.hoja--ficha .btn--ancho { margin-top: 10px; }
+
+/* ---------------------------------------------------------------
+   Hojas (ayuda, menú de la partida, ficha): marco grande sobre un velo oscuro
+   --------------------------------------------------------------- */
+.hoja { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: max(6px, var(--seg-arriba)) max(6px, var(--seg-der)) max(6px, var(--seg-abajo)) max(6px, var(--seg-izq)); background: rgba(10, 4, 8, 0.72); }
+.hoja[hidden] { display: none; }
+.hoja__caja { scrollbar-width: thin; padding-right: 8px; width: min(430px, 100%); max-height: 100%; overflow-y: auto; background-color: transparent; color: var(--marmol); display: flex; flex-direction: column; gap: 6px; animation: entra 0.18s ease-out both; }
+.hoja__caja::before { content: ''; }
+.hoja__seccion { margin: 12px 0 4px; font: 700 1.05rem var(--f-titulo); color: var(--oro); border-bottom: 1px solid #b9792f88; padding-bottom: 2px; }
+.triangulo, .extras, .terrenos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.triangulo li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #0004; font-size: 1rem; flex-wrap: wrap; }
+.vence { color: var(--suave); font-size: 0.85rem; }
+.extras li, .terrenos li { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; line-height: 1.3; }
+.muestra { width: 26px; height: 26px; flex: none; border-radius: 6px; border: 2px solid #0008; }
+.basico { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: var(--suave); font-size: 0.92rem; line-height: 1.4; }
+.menu__bloque { display: flex; flex-direction: column; gap: 2px; }
+.menu__bloque[hidden] { display: none; }
+
+/* ---------------------------------------------------------------
+   Carteles pasajeros sobre el tablero (cambio de turno, subida de rango, mítico) y avisos
+   --------------------------------------------------------------- */
+.cartel { position: absolute; z-index: 10; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(0.85); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 220px; padding: 12px 34px 14px; text-align: center; pointer-events: none; opacity: 0; max-width: 94%; border: solid transparent; border-width: 0 16px; border-image: url('../../assets-ui/interfaz/etiqueta-roja.png') 0 7 fill / 0 14px 0 14px stretch; image-rendering: pixelated; filter: drop-shadow(0 6px 8px #0009); }
+.cartel--mexicas { border-image-source: url('../../assets-ui/interfaz/etiqueta-turquesa.png'); }
+.cartel--rango, .cartel--mitico, .cartel--gemelo, .cartel--normal { border-image-source: url('../../assets-ui/interfaz/etiqueta-roja.png'); }
+.cartel--mexicas, .cartel--mitico { border-image-source: url('../../assets-ui/interfaz/etiqueta-turquesa.png'); }
+.cartel strong { font: 700 1.5rem var(--f-titulo); letter-spacing: 0.03em; text-shadow: 0 2px 0 #000; color: #fff; }
+.cartel span { color: #fbeee0; font-size: 0.9rem; text-shadow: 0 1px 0 #0008; }
+.cartel__emblema { height: 72px; width: auto; margin-top: -42px; filter: drop-shadow(0 3px 3px #0008); }
+.cartel .retrato { width: 72px; height: 72px; margin-top: -40px; border-color: var(--oro); border-width: 3px; box-shadow: 0 4px 8px #000a; }
+.cartel--rango strong, .cartel--mitico strong { color: var(--oro); }
+.cartel--mitico strong { font-size: 1.7rem; }
+.cartel.visible { animation: cartel 0.2s ease-out forwards; }
+@keyframes cartel { from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.aviso { position: absolute; z-index: 11; left: 50%; top: calc(max(8px, var(--seg-arriba)) + 60px); transform: translateX(-50%); max-width: 90%; padding: 8px 14px; border-radius: 99px; background: #1c0f16f2; border: 1px solid var(--bronce); font-size: 0.88rem; pointer-events: none; opacity: 0; transition: opacity 0.2s; text-align: center; }
+.aviso.visible { opacity: 1; }
+
+/* ---------------------------------------------------------------
+   Portada (inicio) y pantalla final
+   --------------------------------------------------------------- */
+/* Centrado «seguro»: si la caja es más alta que la pantalla (móvil apaisado, letra grande) se puede bajar con el dedo y no se corta por arriba. */
+.pantalla { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; padding: max(14px, var(--seg-arriba)) max(14px, var(--seg-der)) max(14px, var(--seg-abajo)) max(14px, var(--seg-izq)); background: rgba(14, 5, 10, 0.86); overflow: auto; }
+.pantalla > .previa__caja { margin: auto; }
+.pantalla[hidden] { display: none; }
+.previa { background: linear-gradient(#14090e55, #14090e00 30%, #14090e00 52%, #14090ecc 82%), url('../../assets-ui/interfaz/portada.png') center top / cover no-repeat #1c0f16; }
+.previa > .previa__caja { margin: 0 auto; min-height: 100%; justify-content: space-between; background: none; border: 0; box-shadow: none; padding: 0; }
+.previa__caja { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 18px; text-align: center; }
+.previa__titulo { margin-top: 6px; }
+.previa__caja h1 { margin: 0; font: 700 3.1rem/1 var(--f-titulo); letter-spacing: 0.08em; text-transform: uppercase; color: var(--oro); text-shadow: 0 3px 0 #6b3a0a, 0 6px 0 #000, 0 0 24px #000c; }
+.previa__lema { margin: 6px 0 0; font: italic 700 1.05rem var(--f-titulo); color: #fff; letter-spacing: 0.06em; text-shadow: 0 2px 4px #000; }
+.previa__sub { margin: 0; color: #fff; font: 700 1.1rem var(--f-titulo); text-shadow: 0 2px 4px #000; }
+.previa__texto { margin: 0; padding: 10px 14px; border-radius: 12px; background: #1c0f16ee; border: 1px solid var(--bronce); font-size: 1rem; line-height: 1.35; }
+.previa__ayuda { margin: 0; color: var(--marmol); font-size: 0.85rem; text-shadow: 0 1px 3px #000; }
+.previa__vista { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding-bottom: 8px; }
+.previa__vista[hidden] { display: none; }
+.previa__nota { margin: 0; padding: 8px 12px; border-radius: 10px; background: #1c0f16ee; border: 1px solid var(--bronce); font-size: 0.88rem; }
+.previa__nota[hidden] { display: none; }
+.previa[data-vista="bandos"] { background: linear-gradient(#14090e99, #14090ecc), url('../../assets-ui/interfaz/portada.png') center top / cover no-repeat #1c0f16; }
+.previa__bandos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-bottom: 4px; }
+.bando-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px 10px; min-height: 48px; border-radius: 14px; border: 3px solid; background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; cursor: pointer; color: var(--marmol); transition: transform 0.15s; }
+.bando-btn:active { transform: scale(0.97); }
+.bando-btn--romanos { border-color: var(--roma); } .bando-btn--mexicas { border-color: var(--mexica); }
+.bando-btn__retrato { display: block; width: 100%; aspect-ratio: 4 / 4.2; overflow: hidden; border-radius: 8px; }
+.bando-btn__retrato img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; border: 0; border-radius: 0; }
+.bando-btn__nombre { display: flex; align-items: center; gap: 6px; }
+.bando-btn__emblema { height: 36px; width: auto; }
+.bando-btn strong { font: 700 1.2rem var(--f-titulo); } .bando-btn small { color: var(--suave); line-height: 1.2; }
+.final__caja { background: url('../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; border: 3px solid var(--bronce); border-radius: 18px; box-shadow: 0 0 0 100vmax #0006; }
+.final__adorno { position: relative; width: 237px; max-width: 100%; margin-top: -4px; }
+.final__adorno img { width: 100%; height: auto; display: block; }
+.previa__caja .final__titulo { position: absolute; left: 0; right: 0; bottom: 9%; margin: 0; font: 700 1.2rem var(--f-titulo); text-transform: none; color: #4a2d00; text-shadow: 0 1px 0 #fff7; letter-spacing: 0.04em; white-space: nowrap; }
+.previa__caja.final__caja .final__titulo, .final--pierde .final__titulo { color: #4a2d00; }
+.final--pierde .previa__caja .final__titulo { color: #34343a; }
+.final__texto { margin: 0 0 4px; font: 700 1.15rem var(--f-titulo); }
+.resumen { list-style: none; margin: 0; padding: 10px 12px; width: 100%; border-radius: 12px; background: #0004; text-align: left; font-size: 0.92rem; display: flex; flex-direction: column; gap: 8px; }
+.resumen li { display: flex; align-items: center; gap: 10px; line-height: 1.3; }
+.resumen b { color: var(--oro); }
+
+/* ---------------------------------------------------------------
+   Apaisado y pantallas muy bajas: tarjetas más compactas
+   --------------------------------------------------------------- */
+@media (max-height: 460px) {
+  .previa__caja h1 { font-size: 2.2rem; }
+  .previa > .previa__caja { flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; width: min(760px, 100%); }
+  .previa__vista { width: min(340px, 100%); }
+  .hoja__caja { width: min(560px, 100%); }
+  .chips { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* ---------------------------------------------------------------
+   Movimiento reducido (o ?quieto): sin animaciones de entrada ni giros; transiciones cortas
+   --------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .entra, .hoja__caja, .cartel.visible { animation: none; }
+  .cartel.visible { opacity: 1; transform: translate(-50%, -50%); }
+  .giro { animation: none; }
+  .aviso, .pista { transition: none; }
+}
+.quieto .entra, .quieto .hoja__caja { animation: none; }
+.quieto .cartel.visible { animation: none; opacity: 1; transform: translate(-50%, -50%); }
+.quieto .giro { animation: none; }
+
+/* ---------------------------------------------------------------
+   Equipo (bloque 2): usos del arma, huecos del inventario, iconos de objetos y listas de opciones del menú
+   --------------------------------------------------------------- */
+.icono-objeto { flex: none; display: inline-block; vertical-align: middle; filter: drop-shadow(0 1px 0 #0006); }
+/* Usos que le quedan al arma, en la tarjeta: el aviso lleva «!» y texto, nunca solo color. */
+.usos { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; line-height: 1.2; padding: 1px 7px; border-radius: 99px; background: #0005; color: var(--suave); white-space: nowrap; }
+.usos b.alerta { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--aviso, #ffe27a); color: var(--tinta); font: 700 0.72rem var(--f-texto); font-size: 0.7rem; }
+.usos--pocos { --aviso: #ffe27a; background: #5a4310; color: #ffe27a; border: 1px solid #ffe27a88; }
+.usos--mellada { --aviso: #ffb3a8; background: #5a1a14; color: #ffb3a8; border: 1px solid #ffb3a888; }
+.obsidiana { display: inline-flex; align-items: center; font-size: 0.7rem; line-height: 1.2; padding: 1px 7px; border-radius: 99px; background: #2b2540; color: #d9ccff; border: 1px solid #a995e888; white-space: nowrap; }
+.tarjeta__equipo { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.flotante[data-disp="compacta"] .mochila-mini { display: none; }
+/* Los cuatro huecos en miniatura (arma empuñada, objetos y huecos libres). */
+.mochila-mini { display: flex; gap: 3px; }
+.hueco { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; border: 1px solid #fff3; background: #0004; overflow: hidden; }
+.hueco .icono { height: 16px; }
+.hueco--arma { border-color: var(--oro); }
+.hueco--libre { border-style: dashed; border-color: #fff2; background: none; }
+/* Lista de opciones del menú (qué objeto, qué arma, qué dar o recibir): título, nombre y detalle en pequeño. */
+.menu__titulo { margin: 0 2px 2px; padding: 2px 4px 4px; max-width: 220px; font: 700 0.84rem var(--f-titulo); color: var(--oro); border-bottom: 1px solid #fff2; line-height: 1.2; }
+.accion small { display: block; margin-top: -2px; font-size: 0.7rem; color: var(--suave); }
+.flotante--menu .btn.accion { text-align: left; }
+.flotante--menu[data-disp="fila"] .menu__titulo { max-width: none; }
+/* Ficha completa: barra de usos, avisos e inventario. */
+.usos-barra { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.usos-barra .barra__relleno { background-image: url('../../assets-ui/interfaz/barra-verde.png'); }
+.usos-barra--pocos .barra__relleno { background-image: url('../../assets-ui/interfaz/barra-amarilla.png'); }
+.usos-barra--mellada .barra__relleno { background-image: url('../../assets-ui/interfaz/barra-roja.png'); }
+.aviso-usos { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 5px 9px; border-radius: 10px; font-size: 0.86rem; line-height: 1.3; }
+.aviso-usos b.alerta { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--aviso, #ffe27a); color: var(--tinta); font: 700 0.72rem var(--f-texto); }
+.aviso-usos--pocos { --aviso: #ffe27a; background: #4a390c; color: #ffe27a; border: 1px solid #ffe27a66; }
+.aviso-usos--mellada { --aviso: #ffb3a8; background: #4d1812; color: #ffb3a8; border: 1px solid #ffb3a877; }
+.ficha__subtitulo { margin: 10px 0 4px; font: 700 0.95rem var(--f-titulo); color: var(--oro); }
+.equipo { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; }
+.casilla-equipo { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 10px; border: 1px solid #fff2; background: #0003; font-size: 0.88rem; line-height: 1.25; }
+.casilla-equipo span { display: flex; flex-direction: column; min-width: 0; }
+.casilla-equipo small { color: var(--suave); font-size: 0.78rem; }
+.casilla-equipo--arma { border-color: var(--oro); }
+.casilla-equipo--libre { border-style: dashed; background: none; min-height: 36px; }
+.hueco-vacio { width: 28px; height: 28px; flex: none; border: 1px dashed #fff3; border-radius: 6px; }
+/* Previsión: usos del arma de cada lado y aviso de que se mella. */
+.lado__usos { font-size: 0.78rem; color: var(--suave); display: inline-flex; align-items: center; gap: 4px; }
+.lado__usos--mellada { --aviso: #ffb3a8; color: #ffb3a8; font-weight: 700; }
+.lado__usos b.alerta { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--aviso, #ffe27a); color: var(--tinta); font: 700 0.72rem var(--f-texto); }
+/* El detalle de las opciones (usos, calidad) se lee sobre el botón de oro y sobre el de piedra. */
+.flotante--menu .btn.accion:not(.btn--sec) small { color: #3a2208; font-weight: 600; }
+/* Lista de la ayuda sobre el equipo: icono a la izquierda y texto a la derecha, alineados. */
+.extras { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.extras li { display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start; font-size: 0.95rem; line-height: 1.35; }
+.extras .icono, .extras .icono-objeto { justify-self: center; margin-top: 2px; }
+.usos-barra { flex-wrap: wrap; }
+.usos-barra .barra { max-width: 110px; }
+
+/* ---------------------------------------------------------------
+   Reglamento «con niveles y azar» (bloque 3): elegir reglamento, nivel, estadísticas, probabilidades.
+   Todo lleva texto además de color (las probabilidades dicen «Acierto» y «Crítico»; la experiencia, «de 100»).
+   --------------------------------------------------------------- */
+.reglamento { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; margin: 2px 0; }
+.reg-btn { min-height: 44px; padding: 6px 8px; border-radius: 12px; border: 2px solid var(--bronce); background: #1c0f16ee; color: var(--marmol); font: 700 0.95rem var(--f-titulo); line-height: 1.15; cursor: pointer; }
+.reg-btn--on { background: var(--oro); color: #3a2208; border-color: #fff3; box-shadow: 0 0 0 2px #fff8 inset; }
+.reglamento__texto { margin: 2px 0 4px; padding: 6px 10px; border-radius: 10px; background: #1c0f16ee; border: 1px solid var(--bronce); font-size: 0.85rem; line-height: 1.3; color: #fff; min-height: 2.6em; }
+.niveles-ini { grid-template-columns: auto 1fr 1fr 1fr; align-items: center; }
+.niveles-ini[hidden] { display: none; }
+.niveles-ini__etiqueta { font-size: 0.85rem; color: #fff; text-shadow: 0 1px 3px #000; padding-right: 2px; }
+.nivel { font-size: 0.68rem; padding: 1px 7px; border-radius: 99px; background: #1f4b73; color: #e3f2ff; white-space: nowrap; font-weight: 700; }
+.nivelbloque { margin: 6px 0 4px; }
+.nivelbloque__linea { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 0.9rem; }
+.nivelbloque__linea strong { font: 700 1.1rem var(--f-titulo); color: var(--oro); }
+.nivelbloque .barra { display: block; max-width: none; height: 20px; }
+.barra__relleno--xp { filter: hue-rotate(120deg) saturate(1.3); }
+.nueve { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.est { min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 4px 6px; border-radius: 10px; background: #0004; border: 1px solid #fff2; }
+.est__sigla { grid-row: 1 / 3; font: 700 0.75rem var(--f-titulo); color: var(--suave); }
+.est b { font: 700 1.15rem var(--f-titulo); color: var(--marmol); text-align: right; line-height: 1.1; }
+.est small { grid-column: 2; font-size: 0.66rem; color: var(--suave); text-align: right; line-height: 1.05; }
+.lado__prob { font-size: 0.8rem; line-height: 1.2; color: var(--marmol); }
+.lado__prob b { color: #9fd2ff; }
+.lado__dano small { font-size: 0.72rem; color: var(--suave); }
+.extras--campana li { display: block; }
+.ficha__linea--oro { color: var(--oro); }
+@media (max-width: 340px) {
+  .reg-btn { font-size: 0.82rem; padding: 4px 4px; }
+  .est { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; text-align: center; padding: 3px 2px; }
+  .est__sigla { grid-row: auto; font-size: 0.68rem; text-align: center; }
+  .est b, .est small { grid-column: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .est b { font-size: 1rem; }
+  .reglamento__texto { font-size: 0.78rem; padding: 4px 8px; }
+}
+/* Pantallas de 320 px: la previsión mantiene los dos contendientes en columnas (si no, se apilan y los botones se salen). */
+@media (max-width: 340px) {
+  .duelo { flex-wrap: nowrap; gap: 2px; }
+  .lado { flex: 1 1 0; font-size: 0.74rem; gap: 2px; }
+  .lado strong { font-size: 0.82rem; }
+  .lado .retrato { width: 44px; height: 44px; }
+  .lado .barra-vida { flex-wrap: wrap; }
+  .lado .barra { min-width: 40px; }
+  .lado__dano b { font-size: 1.1rem; }
+  .lado__prob, .lado__usos { font-size: 0.7rem; }
+  .duelo__vs { font-size: 1rem; }
+}
+/* Pantallas apaisadas (poca altura): la previsión se compacta y, si aun así no cabe, se desplaza dentro de su caja. */
+@media (max-height: 460px) {
+  .flotante--duelo { max-height: calc(100vh - 76px); overflow-y: auto; overscroll-behavior: contain; }
+  .lado .retrato { width: 36px; height: 36px; }
+  .lado { font-size: 0.74rem; gap: 1px; }
+  .lado__rol { display: none; }
+  .lado__prob, .lado__usos { font-size: 0.7rem; }
+  .lado__dano b { font-size: 1.05rem; }
+}

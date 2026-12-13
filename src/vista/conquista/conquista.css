@@ -1,0 +1,139 @@
+/* Estilos de Conquista (prototipo). Para quién: quien juega, en móvil vertical primero. Módulo: Conquista (pantalla).
+   Todo va con el prefijo cq- para no tocar nada del modo batalla; reutiliza los botones, marcos y variables de estilos.css. */
+
+/* ---------------------------------------------------------------
+   Pantalla completa de Conquista: el mapa de fondo y, encima, la barra, los botones y las ventanas
+   --------------------------------------------------------------- */
+.cq { position: fixed; inset: 0; z-index: 40; background: #14090e; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cq[hidden] { display: none; }
+.cq-escenario { position: absolute; inset: 0; }
+.cq-escenario canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+/* Barra de arriba: recursos, población, turno y los dos botones redondos */
+.cq-barra { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 6px; padding: max(4px, var(--seg-arriba)) max(6px, var(--seg-der)) 4px max(6px, var(--seg-izq)); background: linear-gradient(#14090ee6, #14090eb8 70%, #14090e00); pointer-events: none; }
+.cq-barra > * { pointer-events: auto; }
+.cq-recursos { display: flex; gap: 4px; min-width: 0; }
+.cq-chip { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 10px; background: #2a1219dd; border: 1px solid var(--bronce); font: 700 0.9rem/1 var(--f-titulo); white-space: nowrap; overflow: hidden; }
+.cq-chip--tope { border-color: #ff8a7a; color: var(--malo); }
+.cq-num { font-variant-numeric: tabular-nums; }
+.cq-mas { color: var(--bueno); font: 700 0.7rem var(--f-texto); }
+.cq-ico { width: 12px; height: 12px; flex: none; }
+.cq-ico--grande { width: 16px; height: 16px; }
+.cq-botones { display: flex; gap: 2px; }
+.cq-redondo { width: 44px; height: 44px; }
+.cq-sub { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--suave); text-shadow: 0 1px 3px #000; }
+.cq-sub__aviso { color: var(--oro); }
+.cq[data-bando="romanos"] .cq-chip { border-color: #d8393fcc; }
+.cq[data-bando="mexicas"] .cq-chip { border-color: #25bfb2cc; }
+
+/* Texto pasajero (pistas) y rótulo del turno de la máquina */
+.cq-pista { position: absolute; left: 50%; top: calc(max(4px, var(--seg-arriba)) + 74px); transform: translateX(-50%); z-index: 4; max-width: min(92vw, 380px); padding: 6px 12px; border-radius: 12px; background: #1c0f16f2; border: 1px solid var(--bronce); font-size: 0.88rem; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.18s; }
+.cq-pista--ver { opacity: 1; }
+.cq-pista--boton { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cq-pista--boton .btn { min-width: 120px; min-height: 44px; }
+.cq-banner { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 4; padding: 8px 18px; border-radius: 14px; background: #1c0f16e6; border: 2px solid var(--oro); font: 700 1.15rem var(--f-titulo); color: var(--oro); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.cq-banner--ver { opacity: 1; }
+
+/* Minimapa abajo a la izquierda */
+.cq-mini { position: absolute; left: max(6px, var(--seg-izq)); bottom: max(6px, var(--seg-abajo)); z-index: 3; padding: 3px; border-radius: 8px; background: #14090eee; border: 2px solid var(--bronce); }
+.cq-mini__canvas { display: block; width: 80px; height: 110px; border-radius: 4px; touch-action: none; cursor: pointer; }
+
+/* Botones de abajo a la derecha */
+.cq-pie { position: absolute; right: max(6px, var(--seg-der)); bottom: max(6px, var(--seg-abajo)); z-index: 3; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.cq-pie .btn { min-width: 128px; }
+.cq-siguiente { position: relative; }
+.cq-insignia { margin-left: 4px; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #14090e; color: var(--suave); font: 700 0.78rem var(--f-texto); }
+.cq-siguiente--hay .cq-insignia { background: var(--oro); color: #2b1500; }
+.cq[data-fase="maquina"] .cq-pie, .cq[data-fase="fin"] .cq-pie { opacity: 0.5; }
+
+/* ---------------------------------------------------------------
+   Menús y tarjetas pegados a la unidad o al edificio (los coloca colocacion.js)
+   --------------------------------------------------------------- */
+.cq-flota { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.cq-menu { position: absolute; pointer-events: auto; width: max-content; max-width: min(236px, calc(100vw - 16px)); padding: 6px 7px 5px; border-radius: 12px; border: 2px solid var(--bronce); background: url('../../../assets-ui/interfaz/textura-panel.png') var(--tinta); background-size: 128px; box-shadow: 0 6px 16px #000a; }
+.cq-menu .cq-punta { position: absolute; width: 0; height: 0; display: none; pointer-events: none; border: 12px solid transparent; }
+.cq-menu .cq-punta::after { content: ''; position: absolute; width: 0; height: 0; border: 8px solid transparent; }
+.cq-menu[data-lado="derecha"] .cq-punta, .cq-menu[data-lado="izquierda"] .cq-punta, .cq-menu[data-lado="arriba"] .cq-punta, .cq-menu[data-lado="abajo"] .cq-punta { display: block; }
+.cq-menu[data-lado="derecha"] .cq-punta { left: -24px; top: calc(var(--punta, 30px) - 12px); border-right-color: var(--oro); }
+.cq-menu[data-lado="derecha"] .cq-punta::after { left: -5px; top: -8px; border-right-color: var(--tinta2); }
+.cq-menu[data-lado="izquierda"] .cq-punta { right: -24px; top: calc(var(--punta, 30px) - 12px); border-left-color: var(--oro); }
+.cq-menu[data-lado="izquierda"] .cq-punta::after { right: -5px; top: -8px; border-left-color: var(--tinta2); }
+.cq-menu[data-lado="abajo"] .cq-punta { top: -24px; left: calc(var(--punta, 30px) - 12px); border-bottom-color: var(--oro); }
+.cq-menu[data-lado="abajo"] .cq-punta::after { top: -5px; left: -8px; border-bottom-color: var(--tinta2); }
+.cq-menu[data-lado="arriba"] .cq-punta { bottom: -24px; left: calc(var(--punta, 30px) - 12px); border-top-color: var(--oro); }
+.cq-menu[data-lado="arriba"] .cq-punta::after { bottom: -5px; left: -8px; border-top-color: var(--tinta2); }
+.cq-cuerpo { display: flex; flex-direction: column; gap: 3px; }
+.cq-cab { display: flex; align-items: center; gap: 6px; padding-bottom: 2px; border-bottom: 1px solid #b9792f66; }
+.cq-cab strong { font: 700 1rem var(--f-titulo); color: var(--oro); }
+.cq-cab__textos { display: flex; flex-direction: column; min-width: 0; }
+.cq-cab__textos small { color: var(--suave); font-size: 0.74rem; line-height: 1.2; }
+.cq-cab__vida { display: flex; align-items: center; gap: 5px; }
+.cq-vida { display: block; width: 64px; height: 7px; border-radius: 4px; background: #000a; border: 1px solid #0008; overflow: hidden; }
+.cq-vida__relleno { display: block; height: 100%; background: linear-gradient(#7fe08f, #3da552); }
+.cq-sprite { width: 32px; height: 32px; flex: none; image-rendering: auto; }
+.cq-sprite--fig { object-fit: contain; }
+.cq-nota { margin: 0; color: var(--suave); font-size: 0.78rem; line-height: 1.3; }
+.cq-nota--malo { color: var(--malo); }
+.cq-acciones { display: flex; flex-direction: column; gap: 0; }
+.cq-acciones--fila { flex-direction: row; }
+.cq-menu[data-disp="fila"] .cq-acciones { flex-direction: row; flex-wrap: wrap; }
+.cq-menu[data-disp="rejilla"] .cq-acciones { display: grid; grid-template-columns: repeat(2, auto); }
+.cq-accion { justify-content: space-between; min-width: 112px; font-size: 0.92rem; min-height: 44px; padding: 0 2px; }
+.cq-accion__texto { white-space: nowrap; }
+.cq-accion--prim { filter: none; border-image-source: url('../../../assets-ui/interfaz/boton-oro-reposo.png'); color: #2b1500; text-shadow: 0 1px 0 #fff6; }
+.cq-accion--off { opacity: 0.55; }
+.cq-accion--on { outline: 2px solid var(--bueno); outline-offset: -4px; }
+.cq-accion--atras { min-width: 0; }
+.cq-coste { display: inline-flex; align-items: center; gap: 2px; font: 700 0.76rem var(--f-texto); color: #fff; text-shadow: 0 1px 2px #000; margin-left: 4px; }
+.cq-prev { margin: 0; font: 700 0.95rem var(--f-titulo); color: var(--oro); }
+.cq-prev__dato { margin: 0; font-size: 0.86rem; line-height: 1.3; }
+.cq-bueno { color: var(--bueno); }
+.cq-malo { color: var(--malo); }
+.cq-motivos { margin: 0; padding-left: 16px; font-size: 0.74rem; color: var(--suave); }
+
+/* ---------------------------------------------------------------
+   Ventanas: resumen de turno, aviso al terminar, menú, ayuda y pantalla final
+   --------------------------------------------------------------- */
+.cq-modales { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.cq-modales > .hoja { pointer-events: auto; z-index: 8; }
+.cq-caja { gap: 8px; }
+.cq-texto { margin: 0; font-size: 1rem; line-height: 1.35; }
+.cq-lista { margin: 0; padding-left: 18px; font-size: 0.9rem; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; }
+.cq-lista--malo { color: var(--malo); }
+.cq-lista--ayuda { font-size: 0.86rem; }
+.cq-entra { display: flex; gap: 12px; margin: 0; font: 700 1.05rem var(--f-titulo); }
+.cq-entra__item { display: inline-flex; align-items: center; gap: 3px; }
+
+/* ---------------------------------------------------------------
+   Portada propia de Conquista
+   --------------------------------------------------------------- */
+.cq-portada { z-index: 9; }
+.cq-portada__caja { justify-content: center !important; gap: 12px; }
+
+@media (max-width: 340px) {
+  .cq-chip { font-size: 0.8rem; padding: 3px 3px; }
+  .cq-ico--grande { width: 13px; height: 13px; }
+  .cq-pie .btn { min-width: 108px; }
+}
+@media (max-height: 420px) {
+  .cq-pie { flex-direction: row; }
+  .cq-pie .btn { min-width: 0; }
+  .cq-pista { top: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .cq-pista, .cq-banner { transition: none; } }
+
+/* En horizontal o con poco ancho el menú pasa a dos columnas: los botones se aprietan para que el coste no se corte. */
+.cq-menu[data-disp="rejilla"] .cq-accion { min-width: 0; font-size: 0.84rem; }
+.cq-menu[data-disp="rejilla"] .cq-coste { margin-left: 2px; }
+.cq:focus { outline: none; }
+
+/* Botón «Rápido ×2» del turno de la máquina, banner de alerta y razón visible en los botones que no se pueden pulsar. */
+.cq-rapido { position: absolute; right: max(6px, var(--seg-der)); bottom: calc(max(6px, var(--seg-abajo)) + 112px); z-index: 4; min-width: 120px; min-height: 48px; }
+.cq-rapido[hidden] { display: none; }
+.cq-banner--alerta { border-color: #ff6a5e; color: #ffd0c8; background: #5a0d12ee; }
+.cq-accion__fila { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; }
+.cq-accion:has(.cq-razon) { flex-direction: column; align-items: stretch; }
+.cq-razon { display: block; max-width: 200px; white-space: normal; text-align: left; font: 400 0.72rem/1.2 var(--f-texto); color: #ffd9a0; text-shadow: none; }
+.cq-menu[data-disp="compacta"] .cq-nota, .cq-menu[data-disp="compacta"] .cq-cab small, .cq-menu[data-disp="compacta"] .cq-sprite, .cq-menu[data-disp="compacta"] .cq-razon { display: none; }
+.cq-menu[data-disp="compacta"] .cq-accion { min-height: 44px; }
+.cq-menu .cq-accion, .cq-pie .btn, .cq-cancelar { min-height: 44px; }

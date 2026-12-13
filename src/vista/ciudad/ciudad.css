@@ -1,0 +1,231 @@
+/* Estilos de la ciudad mexica. Para quién: quien juega, en móvil vertical primero. Módulo: Conquista · ciudad mexica (pantalla).
+   Todo lleva el prefijo ci- para no tocar nada de los demás modos. Menús oscuros y semitransparentes, sencillos.
+   Fase 14: Población como apartado de la barra de arriba, una sola barra de acciones abajo, tarjeta plegable y tarjeta de edificio con acciones grandes.
+   Fase 12: controles del reloj (⏸ ▸ ▶ ▶▶) en el pie y aviso «¡Te atacan!». Fase 10: tarjeta inferior baja y compacta, fondos de pergamino y tierra más cálidos. Fase 9: el +N de los contadores va debajo de la cifra. */
+
+/* ---------------------------------------------------------------
+   Pantalla completa: el mapa de fondo y, encima, la barra, la tarjeta y los botones
+   --------------------------------------------------------------- */
+.ci { position: fixed; inset: 0; z-index: 40; background: #1a120d; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #f6ecd8; }
+.ci[hidden] { display: none; }
+.ci-escenario { position: absolute; inset: 0; }
+.ci-escenario canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.ci button { font-family: inherit; }
+
+/* Barra de arriba: los cuatro recursos siempre visibles, el menú, y debajo turno, edad y población */
+.ci-barra { position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 6px; padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); background: linear-gradient(rgba(20,12,8,0.86), rgba(20,12,8,0.62) 75%, rgba(20,12,8,0)); pointer-events: none; }
+.ci-barra > * { pointer-events: auto; }
+.ci-recursos, .ci-sub { pointer-events: none; } /* las zonas vacías de la barra dejan pasar el toque al mapa; solo lo que se puede pulsar lo recoge */
+.ci-chip, .ci-redondo, .ci-pob { pointer-events: auto; }
+.ci-recursos { display: flex; gap: 4px; min-width: 0; }
+.ci-chip { cursor: pointer; flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 3px; row-gap: 1px; padding: 3px 5px; border-radius: 10px; background: rgba(92,62,38,0.86); border: 1px solid rgba(214,170,100,0.55); font-weight: 700; font-size: 0.92rem; line-height: 1; white-space: nowrap; overflow: hidden; }
+@media (max-width: 360px) { /* móviles estrechos: los cuatro contadores caben enteros con su «+N» */
+  .ci-recursos { gap: 2px; }
+  .ci-chip { padding: 3px 3px; gap: 2px; font-size: 0.8rem; }
+  .ci-ico { width: 14px !important; height: 14px !important; }
+  .ci-mas { font-size: 0.58rem; }
+  .ci-redondo { width: 38px; height: 38px; }
+}
+.ci-ico { width: 18px; height: 18px; flex: none; display: inline-flex; }
+.ci-ico svg, .ci-ico img { width: 100%; height: 100%; object-fit: contain; }
+.ci-num { font-variant-numeric: tabular-nums; }
+/* Fase 9: el «+N» va debajo de la cifra (antes iba al lado y con cifras de tres dígitos se recortaba); el icono ocupa las dos filas. */
+.ci-chip .ci-ico { grid-row: 1 / span 2; }
+.ci-chip .ci-num { grid-column: 2; grid-row: 1; }
+.ci-chip .ci-mas { grid-column: 2; grid-row: 2; min-height: 0.7rem; }
+.ci-mas { color: #8be070; font-size: 0.68rem; font-weight: 700; }
+.ci-redondo { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(214,170,100,0.6); background: rgba(88,60,36,0.88); color: #f6ecd8; font-size: 1.2rem; cursor: pointer; }
+.ci-sub { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; font-size: 0.78rem; color: #e3d3b3; text-shadow: 0 1px 3px #000; padding-top: 2px; flex-wrap: wrap; }
+.ci-pob { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; min-height: 32px; padding: 2px 10px 2px 7px; border-radius: 99px; border: 1.5px solid rgba(214,170,100,0.75); background: rgba(92,62,38,0.92); color: #f6ecd8; font-size: 0.82rem; font-weight: 600; cursor: pointer; text-shadow: none; }
+.ci-pob .ci-ico { width: 18px; height: 18px; }
+.ci-pob b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.ci-pob[data-estado="justo"], .ci-pobmenu__n[data-estado="justo"] { background: rgba(150,100,10,0.95); border-color: #ffd36a; color: #fff1c4; }
+.ci-pob[data-estado="lleno"], .ci-pobmenu__n[data-estado="lleno"] { background: rgba(140,30,22,0.96); border-color: #ff8d7a; color: #ffe3dc; }
+.ci-pobmenu { position: absolute; right: max(6px, env(safe-area-inset-right)); top: 96px; z-index: 8; width: min(300px, calc(100% - 12px)); padding: 10px 12px; border-radius: 14px; background: rgba(30,18,12,0.97); border: 1.5px solid rgba(214,170,100,0.85); box-shadow: 0 8px 22px rgba(0,0,0,0.55); font-size: 0.86rem; display: grid; gap: 4px; }
+.ci-pobmenu[hidden] { display: none; }
+.ci-pobmenu__t { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; }
+.ci-pobmenu__n { padding: 1px 10px; border-radius: 99px; border: 1px solid transparent; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ci-pobmenu__f { display: flex; justify-content: space-between; color: #e8d8b6; }
+.ci-pobmenu__f b { color: #fff; font-variant-numeric: tabular-nums; }
+.ci-pobmenu__max { margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(214,170,100,0.4); color: #f3e8cf; }
+.ci-pobmenu__c { color: #ffd36a; font-weight: 700; }
+
+/* Siguiente objetivo: una línea pequeña, siempre visible y ocultable, pegada bajo la barra */
+.ci-meta { position: absolute; left: 6px; right: 6px; top: calc(var(--barra, 86px) + 2px); z-index: 3; display: flex; align-items: center; gap: 4px; max-width: 420px; padding: 1px 2px 1px 8px; border-radius: 99px; background: rgba(30,18,12,0.72); border: 1px solid rgba(214,170,100,0.35); font-size: 0.7rem; line-height: 1.25; color: #f0e3c4; pointer-events: none; }
+.ci-meta[hidden] { display: none; }
+.ci-meta__txt { flex: 1; min-width: 0; }
+.ci-meta__txt::before { content: 'Objetivo: '; color: #f0c45a; font-weight: 700; }
+.ci-meta__x { pointer-events: auto; width: 28px; height: 22px; border: 0; background: transparent; color: #c8b896; font-size: 1.1rem; cursor: pointer; }
+
+/* Aviso pasajero: un solo sitio, una tira fina justo bajo la barra de arriba (no tapa el pueblo). El resumen del turno se despliega al tocarlo. */
+.ci-aviso { position: absolute; left: 50%; top: calc(var(--barra, 86px) + 34px); transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(94vw, 400px); padding: 4px 12px; border-radius: 99px; background: rgba(30,18,12,0.92); border: 1px solid rgba(214,170,100,0.6); font-size: 0.8rem; line-height: 1.3; text-align: center; pointer-events: none; animation: ci-aviso-entra 0.18s ease-out; }
+.ci-aviso[hidden] { display: none; }
+.ci-aviso--plegable { pointer-events: auto; cursor: pointer; }
+.ci-aviso__mas { display: none; text-align: left; padding-top: 4px; font-size: 0.78rem; color: #e3d3b3; }
+.ci-aviso--abierto { border-radius: 14px; }
+.ci-aviso--abierto .ci-aviso__mas { display: block; }
+@keyframes ci-aviso-entra { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.ci-btn--on { outline: 3px solid #ffe27a; }
+/* Fase 14: UNA sola barra de acciones, baja y fija abajo: Construir, ociosos, Mi ciudad, pausa y velocidad (y Terminar turno en el modo por turnos). */
+.ci-pie { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 4px; align-items: stretch; justify-content: space-between; padding: 4px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: rgba(30,18,12,0.95); border-top: 1px solid rgba(214,170,100,0.55); }
+.ci-pie button { white-space: nowrap; font-family: inherit; }
+.ci-construir-global, .ci-libres, .ci-casa { min-width: 62px; min-height: 46px; padding: 2px 6px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: 0.68rem; font-weight: 700; line-height: 1.1; cursor: pointer; }
+.ci-pie__i { font-size: 1.2rem; line-height: 1.15; }
+.ci-construir-global { border: 2px solid rgba(120,200,140,0.9); background: rgba(24,50,30,0.95); color: #d6f5d9; }
+.ci-libres { border: 2px solid rgba(240,196,90,0.9); background: rgba(60,40,10,0.95); color: #ffe9a8; }
+.ci-casa { border: 1px solid rgba(214,170,100,0.6); background: rgba(92,62,38,0.9); color: #f6ecd8; }
+.ci-libres[hidden] { display: none; }
+.ci-terminar { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 2px solid rgba(214,170,100,0.8); background: rgba(92,62,38,0.93); color: #f6ecd8; font-weight: 700; font-size: 0.95rem; cursor: pointer; margin-left: auto; }
+.ci[data-fase="fin"] .ci-casa { display: none; }
+.ci-terminar:disabled { opacity: 0.45; }
+.ci-insignia { margin-left: 4px; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #14090e; color: #e3d3b3; font-size: 0.78rem; }
+.ci-terminar--hay .ci-insignia { background: #f0c45a; color: #2b1500; }
+.ci[data-fase="fin"] .ci-pie { display: none; }
+.ci-rival { position: absolute; left: 50%; bottom: calc(var(--pie, 56px) + 10px); transform: translateX(-50%); z-index: 4; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 14px; background: rgba(26,16,11,0.92); border: 1px solid rgba(214,170,100,0.6); font-size: 0.9rem; }
+.ci-rival[hidden] { display: none; }
+.ci-rival button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(214,170,100,0.7); background: transparent; color: #f6ecd8; cursor: pointer; }
+@media (max-width: 360px) { .ci-construir-global, .ci-libres, .ci-casa { min-width: 54px; padding: 2px 3px; font-size: 0.62rem; } .ci-terminar { padding: 0 7px; font-size: 0.76rem; } .ci-insignia { margin-left: 3px; transform: scale(0.85); } }
+
+/* Fase 10: tarjeta más baja y compacta (el mapa queda a la vista), con el texto desplazable y las acciones siempre a mano, y colores de pergamino y tierra en vez de marrón casi negro. */
+/* La tarjeta de lo tocado: sale de abajo, encima del botón de terminar */
+.ci-hoja { position: absolute; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); bottom: calc(var(--pie, 56px) + 6px); z-index: 4; max-width: 420px; max-height: 45vh; max-height: 45dvh; overflow: hidden; display: flex; flex-direction: column; padding: 8px 10px 8px; border-radius: 14px; background: rgba(86,58,34,0.95); border: 1px solid rgba(232,196,128,0.8); box-shadow: 0 6px 18px rgba(0,0,0,0.5); touch-action: pan-y; }
+.ci-hoja[hidden] { display: none; }
+.ci-hoja__cab { display: flex; align-items: baseline; gap: 8px; }
+.ci-hoja__cab b { font-size: 1.05rem; }
+.ci-hoja__cab span { font-size: 0.74rem; color: #c8b896; }
+.ci-x { margin-left: auto; width: 36px; height: 36px; border: 0; background: transparent; color: #e3d3b3; font-size: 1.5rem; cursor: pointer; align-self: center; }
+.ci-hoja__txt { font-size: 0.8rem; line-height: 1.3; color: #f3e8cf; display: grid; gap: 2px; align-content: start; }
+.ci-stats { display: flex; gap: 10px; flex-wrap: wrap; color: #c8b896; }
+.ci-stats b { color: #fff; }
+.ci-nota { color: #c8b896; font-size: 0.76rem; }
+.ci-tag { display: inline-block; padding: 1px 7px; border-radius: 99px; background: #0b6b63; color: #bff5ee; font-size: 0.74rem; font-weight: 700; border: 1px solid #7fe6dc; }
+.ci-hoja__acc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-top: 6px; touch-action: pan-y; } /* fase 13: todas las acciones a la vista, sin deslizar hacia los lados */
+.ci-hoja__acc:empty { display: none; }
+.ci-hoja__acc .ci-btn { min-height: 54px; min-width: 0; padding: 4px 3px; font-size: 0.76rem; gap: 1px; justify-content: flex-start; overflow: hidden; }
+.ci-btn { min-height: 44px; min-width: 44px; padding: 5px 12px; border-radius: 11px; border: 1.5px solid rgba(214,170,100,0.85); background: rgba(128,80,40,0.92); color: #fff6e2; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; text-align: center; }
+.ci-btn small { font-weight: 400; font-size: 0.7rem; color: #e8d8b6; }
+.ci-btn--sec { background: rgba(70,46,28,0.92); }
+.ci-btn--no { opacity: 0.5; border-style: dashed; }
+
+/* Celebración al cambiar de edad: un destello corto y un rótulo grande y claro arriba (el pueblo queda libre debajo) mientras los edificios cambian */
+.ci-celebra { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.ci-celebra[hidden] { display: none; }
+.ci-celebra__destello { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 55%, rgba(255,244,200,0.9), rgba(255,226,130,0.25) 65%, rgba(255,226,130,0)); }
+.ci-celebra--va .ci-celebra__destello { animation: ci-destello 0.55s ease-out; }
+.ci-celebra__cinta { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 26px 12px; border-radius: 18px; background: rgba(26,16,11,0.94); border: 3px solid #f0c45a; box-shadow: 0 6px 24px rgba(0,0,0,0.6); text-align: center; display: grid; gap: 2px; }
+.ci-celebra--va .ci-celebra__cinta { animation: ci-cinta 0.5s cubic-bezier(.2,1.4,.4,1) 0.25s backwards; }
+.ci-celebra__cinta small { font-size: 0.95rem; color: #e3d3b3; letter-spacing: 0.04em; }
+.ci-celebra__cinta b { font-size: 1.9rem; line-height: 1.1; color: #ffe08a; font-weight: 800; text-shadow: 0 2px 0 #000; }
+@keyframes ci-destello { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ci-cinta { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ci-celebra--va .ci-celebra__destello, .ci-celebra--va .ci-celebra__cinta { animation: none; } }
+
+/* Ventanas: inicio, menú, ayuda y final */
+.ci-modal { position: absolute; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(10,6,4,0.62); }
+.ci-modal[hidden] { display: none; }
+.ci-modal__caja { position: relative; width: 100%; max-width: 400px; max-height: 88vh; overflow: auto; padding: 16px 16px 14px; border-radius: 16px; background: rgba(30,18,12,0.97); border: 2px solid rgba(214,170,100,0.8); touch-action: pan-y; }
+.ci-modal__caja h2 { margin: 0 0 8px; font-size: 1.3rem; color: #ffe08a; padding-right: 30px; }
+.ci-modal__caja p { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.4; }
+.ci-modal__caja > .ci-x { position: absolute; right: 6px; top: 6px; }
+.ci-modal__bot { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.ci-modal__bot .ci-btn { flex: 1 1 120px; }
+.ci-modal__bot--col { flex-direction: column; }
+.ci-pts-par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ci-pts { font-size: 0.8rem; display: grid; gap: 3px; align-content: start; }
+.ci-pts > div { display: flex; justify-content: space-between; gap: 6px; }
+.ci-pts__tot { border-top: 1px solid rgba(214,170,100,0.5); padding-top: 3px; font-weight: 800; }
+.ci-modal__bot--col .ci-btn { flex: 0 0 auto; }
+
+/* ---------------------------------------------------------------
+   Tiempo real (fase 12): los cuatro botones del reloj, pequeños y siempre a la vista en el pie, y el aviso de ataque.
+   --------------------------------------------------------------- */
+.ci-terminar[hidden] { display: none; }
+.ci-reloj { display: flex; gap: 3px; padding: 3px; border-radius: 14px; background: rgba(40,26,16,0.86); border: 1px solid rgba(214,170,100,0.6); }
+.ci-reloj[hidden] { display: none; }
+.ci-reloj button { min-width: 36px; min-height: 40px; padding: 0 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #e3d3b3; font-size: 0.92rem; line-height: 1; cursor: pointer; }
+.ci-reloj button.ci-reloj--on { background: rgba(240,196,90,0.95); color: #2b1500; border-color: rgba(255,233,168,0.9); font-weight: 700; }
+.ci[data-reloj="pausa"] .ci-sub [data-s="turno"]::after { content: ' ⏸'; color: #f0c45a; }
+@media (max-width: 360px) { .ci-reloj button { min-width: 32px; font-size: 0.8rem; } .ci-reloj { gap: 1px; padding: 2px; } }
+.ci-alerta { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--barra, 86px) + 30px); z-index: 4; min-height: 38px; padding: 0 16px; border-radius: 99px; border: 2px solid #ff8d7a; background: rgba(110,24,16,0.93); color: #ffe3dc; font-weight: 800; font-size: 0.95rem; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.5); animation: ci-latido 0.9s ease-in-out infinite; }
+.ci-alerta[hidden] { display: none; }
+@keyframes ci-latido { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .ci-alerta, .ci-aviso { animation: none; } }
+
+/* Fase 13: tarjeta con todo a la vista (rejilla), tiempos que quedan, aviso de pausa */
+.ci-hoja__cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ci-hoja__cuerpo::-webkit-scrollbar { width: 4px; }
+.ci-hoja__cuerpo::-webkit-scrollbar-thumb { background: rgba(232,196,128,0.5); border-radius: 2px; }
+.ci-det { font-size: 0.76rem; line-height: 1.3; color: #e8d8b6; display: grid; gap: 3px; margin-top: 4px; }
+.ci-det[hidden] { display: none; }
+.ci-i { width: 30px; height: 30px; margin-left: auto; border-radius: 50%; border: 1.5px solid rgba(232,196,128,0.8); background: transparent; color: #e3d3b3; font: italic 700 0.95rem Georgia, serif; cursor: pointer; align-self: center; }
+.ci-i[aria-pressed="true"] { background: rgba(240,196,90,0.95); color: #2b1500; }
+.ci-i + .ci-x { margin-left: 0; width: 32px; }
+.ci-grupo { grid-column: 1 / -1; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: #c8b896; margin-top: 2px; }
+.ci-b-ico { width: 28px; height: 28px; object-fit: contain; pointer-events: none; }
+.ci-b-glifo { font-size: 1.15rem; line-height: 28px; height: 28px; pointer-events: none; }
+.ci-b-t { font-weight: 700; line-height: 1.1; pointer-events: none; }
+.ci-btn small { pointer-events: none; font-size: 0.66rem; line-height: 1.1; }
+.ci-b-mot { color: #ffb9a3; font-style: italic; }
+.ci-proc { margin-top: 5px; padding: 5px 8px; border-radius: 10px; background: rgba(20,12,8,0.5); display: grid; gap: 3px; }
+.ci-proc[hidden] { display: none; }
+.ci-proc__fila { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; }
+.ci-proc__ico { font-size: 1rem; }
+.ci-proc__t { font-weight: 700; }
+.ci-cuenta { margin-left: auto; color: #ffe08a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ci-proc__barra { height: 7px; border-radius: 4px; background: rgba(20,12,8,0.85); overflow: hidden; }
+.ci-proc__barra i { display: block; height: 100%; background: #f0c250; }
+.ci-proc__cola { font-size: 0.72rem; color: #d8c8a6; display: flex; flex-direction: column; gap: 1px; font-variant-numeric: tabular-nums; }
+.ci-proc__tot { color: #ffe08a; }
+.ci-procesos { position: absolute; left: max(6px, env(safe-area-inset-left)); top: calc(var(--barra, 86px) + 62px); z-index: 3; display: flex; gap: 5px; flex-wrap: wrap; max-width: calc(100% - 12px); }
+.ci-procesos[hidden] { display: none; }
+.ci-pastilla { min-height: 32px; padding: 0 10px; border-radius: 99px; background: rgba(30,18,12,0.92); border: 1px solid #f0c250; color: #ffe9a8; display: flex; gap: 6px; align-items: center; font-size: 0.76rem; cursor: pointer; }
+.ci-pastilla b { font-variant-numeric: tabular-nums; }
+.ci-pausa { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--barra, 86px) + 74px); z-index: 5; padding: 5px 16px; border-radius: 99px; background: #f0c250; color: #2b1500; font-weight: 800; font-size: 0.84rem; box-shadow: 0 3px 10px rgba(0,0,0,0.55); white-space: nowrap; pointer-events: none; }
+.ci-pausa[hidden] { display: none; }
+.ci[data-pausa="1"] .ci-escenario { outline: 4px solid #f0c250; outline-offset: -4px; } /* fase 14: el oscurecido es una capa plana, no un filtro (un filtro sobre todo el mapa lo repinta entero en cada cuadro y daba tirones al arrastrar en pausa) */
+.ci[data-pausa="1"] .ci-escenario::after { content: ''; position: absolute; inset: 0; background: rgba(16,10,4,0.3); pointer-events: none; }
+.ci[data-pausa="1"] .ci-reloj { outline: 2px solid #f0c250; }
+@media (max-width: 340px) { .ci-hoja__acc { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ci-pausa { font-size: 0.76rem; padding: 4px 10px; } }
+@media (prefers-reduced-motion: reduce) { .ci-proc__barra i { transition: none; } }
+
+.ci-hoja__acc--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ci-hoja__acc--4 .ci-btn { min-height: 56px; font-size: 0.68rem; padding: 3px 2px; }
+.ci-hoja__acc--4 .ci-btn small { font-size: 0.6rem; }
+.ci-hoja__acc--4 .ci-b-ico { width: 24px; height: 24px; }
+.ci-hoja__acc--4 .ci-b-glifo { line-height: 24px; height: 24px; }
+@media (max-width: 340px) { .ci-hoja__acc--4 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Fase 14: tarjeta de edificio: «para qué sirve», lo que da, acciones grandes con icono, nombre, coste y tiempo, y una fila más pequeña debajo; la tarjeta se pliega a una tira. */
+.ci-hoja__acc { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+.ci-hoja__acc--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ci-uso { font-size: 0.84rem; color: #fff3d8; font-weight: 600; }
+.ci-da { display: inline-block; justify-self: start; padding: 3px 10px; border-radius: 99px; background: rgba(60,100,40,0.9); border: 1px solid rgba(160,230,120,0.8); color: #e4ffd0; font-weight: 800; font-size: 0.86rem; }
+.ci-vida { color: #ffb4a6; font-weight: 700; font-size: 0.8rem; }
+.ci-plegar { width: 32px; height: 32px; border: 0; background: transparent; color: #e3d3b3; font-size: 1.05rem; cursor: pointer; align-self: center; }
+.ci-hoja__cab .ci-i, .ci-hoja__cab .ci-plegar { margin-left: 0; }
+.ci-hoja__cab .ci-vida + .ci-i, .ci-hoja__cab .ci-vida + .ci-plegar { margin-left: auto; }
+.ci-btn--gran { min-height: 72px; justify-content: flex-start; padding: 5px 3px; border-width: 2px; }
+.ci-btn--gran .ci-b-t { font-size: 0.76rem; }
+.ci-btn--gran .ci-b-ico { width: 30px; height: 30px; }
+.ci-hoja__mas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.ci-btn--mini { min-height: 44px; flex: 1 1 45%; gap: 1px; padding: 3px 8px; font-size: 0.76rem; }
+.ci-b-ico--mini { width: 22px; height: 22px; }
+.ci-btn--mini:has(.ci-b-ico--mini) { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; align-content: center; justify-items: start; text-align: left; }
+.ci-btn--mini:has(.ci-b-ico--mini) > * { grid-column: 2; }
+.ci-btn--mini:has(.ci-b-ico--mini) > .ci-b-ico--mini { grid-column: 1; grid-row: 1 / span 3; align-self: center; }
+.ci-btn--mini small { font-size: 0.64rem; }
+.ci-hoja[data-plegada="1"] .ci-hoja__cuerpo, .ci-hoja[data-plegada="1"] .ci-proc { display: none; }
+.ci-hoja[data-plegada="1"] { padding-bottom: 2px; }
+.ci-procesos { pointer-events: none; }
+.ci-pastilla { pointer-events: auto; }
+/* Fase 14 (arreglos): la edad pasa a una segunda línea entera en vez de cortarse con «…»; el título puede partirse si hace falta y los botones no se mueven. */
+.ci-hoja__cab { flex-wrap: wrap; align-items: center; row-gap: 0; }
+.ci-hoja__cab > span:not(.ci-vida) { order: 9; flex: 1 0 100%; min-width: 0; white-space: normal; line-height: 1.2; }
+.ci-hoja__cab > b { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }.ci-vida { white-space: nowrap; }
+
+/* Fase 15: muro seguido. La barra vive dentro de la tarjeta plegada (se ve aunque el cuerpo esté oculto): texto corto y dos botones de dedo (44 px como mínimo). */
+.ci-muro { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 2px; }
+.ci-muro__t { font-size: 0.84rem; line-height: 1.3; color: #f6e8c8; }
+.ci-muro__b { display: flex; gap: 6px; }
+.ci-muro__b .ci-btn { flex: 1 1 0; min-height: 48px; min-width: 0; }

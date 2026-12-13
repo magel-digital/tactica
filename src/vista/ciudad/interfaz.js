@@ -1,0 +1,1272 @@
+// Pantalla de la ciudad mexica: barra con los cuatro recursos, turno y edad, el mapa, la tarjeta de lo que se toca (solo cuando se toca),
+// el botón de terminar turno, el turno de la máquina con sus movimientos, la celebración al cambiar de edad, el guardado y la pantalla final.
+// Para quién: quien juega (móvil vertical primero). Módulo: Conquista · ciudad mexica (pantalla). Las reglas viven en src/conquista/ciudad/: aquí
+// Fase 5: tocar una casilla lejana fija un destino (ruta con puntos y flecha →), botón «N sin tarea ›» para saltar al siguiente obrero libre y cola visible en la tarjeta del edificio.
+// Fase 6: botón «+ Obra», punto de reunión, órdenes de soldado que duran y selección de grupo («Con los N cercanos»).
+// solo se pide una orden, se enseña el resultado y se anima. Nunca se escribe en pantalla ninguna palabra de suerte (ni tirada, ni dado, ni azar).
+// Fase 7: avisos «¡Enemigo a la vista!» y «¡Te atacan!» con salto de cámara, botón «Mi ciudad», lo que el rival hace en la niebla no se anima ni se rotula.
+// Fase 12 (tiempo real, `&vivo=1`): el reloj avanza solo por pulsos con ⏸ ▶ ▶▶, las órdenes valen siempre, aviso de obreros ociosos en vez de «Terminar turno», aviso «¡Te atacan!» y guardado que reanuda en pausa.
+// Fase 9: ritmo «normal / rápido» en ☰ (y animaciones un 30 % más cortas), mejoras de edificios en su tarjeta, sitios del mapa (tarjeta y aviso al tomarlos) y tiradores con su alcance.
+// Fase 8: recursos marcados al elegir obrero, «Irá a: …» en el principal, motivo al tocar fuera al construir, toques durante una animación guardados, «Fuerte / Débil contra» en tarjetas y menú de entrenar.
+// Fase 13: tarjeta con todas las acciones a la vista (rejilla), sin reescribirse en cada pulso; tiempos que quedan (mapa, tarjeta, pastillas de arriba); aviso de pausa.
+// Fase 14 (pantalla): Población como apartado de la barra de arriba con desplegable, una sola barra de acciones abajo, márgenes de cámara según los menús, tarjeta plegable,
+// tarjeta de edificio con «para qué sirve» y 2-4 acciones grandes, toque generoso (unidad > edificio > casilla) y marca de destino al dar una orden.
+
+import {
+  soldadosCercanos, seleccionarSoldados, turnosDeMarcha, obreroDeCampo, topeDeCorral, crearPartida, crearGuardado, descripcionPartida, aplicar, decidirOrden, sitiosDeObra, motivoNoSolar, obrasParaAyudar, objetivosDe, pendientesDe,
+  motivoNoConstruir, planearMuro, motivoNoAvanzar, motivoNoEntrenar, motivoNoHayObrero, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, motivoNoReclutar, recursoQueRecoge, ingresosPorTurno, costeTexto,
+  alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
+  avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
+  civDe, figuraDe, vestir, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
+  MEJORAS, SITIOS, VOCAB, EDADES,
+  RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
+} from '../../conquista/ciudad/index.js';
+import { crearMapaVista } from './mapa-vista.js';
+import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeToques, tituloDeGrupo } from './pantalla-puro.js';
+import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
+import { urlFigura } from '../arte.js';
+// Iconos dibujados de la pantalla (arte-comic/icono-<nombre>.webp). Decorativos: el texto de al lado ya dice qué son, así que van con alt vacío y medida fija.
+// Si un icono no carga, el botón sigue teniendo su texto. El mineral de las minas se llama «obsidiana» en el dibujo.
+const ICONO_RECURSO = { mineral: 'obsidiana' };
+const icoPng = (nombre, lado = 18) => `<img alt="" width="${lado}" height="${lado}" src="arte-comic/icono-${nombre}.webp" draggable="false">`;
+// Icono de cada avance de edad 1 y 2 (id de MEJORAS → dibujo). Los avances que no estén aquí se quedan como están.
+const ICONO_AVANCE = { cestos: 'cestos-grandes', hachas: 'hachas-pulidas', acequias: 'acequias', cria: 'cria-selecta', escudos: 'escudos-cana', filo: 'filo-obsidiana',
+  emplumados: 'dardos-emplumados', lanzadardos: 'lanzadardos-largo', muro: 'muro-reforzado', braseros: 'braseros-vigia',
+  calzadas: 'calzadas', armadura: 'armadura-algodon', hierbas: 'hierbas-curacion', trueque: 'trueque-justo', flechas: 'flechas-fuego',
+  orden: 'orden-guerreros', jinetes: 'jinetes-senor', tributo: 'tributo', ofrenda: 'ofrenda-lluvia', granmuralla: 'gran-muralla' };
+// Signo de teclado de una acción → icono dibujado. Los signos que no están aquí (⛨ ⁂ ↶ ⚑ ✕) se quedan como estaban.
+const ICONO_DE_SIGNO = { '⚒': 'construir', '⚔': 'atacar', '■': 'parar', '★': 'subir-era', '☺': 'poblacion', '☺☺': 'poblacion' };
+
+const ayuda = () => `
+<p><b>Empiezas con</b> el edificio principal, tres obreros y muy poco. Manda a uno al bosque y a otro a por comida; con madera, construye un Campo, manda un obrero a trabajarlo y la comida empezará a entrar.</p>
+<p><b>Qué hay que hacer.</b> No hay turno límite: haz crecer tu ciudad y gana derribando el edificio principal rival. Si lo ves perdido, puedes rendirte desde «☰».</p>
+<p><b>Soldados.</b> El edificio principal solo crea obreros. Para tener tropa, toca una casa de entrenamiento, elige la unidad y toca el obrero que entrará: sale convertido tras unos turnos y mientras tanto no trabaja. Cada soldado es un obrero menos recogiendo.</p>
+<p><b>Defensa.</b> Las empalizadas cierran el paso a todos, también a los tuyos: para salir pon una Puerta (tu gente pasa por ella; el rival tiene que derribarla). La torre y la puerta se pueden poner sobre un tramo tuyo ya hecho. Las atalayas disparan solas al enemigo que tengan a tiro.</p>
+<p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada turno. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
+<p><b>Tu gente.</b> Toca a un obrero y luego una casilla azul para moverlo. Pegado a un recurso, lo recoge solo turno tras turno, y si se agota va solo al siguiente del mismo tipo. Si tocas una casilla lejana, camina solo hasta allí. Desde la tarjeta puede construir.</p>
+<p><b>Bosque.</b> Quien está dentro de un bosque no se ve desde más de una casilla. Tu gente escondida lleva el rótulo «Escondida».</p>
+<p><b>Edades.</b> Toca tu edificio principal para mejorarlo: al terminar la obra, todos tus edificios pasan a su dibujo de la edad nueva.</p>
+<p><b>Mejoras.</b> Cada edificio terminado tiene mejoras que se compran una vez (tarjeta del edificio, «Mejoras: 1/2»): más recogida, más comida, soldados más duros, tiradores que llegan más lejos, muros más fuertes. Tardan unos turnos y el edificio sigue funcionando.</p>
+<p><b>Sitios del mapa.</b> A medio camino hay un Manantial (comida), un Templo antiguo (la tropa se entrena un turno antes) y un Mirador (ves un radio grande). Aparecen al explorarlos. Deja un soldado encima un turno entero sin enemigos pegados y son tuyos; si el rival hace lo mismo, los pierdes.</p>
+<p><b>Turno.</b> Cuando acabes, toca «Terminar turno»: juega la ciudad rival.</p>`;
+
+export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento = false, alSalir = () => {} } = {}) {
+  const el = document.createElement('div');
+  el.className = 'ci'; el.hidden = true; el.dataset.fase = 'turno';
+  el.innerHTML = `
+    <div class="ci-escenario"></div>
+    <div class="ci-barra">
+      <div class="ci-recursos">${RECURSOS.map((r) => `<div class="ci-chip" data-acc="recurso" data-r="${r}" aria-label="${NOMBRE_RECURSO[r]}"><span class="ci-ico">${icoPng(ICONO_RECURSO[r] ?? r)}</span><b class="ci-num">0</b><span class="ci-mas"></span></div>`).join('')}</div>
+      <button type="button" class="ci-redondo" data-acc="menu" aria-label="Menú">&#9776;</button>
+      <div class="ci-sub"><span data-s="turno"></span><span data-s="edad"></span><button type="button" class="ci-pob" data-acc="poblacion" aria-expanded="false" aria-label="Población"><span class="ci-ico">${icoPng('poblacion')}</span><span class="ci-pob__t">Población</span><b data-s="pob"></b></button></div>
+    </div>
+    <div class="ci-pobmenu" hidden></div>
+    <div class="ci-meta" hidden><span class="ci-meta__txt"></span><button type="button" class="ci-meta__x" data-acc="ocultar-meta" aria-label="Ocultar el objetivo">&times;</button></div>
+    <div class="ci-aviso" role="status" hidden></div>
+    <div class="ci-procesos" hidden></div>
+    <div class="ci-pausa" role="status" hidden>En pausa · toca ▶ para seguir</div>
+    <button type="button" class="ci-alerta" data-acc="alerta" hidden>¡Te atacan! ›</button>
+    <div class="ci-hoja" hidden></div>
+    <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div><button type="button" class="ci-terminar" data-acc="terminar">Terminar turno <span class="ci-insignia" data-s="pend"></span></button></div>
+    <div class="ci-rival" hidden><span>Turno de la ciudad rival…</span><button type="button" data-acc="rapido">Más rápido</button></div>
+    <div class="ci-celebra" hidden><div class="ci-celebra__destello"></div><div class="ci-celebra__cinta"><small></small><b></b></div></div>
+    <div class="ci-modal" hidden></div>`;
+  raiz.append(el);
+  const q = (s) => el.querySelector(s);
+  const vista = crearMapaVista(q('.ci-escenario'), { reducirMovimiento, velocidad });
+  const guardado = crearGuardado(almacen, { alAvisar: (t) => pista(t, 4000) });
+
+  let estado = null, J = 'turquesa';
+  let sel = null;               // { clase: 'unidad'|'edificio'|'nodo', id | fila, columna }
+  let modo = null;              // { tipo: 'construir', edificio, inicio?, fin? } | { tipo: 'ayudar' } (con la empalizada, `inicio` y `fin` son las dos casillas del muro seguido, fase 15)
+  let construirAbierto = false;
+  let ultimoToque = null;       // fase 16: último toque sobre un soldado propio, para el doble toque (todos los de su tipo) y el triple (todo el ejército)
+  let grupo = false;            // con el soldado elegido: las órdenes van a todos los soldados cercanos
+  let toquePendiente = null;       // un toque dado mientras la pantalla animaba: se guarda y se aplica al acabar (fase 8: ya no se pierden)
+  let construirSinObrero = false; // el botón «Construir» de abajo: va el obrero libre más cercano al solar
+  let guiaOculta = (() => { try { return almacen?.getItem('tactica-ciudad-guia-oculta') === '1'; } catch { return false; } })();
+  let ocupado = false, confirmarFin = false, temporizadorAviso = 0, temporizadorConfirmar = 0;
+  // Tiempo real (fase 12): el reloj cuenta milisegundos y juega un pulso cada vez que se cumple lo que dura a la velocidad elegida.
+  const leerOpc = (k) => { try { return almacen?.getItem(k) === '1'; } catch { return false; } };
+  const guardarOpc = (k, v) => { try { almacen?.setItem(k, v ? '1' : '0'); } catch { /* no se recordará */ } };
+  let opcPausarMenus = leerOpc('tactica-ciudad-pausarmenus');   // «Pausar al abrir menús» (apagada por defecto)
+  let opcSaltoCamara = leerOpc('tactica-ciudad-saltocamara');   // «La cámara salta al ser atacado» (apagada por defecto)
+  let opcPausarAlerta = leerOpc('tactica-ciudad-pausaralerta'); // «Pausar al tocar el aviso de ataque» (apagada por defecto)
+  const reloj = { vel: 'normal', acum: 0, ultimo: 0, bloqueado: false, pausaAuto: false, velAntes: 'normal', alertaHasta: 0, alertaEn: null, ultimoGuardado: 0 };
+  const segNormal = TIEMPO_REAL.segundosPorPulso.normal;
+  const porMinuto = (porTurno) => Math.round(porTurno * 60 / (TIEMPO_REAL.pulsosPorTurno * segNormal)); // lo que da «por turno» expresado por minuto de juego
+  const tiempoDeJuego = () => { const s = Math.round((estado?.vivo?.pulso ?? 0) * segNormal); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // Ritmo (fase 9): «normal» ya es un 30 % más corto que antes; «rápido» va más del doble de deprisa. Se recuerda en el navegador.
+  const RITMOS = { normal: 1.45, rapido: 3 };
+  let ritmo = (() => { try { return almacen?.getItem('tactica-ciudad-ritmo') === 'rapido' ? 'rapido' : 'normal'; } catch { return 'normal'; } })();
+  const velBase = () => velocidad * RITMOS[ritmo];
+  vista.fijarVelocidadBase(velBase());
+  const pausa = (ms) => new Promise((ok) => setTimeout(ok, reducirMovimiento ? Math.min(ms, 80) : ms / velBase()));
+
+  // ---------------------------------------------------------------
+  // Avisos pasajeros: un solo sitio (una tira fina bajo la barra de arriba, nunca sobre el pueblo), corto y que se va solo.
+  // Si llega otro aviso, sustituye al anterior: nunca hay dos a la vez. El resumen del turno es una línea que se despliega al tocarla.
+  // ---------------------------------------------------------------
+  function ocultarAviso() { clearTimeout(temporizadorAviso); const a = q('.ci-aviso'); a.hidden = true; a.classList.remove('ci-aviso--abierto'); a.innerHTML = ''; ajustarPausa(); }
+  // La pastilla «En pausa» baja por debajo del aviso cuando hay uno a la vista (no se pisan); sin aviso vuelve a su sitio.
+  function ajustarPausa() {
+    const a = q('.ci-aviso'), p = q('.ci-pausa'); p.style.top = '';
+    if (a.hidden || p.hidden) return;
+    const raiz = el.getBoundingClientRect().top, hasta = a.getBoundingClientRect().bottom - raiz + 8;
+    if (hasta > p.getBoundingClientRect().top - raiz) p.style.top = `${Math.round(hasta)}px`;
+  }
+  // Los avisos de las reglas nombran el edificio por su etiqueta («Atalaya terminada.»); en pantalla se usa el nombre que tiene según tu edad («Torre de vigía terminada.»).
+  function nombrarAviso(l) {
+    const edad = edadDe(estado, J);
+    let s = String(l);
+    for (const def of Object.values(EDIFICIOS)) {
+      const nom = def.nombre?.[edad - 1];
+      if (!nom || nom === def.etiqueta) continue;
+      s = s.replace(`${def.etiqueta} terminada.`, `${nom} terminada.`).replace(`La obra de ${def.etiqueta.toLowerCase()} `, `La obra de ${nom.toLowerCase()} `);
+    }
+    return s;
+  }
+  function pista(texto, ms = 2600, detalle = '') {
+    if (estado?.ganador) return;
+    const a = q('.ci-aviso');
+    a.innerHTML = `<span class="ci-aviso__linea"></span>${detalle ? `<div class="ci-aviso__mas">${detalle}</div>` : ''}`;
+    a.querySelector('.ci-aviso__linea').textContent = texto;
+    a.classList.remove('ci-aviso--abierto'); a.classList.toggle('ci-aviso--plegable', !!detalle);
+    a.hidden = false; ajustarPausa();
+    clearTimeout(temporizadorAviso);
+    temporizadorAviso = setTimeout(ocultarAviso, ms);
+  }
+  function mostrarResumen(r) {
+    const partes = RECURSOS.filter((k) => r.entra[k] > 0).map((k) => `+${r.entra[k]} ${NOMBRE_RECURSO[k]}`);
+    const lineas = [...r.atacado, ...r.lineas].map(nombrarAviso);
+    if (!partes.length && !lineas.length) return;
+    const linea = `Turno ${r.turno}: ${partes.join(' ') || 'sin ingresos'}${lineas.length ? ` · ${lineas.length} aviso${lineas.length > 1 ? 's' : ''}` : ''} ▾`;
+    pista(linea, 4500, lineas.map((l) => `<div>${l}</div>`).join(''));
+  }
+
+  // ---------------------------------------------------------------
+  // Qué se marca en el mapa según lo seleccionado
+  // ---------------------------------------------------------------
+  const seleccionada = () => (sel?.clase === 'unidad' ? unidadPorId(estado, sel.id) : null);
+  // Fase 16: los soldados del grupo elegido que siguen vivos (si queda uno o ninguno, ya no es un grupo).
+  const miembrosVivos = () => {
+    if (sel?.clase !== 'unidad' || !sel.miembros) return null;
+    const vivos = sel.miembros.filter((id) => unidadPorId(estado, id)?.bando === J);
+    if (vivos.length < 2 || !vivos.includes(sel.id)) { delete sel.miembros; delete sel.ejercito; return null; }
+    sel.miembros = vivos; return vivos;
+  };
+  const miTurno = () => !!estado && !ocupado && !estado.ganador && (!!estado.vivo || estado.bandoActivo === J);
+
+  // Casillas por las que irá una unidad que camina sola hacia su destino (para enseñar la ruta).
+  function rutaDeDestino(u) {
+    const d = u.destino; if (!d) return null;
+    const metas = (d.tipo === 'entrenar' || d.tipo === 'entregar') ? (() => { const e = edificioPorId(estado, d.edificio); return e ? vecinos4(e.fila, e.columna) : []; })() : d.metas;
+    const { coste, previo } = alcanzables(estado, u, 60);
+    let mejor = null;
+    for (const [f, c] of metas) { const g = coste.get(`${f},${c}`); if (g !== undefined && (!mejor || g < mejor.g)) mejor = { g, k: `${f},${c}` }; }
+    if (!mejor) return null;
+    const ruta = [];
+    for (let k = mejor.k; k && k !== `${u.fila},${u.columna}`; k = previo.get(k)) ruta.unshift(k.split(',').map(Number));
+    return ruta;
+  }
+
+  // Solares válidos para un edificio: los del obrero elegido o, con el botón «Construir» de abajo, los de cualquier obrero disponible.
+  function solaresDe(u, tipo) {
+    if (!construirSinObrero) return sitiosDeObra(estado, u, tipo);
+    const vistos = new Map();
+    for (const x of unidadesDe(estado, J).filter((y) => esAldeano(y) && !y.actuado && !y.movido && !y.obra)) for (const s of sitiosDeObra(estado, x, tipo)) vistos.set(`${s.fila},${s.columna}`, s);
+    return [...vistos.values()];
+  }
+
+  // Reservas que el obrero elegido alcanza este turno (o tiene ya pegadas), con el recurso y lo que da por turno. Se enseñan las 10 más cercanas para no llenar la pantalla.
+  function recursosAlcanzables(u) {
+    if (u.movido || u.actuado || u.obra) return [];
+    const { coste } = estado.vivo ? alcanzables(estado, u, 60) : alcanzables(estado, u); // en tiempo real camina solo hasta donde haga falta
+    const lista = [];
+    for (const n of estado.nodos) {
+      const factor = UNIDADES[u.tipo].recoge?.[n.fuente] ?? 0;
+      if (!factor || n.cantidad <= 0 || !casillaVista(estado, J, n.fila, n.columna)) continue;
+      if (['yacimiento', 'cobre', 'oro'].includes(n.fuente) && !edificioEn(estado, n.fila, n.columna)?.terminado) continue;
+      const llega = coste.has(`${n.fila},${n.columna}`) || vecinos4(n.fila, n.columna).some(([f, c]) => coste.has(`${f},${c}`));
+      if (llega) lista.push({ f: n.fila, c: n.columna, recurso: n.tipo, texto: `+${estado.vivo ? porMinuto(cuantoRinde(estado, J, n.fuente, factor)) : cuantoRinde(estado, J, n.fuente, factor)}`, d: Math.abs(n.fila - u.fila) + Math.abs(n.columna - u.columna) });
+    }
+    return lista.sort((a, b) => a.d - b.d).slice(0, 10);
+  }
+
+  // Fase 15 (muro seguido): el plan del muro que se está eligiendo (null si no se está eligiendo ninguno).
+  const esMuro = () => modo?.tipo === 'construir' && modo.edificio === 'empalizada';
+  const planDeMuro = () => (esMuro() && modo.inicio ? planearMuro(estado, J, modo.inicio, modo.fin ?? modo.inicio) : null);
+  // La barra del muro dentro de la tarjeta plegada: cuántos tramos, cuánto cuesta, cuántos caben y los dos botones grandes (levantar / cancelar).
+  function barraDeMuro() {
+    const p = planDeMuro();
+    if (!p) return '';
+    if (p.error) return `<div class="ci-muro"><div class="ci-muro__t">${escapar(p.error)}</div><div class="ci-muro__b"><button type="button" class="ci-btn ci-btn--sec" data-acc="muro-no">Cancelar</button></div></div>`;
+    const n = p.casillas.length, sal = p.saltadas.length;
+    const solo = !modo.fin || (modo.fin[0] === modo.inicio[0] && modo.fin[1] === modo.inicio[1]);
+    const texto = solo
+      ? 'Inicio marcado. Toca dónde acaba el muro, o levanta solo este tramo.'
+      : `<b>${n} tramo${n === 1 ? '' : 's'}</b> · ${costeTexto(p.costeTotal)}${p.caben < n ? ` · con lo que tienes caben <b>${p.caben}</b>` : ''}${sal ? ` · se saltan ${sal} casilla${sal === 1 ? '' : 's'} (aspa roja)` : ''}`;
+    const ok = p.caben > 0
+      ? `<button type="button" class="ci-btn" data-acc="muro-ok">${solo ? 'Un solo tramo' : `Levantar ${p.caben} tramo${p.caben === 1 ? '' : 's'}`}<small>${costeTexto(p.coste)}</small></button>`
+      : `<button type="button" class="ci-btn ci-btn--no" data-acc="muro-ok" data-motivo="${escapar(p.falta ?? p.saltadas[0]?.motivo ?? 'No se puede levantar ningún tramo ahí.')}">Levantar<small>no llega</small></button>`;
+    return `<div class="ci-muro"><div class="ci-muro__t">${texto}</div><div class="ci-muro__b">${ok}<button type="button" class="ci-btn ci-btn--sec" data-acc="muro-no">Cancelar</button></div></div>`;
+  }
+
+  function calcularMarcas() {
+    const m = { mover: [], atacar: [], obra: [], ayuda: [], ruta: [], bandera: estado.jugadores[J].reunion ? [estado.jugadores[J].reunion.fila, estado.jugadores[J].reunion.columna] : null, seleccion: null, trabajo: new Map() };
+    for (const u of unidadesDe(estado, J)) {
+      if (u.destino) {
+        if (u.destino.tipo === 'entregar' && u.carga) m.trabajo.set(u.id, { recurso: u.carga.recurso, texto: `${Math.floor(u.carga.cantidad)} →`, carga: true }); // lleva su carga a entregar
+        else m.trabajo.set(u.id, '→');
+        const rt = rutaDeDestino(u); if (rt) m.ruta.push(...rt);
+      }
+      else if (u.obra) m.trabajo.set(u.id, '⚒');
+      else { const r = recursoQueRecoge(estado, u); if (r) m.trabajo.set(u.id, u.carga && u.carga.cantidad > 0 ? { recurso: u.carga.recurso, texto: `${Math.floor(u.carga.cantidad)}`, carga: true } : { recurso: r.recurso, texto: `+${r.cuanto}` }); } // recogiendo: icono del recurso y número (la carga que lleva encima, si la hay)
+    }
+    const u = seleccionada();
+    if (sel?.clase === 'unidad' && !u) sel = null;
+    m.modo = !!modo;
+    if (estado.vivo) { // fase 16: campos sin obrero y lo que guarda cada corral
+      m.sinTrabajo = new Set(estado.edificios.filter((x) => x.bando === J && x.terminado && x.tipo === 'milpa' && !obreroDeCampo(estado, x)).map((x) => x.id));
+      m.corrales = new Map(estado.edificios.filter((x) => x.bando === J && x.terminado && x.tipo === 'corral').map((x) => [x.id, { n: x.acumulado ?? 0, tope: topeDeCorral(estado, x) }]));
+    }
+    if (u) {
+      m.seleccion = [u.fila, u.columna]; m.seleccionUnidad = u.id;
+      const mv = miembrosVivos(); if (mv) m.grupo = new Set(mv); // cada soldado del grupo lleva su aro en el mapa
+      if (u.bando === J && estado.vivo && (u.destino?.tipo === 'entregar' || u.carga)) { const ed = u.destino?.tipo === 'entregar' ? edificioPorId(estado, u.destino.edificio) : edificioDeEntrega(estado, u); if (ed) m.entrega = [[ed.fila, ed.columna]]; }
+    }
+    else if (sel?.clase === 'edificio') { const e = edificioPorId(estado, sel.id); if (e) m.seleccion = [e.fila, e.columna]; else sel = null; }
+    else if (sel?.clase === 'nodo' || sel?.clase === 'sitio') m.seleccion = [sel.fila, sel.columna];
+    if (u && u.bando === J && miTurno()) {
+      if (modo?.tipo === 'construir') {
+        m.obra = solaresDe(u, modo.edificio).map((s) => [s.fila, s.columna]); m.atenuar = true; // el resto del mapa se apaga
+        const p = planDeMuro();
+        if (p) m.muro = { ok: p.pagables, falta: p.casillas.slice(p.caben), salta: p.saltadas.map((x) => [x.fila, x.columna]), inicio: modo.inicio }; // fase 15: la línea del muro seguido
+      }
+      else if (modo?.tipo === 'ayudar') m.ayuda = obrasParaAyudar(estado, u).map((o) => [o.edificio.fila, o.edificio.columna]);
+      else {
+        if (!u.movido && !u.actuado && !estado.vivo) {
+          for (const k of alcanzables(estado, u).coste.keys()) {
+            const [f, c] = k.split(',').map(Number);
+            const e = edificioEn(estado, f, c);
+            if ((f === u.fila && c === u.columna) || unidadEn(estado, f, c) || (e && !esAtalaya(e))) continue;
+            m.mover.push([f, c]);
+          }
+        }
+        m.atacar = objetivosDe(estado, u).map((o) => [o.fila, o.columna]);
+        if (esAldeano(u) || u.tipo === 'cazador') m.recursos = recursosAlcanzables(u); // lo que este obrero puede recoger, con su icono y lo que da
+      }
+    }
+    if (modo?.tipo === 'entrenar' && miTurno()) { // en el modo entrenar se marcan quienes pueden entrar en el edificio
+      const edi = edificioPorId(estado, modo.edificio);
+      if (edi) m.ayuda = obrerosParaEntrenar(estado, edi, modo.unidadTipo, true).map((o) => [o.obrero.fila, o.obrero.columna]);
+    }
+    return m;
+  }
+
+  // ---------------------------------------------------------------
+  // La tarjeta de abajo (solo aparece al tocar algo)
+  // ---------------------------------------------------------------
+  // Fase 13: botones con icono (dibujo o signo), nombre y coste; lo que aún no se puede se ve apagado con el motivo corto; el detalle largo sale al mantener pulsado.
+  const icoImg = (src) => `<img class="ci-b-ico" alt="" src="${src}" draggable="false">`;
+  const glifo = (g) => (ICONO_DE_SIGNO[g] ? `<img class="ci-b-ico" alt="" width="28" height="28" src="arte-comic/icono-${ICONO_DE_SIGNO[g]}.webp" draggable="false">` : `<span class="ci-b-glifo">${g}</span>`);
+  const icoTropa = (t) => { const f = figuraDe(civDe(estado, J), t, 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo('●'); };
+  const carpetaIconos = () => CIVILIZACIONES[civDe(estado, J)].dibujos.carpeta; // los iconos de los avances de Japón están en su carpeta (mismos nombres)
+  const icoEdificio = (tipo) => { for (const k of clavesConRespaldo({ tipo, edad: edadMinimaDe(estado, tipo), civ: civDe(estado, J) })) { const d = DIBUJOS[k]; if (d?.imagen) return icoImg(d.imagen); } return glifo('⌂'); };
+  const escapar = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const motivoCorto = (m) => { const p = m.replace(/<[^>]*>/g, '').split(/[.:]/)[0].trim(); return p.length > 34 ? `${p.slice(0, 33)}…` : p; };
+  const btn = (acc, titulo, sub, motivo, datos = '', { ico = '', info = '' } = {}) =>
+    `<button type="button" class="ci-btn${motivo ? ' ci-btn--no' : ''}" data-acc="${acc}" ${datos} ${motivo ? `data-motivo="${escapar(motivo)}"` : ''} ${info ? `data-info="${escapar(info)}"` : ''}>${ico}<span class="ci-b-t">${titulo}</span>${sub ? `<small>${sub}</small>` : ''}${motivo ? `<small class="ci-b-mot">${escapar(motivoCorto(motivo))}</small>` : ''}</button>`;
+  const grupo2 = (t) => `<div class="ci-grupo">${t}</div>`;
+  const turnosTxt = (n) => `${n} turno${n === 1 ? '' : 's'}`;
+  // Los edificios que construye un obrero, agrupados, todos a la vista (sin submenús).
+  const GRUPOS_OBRA = [['Casa y mina', ['casa', 'mina', 'mercado', 'templo']], ['Comida', ['milpa', 'corral', 'molino']], ['Recogida', ['granero', 'lenera', 'canteria']], ['Guerra', ['guerreros', 'puesto', 'dardos', 'cuadra']], ['Defensa', ['empalizada', 'puerta', 'atalaya']], ['Maravilla', ['maravilla']]];
+
+  // Lo que lleva encima un obrero y adónde lo llevará («Lleva 7 de madera → Leñera»). `yendo`: ya va de camino.
+  function textoCarga(u, yendo = false) {
+    const n = Math.floor(u.carga?.cantidad ?? 0);
+    if (!(n > 0)) return '';
+    const ed = u.destino?.tipo === 'entregar' ? edificioPorId(estado, u.destino.edificio) : edificioDeEntrega(estado, u);
+    const donde = ed ? ` → ${nombreEdificio(estado, ed)}` : '';
+    return `${yendo ? 'Va a entregar. ' : ''}Lleva ${n} de ${NOMBRE_RECURSO[u.carga.recurso]}${donde}.`;
+  }
+
+  function tarjetaUnidad(u) {
+    const def = UNIDADES[u.tipo], st = statsEfectivos(estado, u), mia = u.bando === J;
+    let estadoTxt = '';
+    if (mia) {
+      if (u.postura === 'defender') estadoTxt = 'Defiende esta posición: ataca a quien entre en su alcance.';
+      else if (u.destino?.tipo === 'perseguir') estadoTxt = 'Persigue y ataca a su objetivo cada turno.';
+      else if (u.destino?.tipo === 'amover') estadoTxt = 'Avanza peleando con lo que encuentre.';
+      else if (u.destino?.tipo === 'entregar' && u.carga) estadoTxt = textoCarga(u, true);
+      else if (u.destino) estadoTxt = 'Camina sola hacia su destino (ruta marcada).';
+      else if (u.obra) estadoTxt = 'Construyendo.';
+      else { const r = recursoQueRecoge(estado, u); estadoTxt = r ? `Recoge ${NOMBRE_RECURSO[r.recurso]}: +${r.cuanto} por turno.${u.carga?.cantidad > 0 ? ` ${textoCarga(u)}` : ''}` : (esAldeano(u) ? 'Libre: toca un recurso marcado o una casilla azul.' : 'Lista para moverse o atacar.'); }
+    } else estadoTxt = `De ${CIUDADES[u.bando].nombre}.`;
+    const esc = mia && estaEscondida(estado, u) ? '<span class="ci-tag">Escondida</span>' : '';
+    const acciones = [];
+    if (mia && miTurno()) {
+      if (esAldeano(u)) {
+        for (const [titulo, lista] of GRUPOS_OBRA) { // agrupados por el orden (casa y mina · comida · recogida · guerra · defensa); en tiempo real, «Recogida» lleva título
+          const tipos = lista.filter((t) => ORDEN_CONSTRUIBLES.includes(t) && !(EDIFICIOS[t].soloVivo && !estado.vivo));
+          if (!tipos.length) continue;
+          acciones.push(grupo2(titulo === 'Recogida' ? 'Recogida: aquí entregan los obreros' : titulo)); // cada grupo con su título, para que no se mezclen
+          for (const t of tipos) {
+            const mot = u.actuado ? 'Ya ha actuado este turno.' : motivoNoConstruir(estado, J, t);
+            const edadMin = edadMinimaDe(estado, t), cerrada = edadMin > edadDe(estado, J);
+            acciones.push(btn('construir', `${cerrada ? '🔒 ' : ''}${t === 'atalaya' && edadDe(estado, J) === 1 ? EDIFICIOS[t].nombre[0] : EDIFICIOS[t].etiqueta}`, `${cerrada ? nombreEdad(edadMin) : costeTexto(costeDeEdificio(estado, J, t))} · ${turnosTxt(trabajoDeEdificio(estado, J, t))}`, mot, `data-t="${t}"`, { ico: icoEdificio(t), info: `${EDIFICIOS[t].cuenta} (Tiempo con un solo obrero; con más, menos.)` }));
+          }
+        }
+        if (obrasParaAyudar(estado, u).length) acciones.push(btn('ayudar', 'Ayudar en una obra', '', '', '', { ico: glifo('⚒'), info: 'Toca después la obra a la que quieres ayudar.' }));
+      } else {
+        const n = soldadosCercanos(estado, u).length;
+        acciones.push(btn('amover', 'Atacar y avanzar', '', '', `data-on="${modo?.tipo === 'amover' ? 1 : 0}"`, { ico: glifo('⚔'), info: 'Camina hacia la casilla que toques y pelea con lo que encuentre por el camino.' }));
+        acciones.push(btn('defender', 'Defender aquí', '', '', '', { ico: glifo('⛨'), info: 'Se queda y ataca a quien entre en su alcance.' }));
+        if (n > 1 && !miembrosVivos()) acciones.push(btn('grupo', `Con los ${n} cercanos`, grupo ? 'sí' : 'no', '', `data-on="${grupo ? 1 : 0}"`, { ico: glifo('⁂'), info: 'Si está activado, las órdenes van a todos los soldados cercanos.' }));
+      }
+      if (u.origen && u.movido && !u.actuado) acciones.push(btn('deshacer', 'Deshacer movimiento', '', '', '', { ico: glifo('↶') }));
+      if (!u.actuado) acciones.push(btn('quieto', 'Quedarse', '', '', '', { ico: glifo('■') }));
+    }
+    const notas = `${def.papel ? `<div class="ci-nota"><b>${def.papel.rol}.</b> Fuerte contra: ${def.papel.fuerte}. Débil contra: ${def.papel.debil}.</div>` : ''}${mia && !esAldeano(u) ? `<div class="ci-nota">Toca una casilla roja para atacar, o una azul para moverte.</div>` : ''}${mia && esAldeano(u) && !u.movido ? `<div class="ci-nota">Toca una casilla azul para moverlo, o un recurso marcado para que lo recoja.</div>` : ''}`;
+    return {
+      titulo: miembrosVivos() ? tituloDeGrupo({ ejercito: !!sel.ejercito, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) === 'japon' ? 'Campesina' : 'Obrera') : def.nombre,
+      sub: miembrosVivos() ? `${CIUDADES[u.bando].nombre} · toca o arrastra a una casilla para moverlos juntos` : `${CIUDADES[u.bando].nombre}`,
+      texto: `<div class="ci-stats"><span>Vida <b>${u.pv}/${u.pvMax}</b></span><span>Fuerza <b>${st.fue}</b></span><span>Defensa <b>${st.def}</b></span><span>Mueve <b>${st.mov}</b></span>${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
+      detalle: notas,
+      acciones,
+    };
+  }
+
+  // Tarjeta de un edificio (fase 14): nombre y vida, una línea de «para qué sirve», lo que da (si no tiene acciones) y sus 2 a 4 acciones grandes con icono, nombre, coste y tiempo,
+  // apagadas con el motivo corto cuando no se pueden. Mejoras y cancelar van en una fila más pequeña debajo. Lo que hace ahora se ve en el panel de cuenta atrás.
+  const iconoAccion = (i) => (i.tipo === 'tropa' ? icoTropa(i.valor) : i.tipo === 'edificio' ? icoEdificio(i.valor) : glifo(i.valor));
+  const datosHtml = (d) => Object.entries(d).map(([k, v]) => `data-${k}="${v}"`).join(' ');
+  const botonDeAccion = (a, mini = false) => btn(a.acc, a.titulo, a.sub, a.motivo, datosHtml(a.datos), { ico: mini ? (a.acc === 'investigar' && ICONO_AVANCE[a.datos?.m] ? `<img class="ci-b-ico ci-b-ico--mini" alt="" width="22" height="22" src="${carpetaIconos()}icono-${ICONO_AVANCE[a.datos.m]}.webp" draggable="false">` : '') : iconoAccion(a.icono), info: a.info }).replace('class="ci-btn', mini ? 'class="ci-btn ci-btn--mini' : 'class="ci-btn ci-btn--gran');
+  function tarjetaEdificio(e) {
+    const mia = e.bando === J, nombre = nombreEdificio(estado, e), def = EDIFICIOS[e.tipo];
+    const acts = accionesDeEdificio(estado, J, e, { activo: miTurno() });
+    const grandes = acts.filter((a) => a.grupo === 'principal'), mas = acts.filter((a) => a.grupo === 'mas');
+    let detalle = `<div>${def.cuenta}</div>`;
+    if (e.terminado && mia && e.tipo === 'principal') {
+      const ru = estado.jugadores[J].reunion;
+      const destinoNuevos = ru ? (ru.fijada ? 'tu punto de reunión' : (NOMBRE_RECURSO[estado.nodos.find((n) => Math.abs(n.fila - ru.fila) + Math.abs(n.columna - ru.columna) <= 1)?.tipo] ?? 'el último recurso que mandaste')) : null;
+      detalle += `<div class="ci-nota">${ru ? `<b>Los obreros nuevos irán a: ${destinoNuevos}.</b> Salen ya con tarea (bandera amarilla).` : 'Manda un obrero a un recurso y los nuevos irán solos a la misma clase de recurso, o fija un punto de reunión.'}${e.repetir ? ` Quedan ${e.cuantos + 1} obreros encargados.` : ''}</div>`;
+    }
+    if (e.terminado && mia && ENTRENAMIENTO[e.tipo]) detalle += `<div class="ci-nota">Elige la unidad y toca el obrero que entrará. Si ya hay uno entrenando, se pone en la cola (hasta ${ENTRENAMIENTO_COLA}). Pasar de edad añade opciones: las unidades anteriores se siguen pudiendo entrenar.</div>`;
+    const lista = Object.entries(MEJORAS).filter(([, m]) => m.en === e.tipo);
+    if (lista.length && e.terminado && mia) {
+      const j = estado.jugadores[J];
+      detalle += `<div class="ci-nota"><b>Mejoras: ${lista.filter(([id]) => j.mejoras.includes(id)).length}/${lista.length}</b>${lista.filter(([id]) => j.mejoras.includes(id)).map(([, m]) => `<br>✔ ${m.nombre}: ${m.texto}`).join('')}</div>`;
+    }
+    const campoVivo = estado.vivo && mia && e.terminado && (e.tipo === 'milpa' || e.tipo === 'corral'); // fase 16: campos y corrales con trabajo
+    const obreroCampo = campoVivo ? obreroDeCampo(estado, e) : null;
+    let da = !grandes.length && mia && !(campoVivo && e.tipo === 'milpa' && !obreroCampo) ? lineaQueDa(estado, e, estado.vivo ? porMinuto : null) : '';
+    if (campoVivo && e.tipo === 'corral') da = `Guardado: ${e.acumulado ?? 0} de ${topeDeCorral(estado, e)} de comida${obreroCampo ? ' · un obrero la recoge' : ' · manda un obrero a recogerla'}`;
+    if (campoVivo && e.tipo === 'milpa' && !obreroCampo) da = 'Sin obrero: no da nada. Toca un obrero y después este campo.';
+    const texto = `<div class="ci-uso">${campoVivo ? EDIFICIOS[e.tipo].cuentaVivo : usoDeEdificio(e.tipo)}</div>${da ? `<div class="ci-da">${da}</div>` : ''}${e.bando !== J ? '<div class="ci-nota">Es de la ciudad rival.</div>' : ''}`;
+    return {
+      titulo: nombre, sub: mia ? nombreEdad(edadDe(estado, e.bando)) : `${CIUDADES[e.bando].nombre} · ${nombreEdad(edadDe(estado, e.bando))}`, vida: `${e.pv}/${e.pvMax}`,
+      texto, detalle, acciones: grandes.map((a) => botonDeAccion(a)), mas: mas.map((a) => botonDeAccion(a, true)), columnas: Math.min(4, Math.max(1, grandes.length)),
+    };
+  }
+
+  // Fase 15 (4.ª edad): aviso claro a los dos bandos cuando empieza y cuando se termina una Maravilla, y al caer. La cuenta atrás se ve en el reloj de arriba.
+  let marcaMaravilla = null, marcaCerco = null;
+  // Fase 16: si el jugador cierra un cerco con la muralla y no hay puerta, se le avisa (solo cuando cambian sus muros, para no cargar cada cuadro).
+  function vigilarCerco() {
+    const mios = estado.edificios.filter((e) => e.bando === J && e.terminado && (e.tipo === 'empalizada' || e.tipo === 'puerta' || e.sobreMuro));
+    const marca = mios.map((e) => `${e.tipo[0]}${e.fila},${e.columna}`).join('|');
+    if (marcaCerco === null) { marcaCerco = marca; return; }
+    if (marca === marcaCerco) return;
+    marcaCerco = marca;
+    if (mios.some((e) => e.tipo === 'empalizada') && turnosDeMarcha(estado, J) === Infinity) pista('Tu muralla no tiene puerta: nadie puede salir. Toca un tramo y elige «Puerta en este tramo».', 7000);
+  }
+  const tiempoDe = (seg) => `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
+  function vigilarMaravilla() {
+    const m = estado.maravilla, marca = m ? `${m.bando}${m.id}${m.terminado ? 'T' : 'O'}` : '';
+    if (marcaMaravilla === null) { marcaMaravilla = marca; return; } // al abrir la partida no se avisa de lo que ya había
+    if (marca === marcaMaravilla) return;
+    const antes = marcaMaravilla; marcaMaravilla = marca;
+    if (!m) { if (antes) pista('La Maravilla ha caído: se acabó la cuenta atrás.', 5000); return; }
+    const mia = m.bando === J;
+    if (!m.terminado) pista(mia ? 'Has empezado tu Maravilla. Si la terminas y aguanta en pie, ganas.' : '¡El rival ha empezado una Maravilla! Si la termina y aguanta, gana: ve a derribarla.', 6000);
+    else pista(mia ? '¡Tu Maravilla está terminada! Aguanta en pie hasta que acabe la cuenta atrás y ganarás.' : '¡El rival ha terminado su Maravilla! Si aguanta en pie hasta el fin de la cuenta atrás, gana: derríbala ya.', 8000);
+  }
+  function tarjetaNodo(f, c) {
+    const n = nodoEn(estado, f, c);
+    const t = estado.mapa[f][c];
+    if (n?.fuente === 'cobre' || n?.fuente === 'oro') {
+      const cobre = n.fuente === 'cobre';
+      return { titulo: `Yacimiento de ${cobre ? 'cobre' : 'oro'}`, sub: NOMBRE_RECURSO.mineral, texto: `<div>Queda ${n.cantidad}. Desde la ${cobre ? EDADES[2] : EDADES[3]} se puede poner una Mina encima y dejar un obrero pegado: ${PRODUCCION[n.fuente]} por turno (más que el mineral del principio). Cuenta en el mismo contador de mineral.</div>`, acciones: [] };
+    }
+    if (n?.fuente === 'yacimiento') return { titulo: `Yacimiento de ${VOCAB.yacimiento}`, sub: NOMBRE_RECURSO.mineral, texto: `<div>Queda ${n.cantidad}. Construye una Mina encima y deja un obrero pegado: ${PRODUCCION.yacimiento} por turno.</div>`, acciones: [] };
+    if (n) {
+      const nombres = { venado: 'Manada de venados', guajolote: VOCAB.bandada, silvestre: VOCAB.silvestre, pesca: 'Pesca', bosque: 'Bosque', cantera: 'Cantera' };
+      const inagotable = n.fuente === 'pesca';
+      return { titulo: nombres[n.fuente], sub: NOMBRE_RECURSO[n.tipo], texto: `<div>${inagotable ? 'No se agota, pero da poco.' : `Quedan ${n.cantidad} de ${NOMBRE_RECURSO[n.tipo]}.`} Rinde ${PRODUCCION[n.fuente]} por turno a quien la trabaja${['venado', 'guajolote'].includes(n.fuente) ? ' (los guerreros, la mitad)' : ''}.</div>${['venado', 'guajolote', 'pesca'].includes(n.fuente) ? '<div class="ci-nota">Se caza estando encima o pegado a ella.</div>' : n.fuente === 'cantera' ? '<div class="ci-nota">Se saca desde una casilla pegada.</div>' : ''}`, acciones: [] };
+    }
+    if (t === 'B') return { titulo: 'Bosque', sub: 'madera', texto: '<div>Da madera a quien está dentro o pegado hasta que se agota. Quien está dentro no se ve desde más de una casilla.</div>', acciones: [] };
+    if (t === 'A') return { titulo: 'Lago', sub: '', texto: `<div>Agua: no se puede cruzar. Junto a la orilla se pesca y, en la edad siguiente, se hacen ${VOCAB.campoAgua}.</div>`, acciones: [] };
+    if (t === 'R') return { titulo: 'Cantera', sub: 'piedra', texto: '<div>Roca de la que se saca piedra: el obrero se pone pegado a ella.</div>', acciones: [] };
+    return null;
+  }
+
+  // Tarjeta de un sitio del mapa (fase 9): qué da, de quién es y cómo se toma.
+  function tarjetaSitio(x) {
+    const def = SITIOS[x.tipo];
+    const dueno = !x.dueno ? 'Sin dueño' : x.dueno === J ? 'Es tuyo' : `De ${CIUDADES[x.dueno].nombre}`;
+    const mio = unidadesDe(estado, J).find((u) => u.fila === x.fila && u.columna === x.columna);
+    const estadoToma = x.dueno === J ? '' : mio ? (sitioDisputado(estado, J, x) ? '<div><b>Disputado:</b> hay un enemigo pegado y no se puede tomar.</div>' : '<div><b>Tomando:</b> si tu unidad sigue aquí al empezar tu próximo turno sin enemigos pegados, es tuyo.</div>') : '<div class="ci-nota">Para tomarlo: toca un soldado (o un obrero), toca esta casilla y déjalo encima un turno entero sin enemigos pegados. Si el rival hace lo mismo, lo pierdes.</div>';
+    return { titulo: def.nombre, sub: dueno, texto: `<div>${def.cuenta}${x.tipo === 'manantial' ? ` (+${def.comida} por turno).` : x.tipo === 'mirador' ? ` (radio ${def.radio}).` : ''}</div>${estadoToma}`, acciones: [] };
+  }
+
+  // Tiempo real: las tarjetas están escritas en turnos; aquí se pasan a segundos y a «por minuto» (la cuenta sale de TIEMPO_REAL, no de este archivo).
+  function aTiempoReal(html) {
+    return html
+      .replace(/(\d+(?:\.\d+)?) turnos?\b/g, (_, n) => `${segundosDeTurnos(Number(n))} s`)
+      .replace(/\+(\d+) por turno/g, (_, n) => `+${porMinuto(Number(n))} por minuto`)
+      .replace(/(\d+) por turno/g, (_, n) => `${porMinuto(Number(n))} por minuto`)
+      .replace(/uno por turno/g, 'uno tras otro')
+      .replace(/cada turno/g, 'sin parar')
+      .replace(/ un turno entero/g, ` unos ${segundosDeTurnos(1)} s`)
+      .replace(/ Ya ha actuado este turno\./g, '');
+  }
+  // ---------------------------------------------------------------
+  // Lo que tarda cada cosa (fase 13): cuenta atrás clara en el mapa, en la tarjeta y arriba
+  // ---------------------------------------------------------------
+  const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000 - 1e-6)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // Lo que falta (en turnos de juego) pasado a tiempo según la velocidad elegida, con la parte de pulso ya transcurrida (así baja suave, segundo a segundo).
+  function restoEnTexto(turnos, tasa = 1) {
+    if (!estado?.vivo) { const n = Math.max(1, Math.ceil(turnos / Math.max(1, tasa) - 1e-9)); return `${n} turno${n > 1 ? 's' : ''}`; }
+    const ms = msDeVel(), K = TIEMPO_REAL.pulsosPorTurno;
+    const pulsos = Math.max(0, turnos / tasa) * K - (reloj.vel === 'pausa' ? 0 : reloj.acum / ms);
+    return mmss(Math.max(0, pulsos) * ms);
+  }
+  // Qué está haciendo un edificio (o qué obra es): título, cuánto falta (en «unidades de turno»), a qué ritmo baja, el total, el icono y la cola.
+  function infoProceso(e) {
+    const def = EDIFICIOS[e.tipo];
+    if (!e.terminado) {
+      const n = unidadesDe(estado, e.bando).filter((u) => esAldeano(u) && u.obra === e.id && Math.abs(u.fila - e.fila) + Math.abs(u.columna - e.columna) === 1).length;
+      return { clave: 'obra', titulo: `Construyendo ${(def.nombre?.[edadDe(estado, e.bando) - 1] ?? def.etiqueta).toLowerCase()}`, rest: Math.max(0, trabajoDeEdificio(estado, e.bando, e.tipo) - e.progreso), tasa: n, total: trabajoDeEdificio(estado, e.bando, e.tipo), icono: '⚒', sinGente: n === 0 };
+    }
+    if (e.entrena) {
+      const tot = (t, de) => turnosDeEntrenar(t, de !== 'aldeano', estado, e.bando);
+      const cola = (e.cola ?? []).map((it) => ({ titulo: UNIDADES[it.tipo].nombre, turnos: tot(it.tipo, it.de) }));
+      return { clave: 'entrena', titulo: `Entrenando ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
+    }
+    if (e.produccion) {
+      const mas = e.cuantos > 0 ? e.cuantos : 0;
+      return { clave: 'produccion', titulo: `Creando ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola: mas ? [{ titulo: `${mas} más en cola`, turnos: mas * UNIDADES[e.produccion.tipo].turnos }] : [] };
+    }
+    if (e.investiga) return { clave: 'investiga', titulo: `Mejora: ${MEJORAS[e.investiga.id].nombre}`, rest: e.investiga.restante, tasa: 1, total: Math.max(1, MEJORAS[e.investiga.id].turnos), icono: '✦' };
+    const av = e.tipo === 'principal' ? estado.jugadores[e.bando]?.avance : null;
+    if (av) return { clave: 'avance', titulo: `Subiendo a la ${nombreEdad(edadDe(estado, e.bando) + 1)}`, rest: av.restante, tasa: 1, total: AVANCES_EDAD[edadDe(estado, e.bando) - 1].turnos, icono: '★' };
+    return null;
+  }
+  const restoAhora = (p) => { // lo que falta ahora mismo (turnos), contando la parte del pulso ya pasada
+    if (!estado?.vivo || reloj.vel === 'pausa') return p.rest;
+    return Math.max(0, p.rest - p.tasa * (reloj.acum / msDeVel()) / TIEMPO_REAL.pulsosPorTurno);
+  };
+  function htmlProceso(p) {
+    const pausa = estado.vivo && reloj.vel === 'pausa' ? ' ⏸' : '';
+    const cuenta = p.sinGente ? 'parada: sin obreros' : `quedan ${restoEnTexto(p.rest, p.tasa)}${pausa}`;
+    const fr = Math.min(100, Math.max(0, 100 * (1 - restoAhora(p) / p.total)));
+    const filaCola = (p.cola ?? []).map((c, i) => `<span>${i + 2}. ${c.titulo} · ${estado.vivo ? mmss(c.turnos * TIEMPO_REAL.pulsosPorTurno * msDeVel()) : turnosTxt(c.turnos)}</span>`).join('');
+    let totalTxt = '';
+    if (p.cola?.length) { const t = p.rest + p.cola.reduce((a, c) => a + c.turnos, 0); totalTxt = `<span class="ci-proc__tot">Total: <b data-cuenta-tot data-rest="${t}">${restoEnTexto(t, 1)}</b></span>`; }
+    return `<div class="ci-proc__fila"><span class="ci-proc__ico">${p.icono}</span><span class="ci-proc__t">${p.titulo}</span><b class="ci-cuenta" data-cuenta data-rest="${p.rest}" data-tasa="${p.tasa}" data-sin="${p.sinGente ? 1 : 0}">${cuenta}</b></div>
+      <div class="ci-proc__barra"><i data-barra data-rest="${p.rest}" data-tasa="${p.tasa}" data-total="${p.total}" style="width:${fr.toFixed(1)}%"></i></div>${filaCola ? `<div class="ci-proc__cola">${filaCola}${totalTxt}</div>` : ''}`;
+  }
+  // Cada 100 ms: los números y barras con cuenta atrás bajan sin repintar nada más (ni la tarjeta ni el mapa se reconstruyen).
+  function actualizarCuentas() {
+    if (!estado) return;
+    const pausa = estado.vivo && reloj.vel === 'pausa' ? ' ⏸' : '';
+    for (const n of el.querySelectorAll('[data-cuenta]')) {
+      if (n.dataset.sin === '1') continue;
+      const t = `quedan ${restoEnTexto(Number(n.dataset.rest), Number(n.dataset.tasa) || 1)}${pausa}`;
+      if (n.textContent !== t) n.textContent = t;
+    }
+    for (const n of el.querySelectorAll('[data-cuenta-tot]')) { const t = restoEnTexto(Number(n.dataset.rest), 1); if (n.textContent !== t) n.textContent = t; }
+    for (const n of el.querySelectorAll('[data-barra]')) {
+      const p = { rest: Number(n.dataset.rest), tasa: Number(n.dataset.tasa), total: Number(n.dataset.total) };
+      n.style.width = `${Math.min(100, Math.max(0, 100 * (1 - restoAhora(p) / p.total))).toFixed(1)}%`;
+    }
+    for (const n of el.querySelectorAll('[data-pastilla]')) { const t = restoEnTexto(Number(n.dataset.rest), 1) + pausa; if (n.textContent !== t) n.textContent = t; }
+  }
+  // Indicador fijo arriba mientras dure una mejora o un cambio de edad (toca para ir al edificio).
+  function pintarPastillas() {
+    const cont = q('.ci-procesos');
+    if (!estado || estado.ganador) { cont.hidden = true; return; }
+    const lista = edificiosDe(estado, J).filter((e) => e.terminado).map((e) => ({ e, p: infoProceso(e) })).filter((x) => x.p && ['avance', 'investiga'].includes(x.p.clave)).slice(0, 3);
+    cont.hidden = !lista.length;
+    const html = lista.map(({ e, p }) => `<button type="button" class="ci-pastilla" data-acc="ir-edificio" data-id="${e.id}"><span>${p.icono}</span><span class="ci-pastilla__t">${p.titulo}</span><b data-pastilla data-rest="${p.rest}">${restoEnTexto(p.rest, 1)}</b></button>`).join('');
+    if (cont.dataset.h !== html) { cont.dataset.h = html; cont.innerHTML = html; }
+  }
+  // Lo mismo para el mapa: qué texto y qué barra lleva cada edificio en este instante.
+  vista.fijarProceso((e) => {
+    const p = infoProceso(e);
+    if (!p) return null;
+    return { frac: 1 - restoAhora(p) / p.total, texto: p.sinGente ? 'sin obreros' : restoEnTexto(p.rest, p.tasa), icono: p.icono, cola: p.cola?.length ?? 0 };
+  });
+
+  // Se pone al día un trozo de la pantalla SIN reconstruirlo: solo cambia lo que ha cambiado (texto, atributos), así no se pierde el desplazamiento,
+  // el foco ni el toque a medias de un botón (fase 13: antes la tarjeta se reescribía entera en cada pulso).
+  function sincronizar(v, n) {
+    if (v.nodeType === 3 || n.nodeType === 3) { if (v.textContent !== n.textContent) v.textContent = n.textContent; return; }
+    for (const a of [...v.attributes]) if (!n.hasAttribute(a.name)) v.removeAttribute(a.name);
+    for (const a of n.attributes) if (v.getAttribute(a.name) !== a.value) v.setAttribute(a.name, a.value);
+    const cv = [...v.childNodes], cn = [...n.childNodes];
+    if (cv.length !== cn.length || cv.some((x, i) => x.nodeType !== cn[i].nodeType || (x.nodeType === 1 && x.tagName !== cn[i].tagName))) { v.innerHTML = n.innerHTML; return; }
+    cv.forEach((x, i) => sincronizar(x, cn[i]));
+  }
+  let hojaClave = '', infoAbierta = false, hojaPlegada = false, dedoEnHoja = false;
+  function dibujarHoja() {
+    const hoja = q('.ci-hoja');
+    let t = null, proc = null;
+    if (estado && sel) {
+      if (sel.clase === 'unidad') { const u = unidadPorId(estado, sel.id); if (u) t = tarjetaUnidad(u); }
+      else if (sel.clase === 'edificio') { const e = edificioPorId(estado, sel.id); if (e) { t = tarjetaEdificio(e); if (e.bando === J) proc = infoProceso(e); } }
+      else if (sel.clase === 'sitio') { const x = sitioEn(estado, sel.fila, sel.columna); if (x) t = tarjetaSitio(x); }
+      else t = tarjetaNodo(sel.fila, sel.columna);
+    }
+    el.dataset.hoja = t && !estado.ganador ? '1' : '0';
+    if (!t || estado.ganador) { const estaba = !hoja.hidden; hoja.hidden = true; hoja.innerHTML = ''; hojaClave = ''; vista.reservarAbajo(false); if (estaba) medirMargenes(); return; }
+    vista.reservarAbajo(true);
+    t.detalle ??= ''; t.acciones ??= []; t.mas ??= [];
+    if (estado.vivo) { t.texto = aTiempoReal(t.texto); t.detalle = aTiempoReal(t.detalle); t.acciones = t.acciones.map(aTiempoReal); t.mas = t.mas.map(aTiempoReal); }
+    const clave = `${sel.clase}:${sel.id ?? `${sel.fila},${sel.columna}`}`;
+    const nueva = hoja.hidden || clave !== hojaClave;
+    if (!nueva && dedoEnHoja) return; // con un dedo sobre la tarjeta no se toca nada de ella: así el botón que se pulsa no desaparece a mitad del toque (se pone al día al soltar)
+    const nBotones = t.acciones.length;
+    const plegada = hojaPlegada || ['construir', 'entrenar', 'reunion', 'ayudar', 'amover'].includes(modo?.tipo); // eligiendo un destino la tarjeta se queda en una tira para no tapar el mapa
+    const html = `<div class="ci-hoja__cab"><b>${t.titulo}</b><span>${t.sub}</span>${t.vida ? `<span class="ci-vida">♥ ${t.vida}</span>` : ''}${t.detalle ? `<button type="button" class="ci-i" data-acc="info" aria-label="Más información" aria-pressed="${infoAbierta ? 'true' : 'false'}">i</button>` : ''}<button type="button" class="ci-plegar" data-acc="plegar" aria-label="${plegada ? 'Desplegar la tarjeta' : 'Plegar la tarjeta'}">${plegada ? '&#9652;' : '&#9662;'}</button><button type="button" class="ci-x" data-acc="cerrar" aria-label="Cerrar">&times;</button></div>
+      <div class="ci-proc" ${proc ? '' : 'hidden'}>${proc ? htmlProceso(proc) : ''}</div>${barraDeMuro()}
+      <div class="ci-hoja__cuerpo"><div class="ci-hoja__txt">${t.texto}</div><div class="ci-det" ${infoAbierta && t.detalle ? '' : 'hidden'}>${t.detalle}</div><div class="ci-hoja__acc${t.columnas ? '' : (nBotones >= 9 ? ' ci-hoja__acc--4' : '')}"${t.columnas ? ` style="--cols:${t.columnas}"` : ''}>${t.acciones.join('')}</div>${t.mas.length ? `<div class="ci-hoja__mas">${t.mas.join('')}</div>` : ''}</div>`;
+    const antes = hoja.dataset.plegada;
+    hoja.dataset.plegada = plegada ? '1' : '0';
+    hoja.hidden = false;
+    if (!nueva && antes !== hoja.dataset.plegada) { sincronizarHoja(html); medirMargenes(); return; }
+    if (nueva) { hoja.innerHTML = html; hojaClave = clave; const c = hoja.querySelector('.ci-hoja__cuerpo'); if (c) c.scrollTop = 0; medirMargenes(); return; }
+    sincronizarHoja(html);
+  }
+  function sincronizarHoja(html) {
+    const hoja = q('.ci-hoja'), tmp = document.createElement('div'); tmp.innerHTML = html;
+    const viejos = [...hoja.children], nuevos = [...tmp.children];
+    if (viejos.length !== nuevos.length) { hoja.innerHTML = html; medirMargenes(); return; }
+    viejos.forEach((v, i) => sincronizar(v, nuevos[i]));
+  }
+
+  // Márgenes de la cámara según la altura REAL de la barra de arriba, de la barra de acciones y de la tarjeta abierta: el mapa se puede arrastrar hasta sacar cualquier casilla de debajo.
+  function medirMargenes() {
+    const r = el.getBoundingClientRect();
+    if (!r.height) return;
+    let arriba = Math.max(0, q('.ci-barra').getBoundingClientRect().bottom - r.top);
+    let abajo = Math.max(0, r.bottom - q('.ci-pie').getBoundingClientRect().top);
+    const hoja = q('.ci-hoja');
+    if (!hoja.hidden) abajo = Math.max(abajo, r.bottom - hoja.getBoundingClientRect().top + 6);
+    el.style.setProperty('--barra', `${Math.round(arriba)}px`);
+    el.style.setProperty('--pie', `${Math.round(r.bottom - q('.ci-pie').getBoundingClientRect().top)}px`);
+    vista.fijarMargenes(arriba, abajo);
+  }
+  if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(() => medirMargenes()); for (const c of ['.ci-barra', '.ci-pie', '.ci-hoja']) ro.observe(q(c)); new ResizeObserver(() => ajustarPausa()).observe(q('.ci-aviso')); }
+
+  // ---------------------------------------------------------------
+  // Refrescar todo lo que se ve
+  // ---------------------------------------------------------------
+  function refrescar() {
+    if (!estado) return;
+    const rec = recursosDe(estado, J), inc = ingresosPorTurno(estado, J);
+    const vivo = !!estado.vivo;
+    for (const r of RECURSOS) {
+      const chip = q(`.ci-chip[data-r="${r}"]`);
+      chip.querySelector('.ci-num').textContent = rec[r];
+      const masR = vivo ? porMinuto(inc[r]) : inc[r];
+      chip.querySelector('.ci-mas').textContent = inc[r] > 0 ? `+${masR}` : '';
+    }
+    q('[data-s="turno"]').textContent = vivo ? tiempoDeJuego() : `Turno ${estado.turno}`;
+    const av = estado.jugadores[J].avance;
+    const mar = estado.maravilla;
+    const textoMar = mar ? ` · ${mar.bando === J ? 'Tu Maravilla' : 'Maravilla rival'}: ${mar.terminado ? `${vivo ? tiempoDe(segundosDeTurnos(mar.restante)) : `${Math.ceil(mar.restante)} turnos`}` : 'en obra'}` : '';
+    q('[data-s="edad"]').textContent = (av ? `${nombreEdad(edadDe(estado, J))} · mejora: ${vivo ? `${segundosDeTurnos(av.restante)} s` : av.restante}` : nombreEdad(edadDe(estado, J))) + textoMar;
+    q('[data-s="edad"]').classList.toggle('ci-mar', !!mar);
+    vigilarMaravilla(); vigilarCerco();
+    const dp = desglosePoblacionPantalla(estado, J);
+    q('[data-s="pob"]').textContent = `${dp.actual} / ${dp.maxima}`;
+    q('.ci-pob').dataset.estado = claseDePoblacion(dp.actual, dp.maxima, dp.techo);
+    if (!q('.ci-pobmenu').hidden) pintarPobMenu(dp);
+    const p = pendientesDe(estado, J);
+    const n = p.aldeanosLibres.length + p.tropa.length;
+    q('[data-s="pend"]').textContent = n ? String(n) : '';
+    const libres = vivo ? p.aldeanosLibres.length : p.aldeanosLibres.length + p.tropa.length; // los que de verdad no tienen tarea (los que trabajan, construyen o caminan no cuentan)
+    const bl = q('.ci-libres'); bl.hidden = !(libres > 0 && miTurno() && !estado.ganador); bl.innerHTML = `<span class="ci-pie__i">&#9786; ${libres}</span><span>${vivo ? (libres > 1 ? 'Ociosos' : 'Ocioso') : 'Sin tarea'}</span>`;
+    q('.ci-terminar').classList.toggle('ci-terminar--hay', n > 0);
+    q('.ci-terminar').disabled = !miTurno();
+    q('.ci-terminar').hidden = vivo; q('.ci-reloj').hidden = !vivo;
+    for (const b of el.querySelectorAll('.ci-reloj [data-v]')) b.classList.toggle('ci-reloj--on', b.dataset.v === reloj.vel);
+    if (vivo && !estado.ganador) { // «Pausar al abrir menús»: con una tarjeta o el menú de obras abiertos el reloj se para (y sigue al cerrarlos)
+      const menu = !!sel || !!modo || construirAbierto;
+      if (opcPausarMenus && menu && reloj.vel !== 'pausa') { reloj.velAntes = reloj.vel; reloj.vel = 'pausa'; reloj.pausaAuto = true; }
+      else if (reloj.pausaAuto && (!menu || !opcPausarMenus)) { reloj.vel = reloj.velAntes; reloj.pausaAuto = false; }
+      for (const b of el.querySelectorAll('.ci-reloj [data-v]')) b.classList.toggle('ci-reloj--on', b.dataset.v === reloj.vel);
+    }
+    vista.sincronizar(estado);
+    vista.marcar(calcularMarcas());
+    dibujarHoja();
+    pintarPastillas();
+    const enPausa = vivo && reloj.vel === 'pausa' && !estado.ganador;
+    q('.ci-pausa').hidden = !enPausa; ajustarPausa(); el.dataset.pausa = enPausa ? '1' : '0';
+    el.dataset.fase = estado.ganador ? 'fin' : (vivo || (estado.bandoActivo === J && !ocupado) ? 'turno' : 'maquina');
+    el.dataset.reloj = vivo ? reloj.vel : '';
+    pintarObjetivo();
+    guardarEnPantalla();
+  }
+  // «Siguiente objetivo»: una línea pequeña bajo la barra, que avanza sola y se puede ocultar (se recuerda en el navegador).
+  function pintarObjetivo() {
+    const m = q('.ci-meta');
+    const ver = !!estado && !estado.ganador && !guiaOculta && q('.ci-modal').hidden;
+    m.hidden = !ver;
+    if (ver) m.querySelector('.ci-meta__txt').textContent = siguienteObjetivo(estado, J).texto;
+  }
+  // Avisos de la niebla: «Enemigo a la vista» cuando algo del rival entra en tu vista (la cámara salta allí) y «Te atacan» cuando golpean algo tuyo.
+  // Como mucho un aviso de cada clase por turno y bando, para no marear cuando una unidad entra y sale de la vista.
+  let avisadoVista = '', avisadoAtaque = '';
+  function avisarVision(sucesos = []) {
+    if (!estado || !estado.niebla || estado.ganador) return;
+    const j = estado.jugadores[J], marca = `${estado.turno}:${estado.bandoActivo}`;
+    const nuevo = j.avisos.shift();
+    j.avisos.length = 0;
+    const golpe = sucesos.find((s) => s.tipo === 'ataque' && s.bando !== J); // el rival solo puede atacar a lo tuyo
+    if (golpe && avisadoAtaque !== marca) { avisadoAtaque = marca; pista('¡Te atacan!', 3200); vista.centrarEn(golpe.hacia[0], golpe.hacia[1]); return; }
+    if (nuevo && avisadoVista !== marca) { avisadoVista = marca; pista('¡Enemigo a la vista!', 3200); vista.centrarEn(nuevo.fila, nuevo.columna); }
+  }
+    // Desplegable de la población: de dónde sale cada plaza y de dónde sale el máximo (todo el cálculo está en pantalla-puro.js, `desglosePoblacionPantalla`).
+  function pintarPobMenu(dp) {
+    const m = q('.ci-pobmenu'), l = lineasDePoblacion(dp);
+    m.innerHTML = `<div class="ci-pobmenu__t"><b>Población</b><span class="ci-pobmenu__n" data-estado="${claseDePoblacion(dp.actual, dp.maxima, dp.techo)}">${dp.actual} / ${dp.maxima}</span></div>${l.filas.map(([k, v]) => `<div class="ci-pobmenu__f"><span>${k}</span><b>${v}</b></div>`).join('')}<div class="ci-pobmenu__max">${l.maximo}</div>${l.techo ? `<div class="ci-pobmenu__f"><span>${l.techo}</span></div>` : ''}<div class="ci-pobmenu__c">${l.consejo}</div>`;
+  }
+  function alternarPobMenu(abrir) {
+    const m = q('.ci-pobmenu'), b = q('.ci-pob');
+    const ver = abrir ?? m.hidden;
+    if (ver && estado) pintarPobMenu(desglosePoblacionPantalla(estado, J));
+    if (ver) m.style.top = `${Math.round(b.getBoundingClientRect().bottom - el.getBoundingClientRect().top + 6)}px`;
+    m.hidden = !ver; b.setAttribute('aria-expanded', ver ? 'true' : 'false');
+  }
+  function guardarEnPantalla() { window.__ciudadEstado = estado; }
+
+  // ---------------------------------------------------------------
+  // Animar los sucesos de una orden
+  // ---------------------------------------------------------------
+  // ¿Se ve esa casilla ahora? Con la niebla apagada, siempre. Lo que pasa fuera de la vista no se anima ni se rotula (no se da información gratis).
+  const seVe = (f, c) => !estado.niebla || casillaVista(estado, J, f, c);
+  async function animar(sucesos) {
+    for (const s of sucesos) {
+      if (s.tipo === 'mover') {
+        const u = unidadPorId(estado, s.unidad);
+        if (u && (u.bando === J || esVisiblePara(estado, u, J))) await vista.caminar(s.unidad, s.desde, s.camino);
+      } else if (s.tipo === 'ataque') {
+        if (s.bando !== J && !seVe(s.desde[0], s.desde[1]) && !seVe(s.hacia[0], s.hacia[1])) continue; // una pelea del rival en la niebla no se ve
+        await vista.embestir(s.atacante, s.desde, s.hacia);
+        const dano = s.pvAntes.objetivo - s.pvDespues.objetivo;
+        vista.texto(s.hacia[0], s.hacia[1], `-${dano}`, '#ff8d7a');
+        if (s.contraataca && s.pvAntes.atacante > s.pvDespues.atacante) vista.sacudir(s.desde[0], s.desde[1]);
+        if (s.contraataca && s.pvAntes.atacante > s.pvDespues.atacante) vista.texto(s.desde[0], s.desde[1], `-${s.pvAntes.atacante - s.pvDespues.atacante}`, '#ff8d7a');
+        vista.destello(s.hacia[0], s.hacia[1]); vista.sacudir(s.hacia[0], s.hacia[1]);
+        if (s.bando !== J) vista.seguir(s.hacia[0], s.hacia[1]);
+        await vista.esperar(150);
+      } else if (s.tipo === 'entrenar') {
+        if (!seVe(s.fila, s.columna)) continue;
+        vista.texto(s.fila, s.columna, `Entrena ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        await vista.esperar(110);
+      } else if (s.tipo === 'investigar') {
+        if (s.bando !== J && !seVe(s.fila, s.columna)) continue;
+        vista.texto(s.fila, s.columna, `Mejora: ${MEJORAS[s.mejora].nombre}`, '#ffe9a8');
+        vista.brillo(s.fila, s.columna);
+        await vista.esperar(110);
+      } else if (s.tipo === 'cae') {
+        if (!seVe(s.fila, s.columna)) continue;
+        vista.texto(s.fila, s.columna, s.clase === 'edificio' ? '¡Derribado!' : '¡Cae!', '#ffd27a');
+        vista.destello(s.fila, s.columna);
+        await vista.esperar(170);
+      }
+    }
+  }
+
+  // Cambio de edad: un destello corto, un rótulo grande con el nombre de la edad y los edificios cambian uno a uno (el principal primero).
+  // Mientras dura no hay ningún otro aviso en pantalla, y la cámara se centra en el edificio principal.
+  async function celebrar(bando, edad) {
+    ocultarAviso();
+    const mio = bando === J;
+    const p = principal(estado, bando);
+    if (!mio && p && !seVe(p.fila, p.columna)) { vista.fijarEdadVista(bando, null); return; } // el rival cambia de edad donde no se le ve: no te enteras
+    const lista = edificiosDe(estado, bando).slice().sort((x, y) => (x === p ? -1 : y === p ? 1 : 0));
+    if (mio) {
+      if (p) vista.centrarEn(p.fila, p.columna);
+      const c = q('.ci-celebra');
+      c.querySelector('small').textContent = 'Tu pueblo entra en la';
+      c.querySelector('b').textContent = nombreEdad(edad);
+      c.hidden = false; c.classList.remove('ci-celebra--va'); void c.offsetWidth; c.classList.add('ci-celebra--va');
+      await pausa(650); // el destello y la entrada del rótulo
+    } else pista(`La ciudad rival entra en la ${nombreEdad(edad)}`, 3000);
+    for (const e of lista) { vista.transformar(e.id); await pausa(mio ? 380 : 120); }
+    vista.fijarEdadVista(bando, null);
+    if (mio) { await pausa(900); const c = q('.ci-celebra'); c.hidden = true; c.classList.remove('ci-celebra--va'); }
+  }
+  async function procesarSucesos(sucesos) {
+    const ini = sucesos.find((s) => s.tipo === 'inicio-de-turno');
+    const nueva = ini?.resumen.edadNueva;
+    if (nueva) vista.fijarEdadVista(ini.bando, nueva - 1);
+    vista.sincronizar(estado);
+    await animar(sucesos);
+    avisarVision(sucesos);
+    for (const d of (ini?.resumen.disparos ?? []).filter((x) => seVe(x.hacia[0], x.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], '¡Atalaya!', '#ffd27a'); await vista.esperar(150); } // disparos de las atalayas
+    for (const t of ini?.resumen.sitios ?? []) { // un sitio cambia de dueño: se ve si es tuyo, si lo pierdes o si pasa donde miras
+      if (ini.bando === J) { vista.brillo(t.fila, t.columna); vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} tomado!`, '#d9f5b0'); await vista.esperar(160); }
+      else if (t.antes === J) { vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} perdido!`, '#ff8d7a'); await vista.esperar(160); }
+      else if (seVe(t.fila, t.columna)) { vista.texto(t.fila, t.columna, `${SITIOS[t.tipo].nombre} del rival`, '#ffd27a'); await vista.esperar(120); }
+    }
+    if (ini && ini.bando === J && ini.resumen.mejoras?.length) { const p0 = principal(estado, J); if (p0) vista.texto(p0.fila, p0.columna, `¡Mejora lista: ${MEJORAS[ini.resumen.mejoras[0]].nombre}!`, '#ffe9a8'); }
+    if (nueva) await celebrar(ini.bando, nueva);
+    if (ini && ini.bando === J) {
+      for (const u of unidadesDe(estado, J)) { const r = recursoQueRecoge(estado, u); if (r) vista.texto(u.fila, u.columna, `+${r.cuanto}`, '#d9f5b0', r.recurso); } // lo que recoge cada uno, con el icono de su recurso
+      mostrarResumen(ini.resumen);
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Dar una orden del jugador
+  // ---------------------------------------------------------------
+  // La marca del destino de una orden: aparece al instante, antes de que la unidad dé ni un paso.
+  function marcarOrden(orden) {
+    const o = orden?.tipo === 'grupo' ? orden.orden : orden;
+    if (!o) return;
+    if (o.fila != null && o.columna != null && o.tipo !== 'construir') vista.marcarDestino(o.fila, o.columna);
+    else if (o.tipo === 'construir') vista.marcarDestino(o.fila, o.columna);
+    else if (o.tipo === 'perseguir' && o.objetivo) { const x = o.objetivo.clase === 'edificio' ? edificioPorId(estado, o.objetivo.id) : unidadPorId(estado, o.objetivo.id); if (x) vista.marcarDestino(x.fila, x.columna); }
+    else if (o.tipo === 'ayudar' && o.edificio) { const x = edificioPorId(estado, o.edificio); if (x) vista.marcarDestino(x.fila, x.columna); }
+  }
+  async function ejecutar(orden, { alTerminar = null } = {}) {
+    if (!miTurno()) return false;
+    if (estado.vivo) { // tiempo real: la orden se acepta ya y no espera a nada; las unidades se mueven en los pulsos
+      let hechos;
+      try { hechos = aplicar(estado, orden); } catch (e) { pista(e.message, 3600); refrescar(); return false; }
+      marcarOrden(orden);
+      for (const s of hechos) {
+        if (s.tipo === 'entrenar') vista.texto(s.fila, s.columna, `Entrena ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        else if (s.tipo === 'investigar') { vista.texto(s.fila, s.columna, `Mejora: ${MEJORAS[s.mejora].nombre}`, '#ffe9a8'); vista.brillo(s.fila, s.columna); }
+      }
+      alTerminar?.();
+      guardado.guardar(estado);
+      if (comprobarFin()) return true;
+      refrescar();
+      if (reloj.vel === 'pausa') pista('Orden guardada: se cumplirá al reanudar.', 2600);
+      return true;
+    }
+    let sucesos;
+    try { sucesos = aplicar(estado, orden); } catch (e) { pista(e.message, 3600); refrescar(); return false; }
+    marcarOrden(orden);
+    confirmarFin = false;
+    ocupado = true; refrescar();
+    await procesarSucesos(sucesos);
+    ocupado = false;
+    alTerminar?.();
+    guardado.guardar(estado);
+    if (comprobarFin()) return true;
+    refrescar();
+    vista.fijarVelocidad(1);
+    const t = toquePendiente; toquePendiente = null;
+    if (t) alTocarMapa(t.f, t.c, t.id); // el toque que se dio durante la animación
+    return true;
+  }
+
+  // ---------------------------------------------------------------
+  // Turno de la máquina
+  // ---------------------------------------------------------------
+  async function turnoMaquina() {
+    ocupado = true; el.dataset.fase = 'maquina'; q('.ci-rival').hidden = false; vista.fijarVelocidad(1.7); // lo que hace el rival a la vista va más deprisa que lo tuyo
+    sel = null; modo = null; construirAbierto = false; refrescar();
+    const maquina = estado.bandoActivo;
+    try {
+      for (let i = 0; i < 300 && !estado.ganador && estado.bandoActivo === maquina; i += 1) {
+        const orden = decidirOrden(estado);
+        let sucesos;
+        try { sucesos = aplicar(estado, orden); } catch {
+          const u = orden.unidad ? unidadPorId(estado, orden.unidad) : null;
+          if (u) { u.actuado = true; u.movido = true; continue; }
+          sucesos = aplicar(estado, { tipo: 'terminar' });
+        }
+        if (orden.tipo === 'terminar') q('.ci-rival').hidden = true; // ya es tu turno: fuera el rótulo del rival
+        await procesarSucesos(sucesos);
+        if (sucesos.some((s) => s.tipo === 'cae' || s.tipo === 'ataque')) refrescar();
+      }
+      if (!estado.ganador && estado.bandoActivo === maquina) aplicar(estado, { tipo: 'terminar' });
+    } finally {
+      q('.ci-rival').hidden = true; vista.fijarVelocidad(1); ocupado = false;
+    }
+    if (!estado.ganador) guardado.guardar(estado);
+    if (!comprobarFin()) {
+      refrescar();
+      const p = principal(estado, J);
+      if (p) vista.seguir(p.fila, p.columna);
+    }
+  }
+
+  async function terminarTurno() {
+    if (!miTurno()) return;
+    const p = pendientesDe(estado, J);
+    const n = p.aldeanosLibres.length + p.tropa.length;
+    if (n > 0 && !confirmarFin) {
+      confirmarFin = true;
+      clearTimeout(temporizadorConfirmar); temporizadorConfirmar = setTimeout(() => { confirmarFin = false; }, 5000);
+      const partes = [];
+      if (p.aldeanosLibres.length) partes.push(`${p.aldeanosLibres.length} obrero${p.aldeanosLibres.length > 1 ? 's' : ''} sin tarea`);
+      if (p.tropa.length) partes.push(`${p.tropa.length} soldado${p.tropa.length > 1 ? 's' : ''} sin tarea`);
+      pista(`Te queda: ${partes.join(', ')}. Toca otra vez para terminar.`, 3200);
+      return;
+    }
+    confirmarFin = false; sel = null; modo = null; construirAbierto = false;
+    let sucesos;
+    try { sucesos = aplicar(estado, { tipo: 'terminar' }); } catch (e) { pista(e.message); return; }
+    ocupado = true; ocultarAviso(); refrescar();
+    await procesarSucesos(sucesos);
+    ocupado = false;
+    if (comprobarFin()) return;
+    if (estado.bandoActivo !== J) await turnoMaquina(); else { guardado.guardar(estado); refrescar(); }
+  }
+
+  // ---------------------------------------------------------------
+  // Tiempo real (fase 12): el reloj. Cada tantos milisegundos (según la velocidad) se juega UN pulso, que resuelve a la vez a los dos bandos.
+  // ---------------------------------------------------------------
+  function fijarVel(v) {
+    reloj.vel = v; reloj.pausaAuto = false; reloj.acum = 0;
+    if (estado?.vivo) vista.fijarPulso(msDePulso(v === 'pausa' ? 'normal' : v));
+    if (v === 'pausa' && estado?.vivo && !estado.ganador) guardado.guardar(estado);
+    refrescar();
+  }
+  const msDeVel = () => msDePulso(reloj.vel === 'pausa' ? 'normal' : reloj.vel);
+
+  // Ataque a algo tuyo: aparece el aviso «¡Te atacan!» (se toca para saltar allí) y, si está elegido en ☰, la cámara salta sola.
+  function avisarAtaque(f, c) {
+    const ahora = performance.now();
+    const nuevo = ahora > reloj.alertaHasta;
+    reloj.alertaHasta = ahora + 6000; reloj.alertaEn = [f, c];
+    const b = q('.ci-alerta'); b.hidden = false;
+    clearTimeout(avisarAtaque.t); avisarAtaque.t = setTimeout(() => { b.hidden = true; }, 6000);
+    if (nuevo && opcSaltoCamara) vista.centrarEn(f, c);
+  }
+
+  // Lo que se enseña de un pulso: deslizamientos, golpes repartidos dentro del pulso, números de recogida que flotan, avisos y celebraciones.
+  function mostrarPulso(r, ms) {
+    for (const m of r.movimientos) {
+      const u = unidadPorId(estado, m.unidad);
+      if (u && (u.bando === J || esVisiblePara(estado, u, J))) vista.deslizar(m.unidad, m.desde, m.camino, ms);
+    }
+    const golpes = r.sucesos.filter((x) => x.tipo === 'ataque').slice(0, 14);
+    golpes.forEach((g, i) => {
+      const visible = g.bando === J || seVe(g.desde[0], g.desde[1]) || seVe(g.hacia[0], g.hacia[1]);
+      const mio = g.bando !== J; // si el golpe viene del rival, lo que recibe es tuyo
+      if (mio) { const recibe = g.objetivo.clase === 'edificio' ? edificioPorId(estado, g.objetivo.id) : unidadPorId(estado, g.objetivo.id); if (recibe?.bando === J || g.pvDespues.objetivo <= 0) avisarAtaque(g.hacia[0], g.hacia[1]); }
+      if (!visible) return;
+      setTimeout(() => { // los golpes se reparten dentro del pulso para que no suenen todos a la vez
+        vista.embestir(g.atacante, g.desde, g.hacia);
+        const dano = g.pvAntes.objetivo - g.pvDespues.objetivo;
+        if (dano > 0) vista.texto(g.hacia[0], g.hacia[1], `-${dano}`, '#ff8d7a');
+        if (g.contraataca && g.pvAntes.atacante > g.pvDespues.atacante) vista.sacudir(g.desde[0], g.desde[1]);
+        vista.destello(g.hacia[0], g.hacia[1]); vista.sacudir(g.hacia[0], g.hacia[1]);
+      }, ms * (0.12 + 0.6 * (i / Math.max(1, golpes.length))));
+    });
+    for (const x of r.sucesos.filter((y) => y.tipo === 'cae')) {
+      if (!seVe(x.fila, x.columna)) continue;
+      vista.texto(x.fila, x.columna, x.clase === 'edificio' ? '¡Derribado!' : '¡Cae!', '#ffd27a'); vista.destello(x.fila, x.columna);
+      if (x.bando === J && x.clase === 'edificio') avisarAtaque(x.fila, x.columna);
+    }
+    const mio = r.resumenes[J];
+    (mio?.recogidas ?? []).slice(0, 16).forEach((g, i) => setTimeout(() => { const ed = estado.vivo ? edificiosDe(estado, J).find((x) => x.terminado && Math.abs(x.fila - g.fila) + Math.abs(x.columna - g.columna) === 1 && aceptaEntrega(x.tipo, g.recurso)) : null; vista.texto(ed ? ed.fila : g.fila, ed ? ed.columna : g.columna, `+${Math.round(g.n * 10) / 10}`, '#d9f5b0', g.recurso); }, ms * (0.1 + 0.7 * ((i * 7) % 11) / 11)));
+    for (const b of Object.keys(r.resumenes)) {
+      const res = r.resumenes[b];
+      for (const d of res.disparos.filter((y) => seVe(y.hacia[0], y.hacia[1]))) { vista.destello(d.hacia[0], d.hacia[1]); vista.texto(d.hacia[0], d.hacia[1], '¡Atalaya!', '#ffd27a'); }
+      if (b !== J && res.disparos.some((d) => unidadEn(estado, d.hacia[0], d.hacia[1])?.bando === J)) { const d0 = res.disparos[0]; avisarAtaque(d0.hacia[0], d0.hacia[1]); }
+      for (const t of res.sitios ?? []) {
+        if (b === J) { vista.brillo(t.fila, t.columna); vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} tomado!`, '#d9f5b0'); }
+        else if (t.antes === J) vista.texto(t.fila, t.columna, `¡${SITIOS[t.tipo].nombre} perdido!`, '#ff8d7a');
+      }
+    }
+    if (mio?.mejoras?.length) { const p0 = principal(estado, J); if (p0) vista.texto(p0.fila, p0.columna, `¡Mejora lista: ${MEJORAS[mio.mejoras[0]].nombre}!`, '#ffe9a8'); }
+    const aviso = (mio?.lineas ?? []).find((l) => /terminada|Ha salido|Ha terminado de entrenar|agotado/i.test(l)); // un solo aviso corto por pulso
+    if (aviso) pista(nombrarAviso(aviso), 2200);
+    avisarVision([]);
+    const nuevaEdad = Object.values(r.resumenes).find((res) => res.edadNueva);
+    if (nuevaEdad) { // la celebración detiene el reloj unos segundos y lo suelta al acabar
+      reloj.bloqueado = true; vista.fijarEdadVista(nuevaEdad.bando, nuevaEdad.edadNueva - 1);
+      celebrar(nuevaEdad.bando, nuevaEdad.edadNueva).finally(() => { reloj.bloqueado = false; reloj.acum = 0; });
+    }
+  }
+
+  // Juega un pulso y lo enseña. Un fallo del reloj lo detiene y avisa, nunca deja la partida a medias.
+  function jugarPulso() {
+    if (!estado?.vivo || estado.ganador) return;
+    const ms = msDeVel();
+    let r;
+    try { r = avanzarPulso(estado, { ia: [estado.bandoMaquina] }); } catch (e) {
+      console.error('Fallo en el reloj de la ciudad:', e);
+      reloj.vel = 'pausa'; refrescar(); pista('Algo ha fallado y se ha puesto la partida en pausa.', 4000);
+      return;
+    }
+    vista.sincronizar(estado);
+    mostrarPulso(r, ms);
+    if (estado.vivo.pulso % TIEMPO_REAL.guardarCada === 0 && !estado.ganador) guardado.guardar(estado); // guardado automático cada pocos pulsos
+    if (comprobarFin()) return;
+    refrescar();
+  }
+
+  // El latido: cada 100 ms mira cuánto ha pasado. Con la pestaña oculta, una ventana abierta o el reloj en pausa no cuenta nada; si el móvil se queda
+  // dormido y vuelve con mucho tiempo atrasado, solo se juegan unos pocos pulsos de golpe (`pulsosQueToca`) y el resto del tiempo se pierde.
+  function latido() {
+    const ahora = performance.now();
+    const dt = ahora - reloj.ultimo; reloj.ultimo = ahora;
+    if (estado?.vivo && !el.hidden && !document.hidden) actualizarCuentas(); // las cuentas atrás bajan también con el reloj en pausa (se quedan quietas) o parado por un menú
+    if (!estado?.vivo || el.hidden || estado.ganador || reloj.vel === 'pausa' || reloj.bloqueado || !q('.ci-modal').hidden || document.hidden) return;
+    reloj.acum += Math.min(dt, 120000);
+    const { pulsos, resto } = pulsosQueToca(reloj.acum, msDeVel());
+    reloj.acum = resto;
+    for (let i = 0; i < pulsos && !estado.ganador && !reloj.bloqueado; i += 1) jugarPulso();
+  }
+  reloj.ultimo = performance.now();
+  const intervaloReloj = setInterval(latido, 100);
+  document.addEventListener('visibilitychange', () => { // al ocultar la pestaña la partida se pone en pausa y se guarda; al volver sigue en pausa
+    if (document.hidden && estado?.vivo && !estado.ganador && !el.hidden) { reloj.vel = 'pausa'; reloj.pausaAuto = false; guardado.guardar(estado); refrescar(); }
+    reloj.ultimo = performance.now(); reloj.acum = 0;
+  });
+
+  // ---------------------------------------------------------------
+  // Fin de la partida
+  // ---------------------------------------------------------------
+  function comprobarFin() {
+    if (!estado.ganador) return false;
+    guardado.borrar();
+    ocultarAviso(); q('.ci-celebra').hidden = true; q('.ci-rival').hidden = true;
+    refrescar();
+    const gano = estado.ganador === J;
+    const titulo = gano ? '¡Has ganado!' : 'Has perdido';
+    const motivo = estado.motivoFin === 'rendicion'
+      ? (gano ? 'La ciudad rival se ha rendido.' : 'Te has rendido.')
+      : estado.motivoFin === 'maravilla'
+        ? (gano ? '¡Tu Maravilla ha aguantado en pie hasta el final de la cuenta atrás!' : 'La Maravilla del rival ha aguantado en pie hasta el final de la cuenta atrás.')
+        : (gano ? 'Has derribado el edificio principal de la ciudad rival.' : 'Ha caído tu edificio principal.');
+    abrirModal(`<h2>${titulo}</h2><p>${motivo}</p><p class="ci-nota">Duración: ${estado.vivo ? `${tiempoDeJuego()} minutos` : `${estado.turno} turnos`}.</p>
+      <div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="nueva">Jugar otra vez</button><button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-vivo">Tiempo real</button><button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button></div>`, { cerrable: false });
+    return true;
+  }
+
+  // ---------------------------------------------------------------
+  // Ventanas (menú, ayuda, inicio y fin)
+  // ---------------------------------------------------------------
+  function abrirModal(html, { cerrable = true } = {}) {
+    const m = q('.ci-modal');
+    m.innerHTML = `<div class="ci-modal__caja">${cerrable ? '<button type="button" class="ci-x" data-acc="cerrar-modal" aria-label="Cerrar">&times;</button>' : ''}${html}</div>`;
+    m.hidden = false;
+  }
+  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; };
+  function abrirMenu() {
+    abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
+      <div class="ci-modal__bot ci-modal__bot--col">
+        <button type="button" class="ci-btn" data-acc="cerrar-modal">Seguir jugando</button>
+        ${estado?.vivo ? '' : `<button type="button" class="ci-btn ci-btn--sec" data-acc="ritmo">Velocidad: ${ritmo === 'normal' ? '<b>normal</b> · rápida' : 'normal · <b>rápida</b>'}</button>`}
+        ${estado?.vivo ? `<button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="menus">Pausar al abrir menús: <b>${opcPausarMenus ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="camara">Saltar la cámara si te atacan: <b>${opcSaltoCamara ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="alerta">Pausar al tocar el aviso de ataque: <b>${opcPausarAlerta ? 'sí' : 'no'}</b></button>` : ''}
+        <button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda">Cómo se juega</button>
+        ${guiaOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="mostrar-meta">Ver el siguiente objetivo</button>' : ''}
+        <button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva</button>
+        <button type="button" class="ci-btn ci-btn--sec" data-acc="rendirse-confirmar">Rendirme</button>
+        <button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button>
+      </div>`);
+  }
+
+  // ---------------------------------------------------------------
+  // Empezar, continuar, salir
+  // ---------------------------------------------------------------
+  function empezar(nuevoEstado, { pausada = false } = {}) {
+    estado = nuevoEstado; J = estado.bandoJugador; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
+    reloj.vel = estado.vivo && !pausada ? 'normal' : 'pausa'; reloj.acum = 0; reloj.bloqueado = false; reloj.pausaAuto = false; reloj.ultimo = performance.now(); q('.ci-alerta').hidden = true;
+    if (estado.vivo) vista.fijarPulso(msDePulso('normal'));
+    cerrarModal(); q('.ci-celebra').hidden = true; q('.ci-rival').hidden = true; ocultarAviso();
+    vista.soltarAnimaciones(); vista.fijarEdadVista('turquesa', null); vista.fijarEdadVista('granate', null);
+    refrescar();
+    const p = principal(estado, J);
+    requestAnimationFrame(() => { vista.ajustar(); if (p) vista.centrarEn(p.fila - 1, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); });
+    guardado.guardar(estado);
+    if (!estado.vivo && estado.bandoActivo !== J) turnoMaquina();
+    if (estado.vivo && pausada) pista('Partida en pausa. Toca ▶ para seguir.', 4200);
+  }
+  const nombreCiv = (c) => `Ciudad ${c === 'japon' ? 'japonesa' : 'mexica'}`;
+  let conNiebla = true; // la niebla está encendida salvo que la dirección lleve &niebla=0
+  let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon y &rival=mexica|japon en la dirección
+  function partidaNueva(semilla, vivo = false) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo, civ: civElegida, rival: rivalElegida })); }
+
+  // Pantalla para elegir civilización (y, si se quiere, la del rival) antes de empezar. `perdera`: avisa de que la partida en marcha se pierde.
+  const elige = { civ: 'mexica', rival: 'misma', vivo: false, perdera: false, semilla: undefined };
+  function abrirEleccion({ perdera = false, semilla, vivo = false, civ = 'mexica' } = {}) {
+    Object.assign(elige, { perdera, semilla, vivo, civ, rival: 'misma' });
+    pintarEleccion();
+  }
+  function pintarEleccion() {
+    const boton = (acc, k, texto, activo) => `<button type="button" class="ci-btn ci-btn--sec${activo ? ' ci-btn--on' : ''}" data-acc="${acc}" data-k="${k}" aria-pressed="${activo ? 'true' : 'false'}">${texto}</button>`;
+    const propias = Object.keys(CIVILIZACIONES).map((k) => boton('elige-civ', k, CIVILIZACIONES[k].nombre ?? 'Mexicas', elige.civ === k)).join('');
+    const rivales = [['misma', 'La misma']].concat(Object.keys(CIVILIZACIONES).map((k) => [k, CIVILIZACIONES[k].nombre ?? 'Mexicas'])).map(([k, t]) => boton('elige-rival', k, t, elige.rival === k)).join('');
+    abrirModal(`<h2>Nueva partida</h2>
+      ${elige.perdera ? '<p><b>Se perderá la partida actual.</b></p>' : ''}
+      <p>Tu civilización</p><div class="ci-modal__bot">${propias}</div>
+      <p>Civilización del rival</p><div class="ci-modal__bot">${rivales}</div>
+      <p>Cómo se juega</p><div class="ci-modal__bot">${boton('elige-modo', 'turnos', 'Por turnos', !elige.vivo)}${boton('elige-modo', 'vivo', 'Tiempo real', elige.vivo)}</div>
+      <div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="elige-empezar">${elige.perdera ? 'Empezar y perder la actual' : 'Empezar'}</button>${elige.perdera ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">No, seguir con la actual</button>' : ''}</div>`, { cerrable: !!elige.perdera });
+  }
+  function empezarElegida() {
+    civElegida = elige.civ; rivalElegida = elige.rival === 'misma' ? null : elige.rival;
+    partidaNueva(elige.semilla, elige.vivo);
+    pista(elige.vivo ? 'Tiempo real: el reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.' : 'Toca a un obrero para empezar. «☰» explica cómo se juega.', 4200);
+  }
+
+  function abrir({ semilla, niebla = true, vivo = false, civ = null, rival = null } = {}) {
+    conNiebla = niebla;
+    civElegida = CIVILIZACIONES[civ] ? civ : 'mexica'; rivalElegida = CIVILIZACIONES[rival] ? rival : null;
+    el.hidden = false;
+    vista.ajustar();
+    const guardada = guardado.leer();
+    if (guardada && !guardada.ganador && !semilla && !(civ && civDe(guardada, guardada.bandoJugador) !== civElegida)) { // con &civ=otra se empieza una partida nueva
+      const d = descripcionPartida(guardada);
+      abrirModal(`<h2>${nombreCiv(civDe(guardada, guardada.bandoJugador))}</h2><p>Tienes una partida empezada: ${d.vivo ? `en tiempo real, ${Math.floor(guardada.vivo.pulso * segNormal / 60)} minutos` : `turno ${d.turno}, ${d.turnoDe}`}.${d.vivo ? ' Seguirá en pausa.' : ''}</p>
+        <div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="continuar">Continuar</button><button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva…</button><button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button></div>`, { cerrable: false });
+      estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; refrescar();
+    } else if (!civ && !semilla && !guardada) { abrirEleccion({ vivo }); // primera vez: se elige civilización (con &civ= en la dirección se salta)
+    } else { partidaNueva(semilla, vivo); pista(vivo ? 'Tiempo real: el reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.' : 'Toca a un obrero para empezar. «☰» explica cómo se juega.', 4200); }
+  }
+
+  // ---------------------------------------------------------------
+  // Toques en el mapa
+  // ---------------------------------------------------------------
+  function alTocarMapa(f, c, idUnidad = null) {
+    alternarPobMenu(false);
+    if (estado && ocupado && !estado.ganador && estado.bandoActivo === J && q('.ci-modal').hidden && f != null) { toquePendiente = { f, c, id: idUnidad }; vista.fijarVelocidad(5); return; } // se guarda y la animación se acelera
+    if (!estado || ocupado || estado.ganador || !q('.ci-modal').hidden) return;
+    if (estado.bandoActivo !== J) return;
+    confirmarFin = false;
+    if (f == null) { sel = null; modo = null; construirAbierto = false; refrescar(); return; }
+    const u = seleccionada();
+    const enc = (idUnidad ? unidadPorId(estado, idUnidad) : null) ?? unidadEn(estado, f, c), edi = edificioEn(estado, f, c); // si el toque acertó a una figura en movimiento, vale ella aunque ya haya dado otro paso
+    if (enc && idUnidad && (enc.fila !== f || enc.columna !== c)) { f = enc.fila; c = enc.columna; }
+    if (!modo && enc && enc.bando === J && esSoldado(enc)) { // fase 16: doble toque = todos los soldados de su tipo; triple = todo el ejército (nunca obreros)
+      ultimoToque = contarToques(ultimoToque, { id: enc.id, t: performance.now(), x: 0, y: 0 });
+      const alcance = alcanceDeToques(ultimoToque.n, true);
+      const ids = alcance === 'unidad' ? [] : seleccionarSoldados(estado, J, alcance === 'tipo' ? enc.tipo : null);
+      if (ids.length > 1) {
+        sel = { clase: 'unidad', id: enc.id, miembros: ids, ejercito: alcance === 'ejercito' }; grupo = false; construirAbierto = false; refrescar(); vista.elevar(enc.fila, enc.columna);
+        pista(alcance === 'ejercito' ? `Ejército: ${ids.length} soldados. Toca una casilla para moverlos juntos.` : `${tituloDeGrupo({ nombre: UNIDADES[enc.tipo].nombre, n: ids.length })}. Toca una casilla para moverlos juntos.`, 2600);
+        return;
+      }
+    } else if (!modo) ultimoToque = null;
+    if (modo?.tipo === 'reunion') { // se toca la reserva o la casilla donde se reunirán los obreros nuevos
+      modo = null; sel = null; ejecutar({ tipo: 'reunion', fila: f, columna: c }); return;
+    }
+    if (modo?.tipo === 'entrenar') { // se toca el obrero que entra en la casa de entrenamiento
+      const casa = edificioPorId(estado, modo.edificio);
+      const quien = enc && casa ? obrerosParaEntrenar(estado, casa, modo.unidadTipo, true).find((o) => o.obrero.id === enc.id) : null;
+      if (quien) { const orden = { tipo: 'entrenar', unidad: enc.id, edificio: casa.id, unidadTipo: modo.unidadTipo }; sel = null; modo = null; ejecutar(orden); return; }
+      modo = null; refrescar(); return;
+    }
+    if (u && u.bando === J) {
+      if (esMuro()) { // fase 15: muro seguido. 1.er toque = inicio; 2.º toque en otra casilla = final (vista previa); 2.º toque en la misma casilla = un solo tramo
+        const valida = solaresDe(u, modo.edificio).some((s) => s.fila === f && s.columna === c);
+        if (!modo.inicio) {
+          if (!valida) { pista(motivoNoSolar(estado, J, modo.edificio, f, c) ?? 'Ese obrero no puede llegar hasta ahí este turno.', 4200); refrescar(); return; }
+          modo.inicio = [f, c]; refrescar(); pista('Inicio marcado. Toca dónde acaba el muro, o la misma casilla otra vez para un solo tramo.', 4200); return;
+        }
+        if (f === modo.inicio[0] && c === modo.inicio[1]) { // la misma casilla otra vez: un solo tramo, como siempre
+          const orden = { tipo: 'construir', unidad: construirSinObrero ? null : u.id, edificio: modo.edificio, fila: f, columna: c };
+          sel = null; modo = null; construirAbierto = false; construirSinObrero = false; ejecutar(orden); return;
+        }
+        modo.fin = [f, c]; refrescar(); return;
+      }
+      if (modo?.tipo === 'construir') {
+        if (solaresDe(u, modo.edificio).some((s) => s.fila === f && s.columna === c)) {
+          const orden = { tipo: 'construir', unidad: construirSinObrero ? null : u.id, edificio: modo.edificio, fila: f, columna: c };
+          sel = null; modo = null; construirAbierto = false; construirSinObrero = false; ejecutar(orden); return;
+        }
+        pista(motivoNoSolar(estado, J, modo.edificio, f, c) ?? 'Ese obrero no puede llegar hasta ahí este turno.', 4200); refrescar(); return; // se queda en modo construir: se dice por qué no vale
+      }
+      if (modo?.tipo === 'ayudar') {
+        if (edi && obrasParaAyudar(estado, u).some((o) => o.edificio.id === edi.id)) { const orden = { tipo: 'ayudar', unidad: u.id, edificio: edi.id }; sel = null; modo = null; ejecutar(orden); return; }
+        modo = null; refrescar(); return;
+      }
+      if (esAldeano(u) && estado.vivo && !modo && edi && edi.bando === J && edi.terminado && (edi.tipo === 'milpa' || edi.tipo === 'corral')) { // fase 16: tocar un campo o un corral con un obrero elegido = ponerlo a trabajar allí
+        const orden = { tipo: 'ir', unidad: u.id, fila: f, columna: c }; sel = null; ejecutar(orden); return;
+      }
+      if (esAldeano(u) && edi && edi.bando === J && !edi.terminado && !u.actuado && obrasParaAyudar(estado, u).some((o) => o.edificio.id === edi.id)) { // tocar una obra con un obrero elegido = ayudar
+        const orden = { tipo: 'ayudar', unidad: u.id, edificio: edi.id }; sel = null; ejecutar(orden); return;
+      }
+      if (esSoldado(u)) {
+        const objetivo = objetivosDe(estado, u).find((o) => o.fila === f && o.columna === c);
+        if (objetivo) { // atacar y seguir atacando cada turno
+          const orden = enGrupo(u, { tipo: 'perseguir', unidad: u.id, objetivo: { clase: objetivo.clase, id: objetivo.id }, desde: objetivo.desde });
+          sel = null; grupo = false; ejecutar(orden); return;
+        }
+        const rival = enc && enc.bando !== J && esVisiblePara(estado, enc, J) ? { clase: 'unidad', id: enc.id } : (edi && edi.bando !== J ? { clase: 'edificio', id: edi.id } : null);
+        if (rival && !u.actuado && !modo) { // un enemigo fuera de alcance: se le persigue (camina hacia él cada turno y lo ataca al llegar)
+          const orden = enGrupo(u, { tipo: 'perseguir', unidad: u.id, objetivo: rival });
+          sel = null; grupo = false; ejecutar(orden); return;
+        }
+        if (modo?.tipo === 'amover' && !enc && !edi && ['.', 'B'].includes(estado.mapa[f][c])) {
+          const orden = enGrupo(u, { tipo: 'amover', unidad: u.id, fila: f, columna: c });
+          sel = null; modo = null; grupo = false; ejecutar(orden); return;
+        }
+      }
+      if (!u.movido && !u.actuado && !enc && (!edi || esAtalaya(edi)) && !(f === u.fila && c === u.columna) && alcanzables(estado, u).coste.has(`${f},${c}`)) {
+        const id = u.id, mover = { tipo: 'mover', unidad: id, fila: f, columna: c };
+        const lista = esSoldado(u) ? miembrosVivos() : null;
+        ejecutar(lista ? enGrupo(u, mover) : mover); return;
+      }
+      if (!u.movido && !u.actuado && !enc && !edi && (['.', 'B'].includes(estado.mapa[f][c]) || nodoEn(estado, f, c)) && !(f === u.fila && c === u.columna)) { // también una cantera o una orilla de pesca: camina hasta pegarse a ella // fuera de alcance: fija un destino y camina sola
+        const orden = esSoldado(u) ? enGrupo(u, { tipo: 'amover', unidad: u.id, fila: f, columna: c }) : { tipo: 'ir', unidad: u.id, fila: f, columna: c }; // un soldado lejos avanza peleando
+        grupo = false; ejecutar(orden); return;
+      }
+    }
+    modo = null; construirAbierto = false;
+    if (enc && (enc.bando === J || esVisiblePara(estado, enc, J))) sel = { clase: 'unidad', id: enc.id };
+    else if (edi) sel = { clase: 'edificio', id: edi.id };
+    else if (sitioEn(estado, f, c) && casillaExplorada(estado, J, f, c)) sel = { clase: 'sitio', fila: f, columna: c };
+    else if (nodoEn(estado, f, c) || 'BAR'.includes(estado.mapa[f][c])) sel = { clase: 'nodo', fila: f, columna: c };
+    else sel = null;
+    refrescar();
+    if (sel) vista.elevar(f, c); // si la tarjeta que se abre tapa lo elegido, la cámara se recoloca sola
+  }
+  // Con el botón «Con los cercanos» puesto, una orden de un soldado se da a todos los soldados propios que tiene cerca.
+  function enGrupo(u, orden) {
+    const lista = miembrosVivos(); // fase 16: grupo elegido con doble o triple toque
+    if (lista) return { tipo: 'grupo', unidades: lista, orden };
+    if (!grupo) return orden;
+    return { tipo: 'grupo', unidades: soldadosCercanos(estado, u).map((x) => x.id), orden };
+  }
+  vista.alTocar(alTocarMapa);
+  // Fase 16: arrastrar una unidad propia hasta una casilla da la misma orden que tocar la unidad y después la casilla (no se arrastra mientras se coloca un edificio o se traza un muro).
+  const sePuedeArrastrar = (id) => !!estado && !ocupado && !estado.ganador && q('.ci-modal').hidden && estado.bandoActivo === J && !modo && unidadPorId(estado, id)?.bando === J;
+  vista.alArrastrar((id, f, c) => {
+    if (!sePuedeArrastrar(id)) return;
+    const x = unidadPorId(estado, id), otra = unidadEn(estado, f, c);
+    if (!x || (otra && otra.bando === J) || (f === x.fila && c === x.columna)) return; // soltar sobre ella misma o sobre otra unidad tuya: nada
+    if (!(sel?.clase === 'unidad' && sel.miembros?.includes(id))) sel = { clase: 'unidad', id }; // si arrastra a uno del grupo elegido, va todo el grupo
+    alTocarMapa(f, c);
+  }, sePuedeArrastrar);
+
+  // ---------------------------------------------------------------
+  // Botones (todos por delegación)
+  // ---------------------------------------------------------------
+  // Mantener pulsado un botón de acción enseña su detalle largo (fuerte/débil, descripción) sin gastar sitio en la tarjeta.
+  // Al elegir dónde construir o a quién entrenar, al menos una casilla válida tiene que quedar a la vista (no tapada por la tarjeta ni los menús): si no, la cámara va a la más cercana.
+  function asegurarObjetivos() {
+    const m = calcularMarcas(), lista = modo?.tipo === 'construir' ? m.obra : m.ayuda;
+    if (!lista.length || lista.some(([f, c]) => vista.estaALaVista(f, c))) return;
+    const u = seleccionada(), ref = u ? [u.fila, u.columna] : [vista.camara.y, vista.camara.x];
+    const [f, c] = lista.slice().sort((a, b) => Math.hypot(a[0] - ref[0], a[1] - ref[1]) - Math.hypot(b[0] - ref[0], b[1] - ref[1]))[0];
+    vista.asegurarVisible(f, c);
+  }
+  el.addEventListener('pointerdown', (ev) => { if (ev.target.closest('.ci-hoja')) dedoEnHoja = true; });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, () => { if (dedoEnHoja) setTimeout(() => { dedoEnHoja = false; if (estado) dibujarHoja(); }, 0); }, true);
+  let pulsacion = 0, sinClic = false;
+  el.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.ci-btn[data-info]');
+    clearTimeout(pulsacion);
+    if (!b) return;
+    pulsacion = setTimeout(() => { sinClic = true; pista(b.dataset.info, 7000); }, 450);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'scroll']) el.addEventListener(t, () => clearTimeout(pulsacion), true);
+  el.addEventListener('click', async (ev) => {
+    if (sinClic) { sinClic = false; ev.preventDefault(); return; }
+    const av = ev.target.closest('.ci-aviso--plegable'); // el resumen del turno: un toque lo despliega
+    if (av) { const abierto = av.classList.toggle('ci-aviso--abierto'); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, abierto ? 9000 : 1200); return; }
+    if (!ev.target.closest('.ci-pob, .ci-pobmenu')) alternarPobMenu(false); // tocar en cualquier otro sitio cierra el desplegable de población
+    const b = ev.target.closest('[data-acc]');
+    if (!b || !estado && b.dataset.acc !== 'salir' && !b.dataset.acc.startsWith('elige-')) return; // sin partida solo vale «salir» y la elección de civilización
+    const acc = b.dataset.acc;
+    if (b.dataset.motivo) { pista(b.dataset.motivo, 3800); return; }
+    const u = seleccionada();
+    switch (acc) {
+      case 'menu': abrirMenu(); break;
+      case 'poblacion': alternarPobMenu(); break;
+      case 'plegar': if (modo) { modo = null; hojaPlegada = false; } else hojaPlegada = !hojaPlegada; refrescar(); medirMargenes(); break;
+      case 'mi-ciudad': { const p = principal(estado, J); if (p) vista.centrarEn(p.fila, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); break; } // la cámara vuelve a tu edificio principal
+      case 'siguiente-libre': { // salta a la siguiente unidad sin tarea
+        const p = pendientesDe(estado, J), lista = [...p.aldeanosLibres, ...p.tropa];
+        if (!lista.length) break;
+        const i = lista.findIndex((x) => x.id === sel?.id);
+        const u2 = lista[(i + 1) % lista.length];
+        sel = { clase: 'unidad', id: u2.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(u2.fila, u2.columna); break;
+      }
+      case 'ocultar-meta': guiaOculta = true; try { almacen?.setItem('tactica-ciudad-guia-oculta', '1'); } catch { /* no se recordará */ } pintarObjetivo(); pista('Objetivo oculto. Se vuelve a ver desde ☰.', 2400); break;
+      case 'mostrar-meta': guiaOculta = false; try { almacen?.setItem('tactica-ciudad-guia-oculta', '0'); } catch { /* no se recordará */ } cerrarModal(); pintarObjetivo(); break;
+      case 'recurso': { // al tocar un contador: de dónde viene lo que entra cada turno
+        const r = b.dataset.r, det = ingresosDetalle(estado, J)[r];
+        const partes = Object.entries(det).map(([k, n]) => `${k} +${n}`);
+        pista(partes.length ? `${NOMBRE_RECURSO[r][0].toUpperCase()}${NOMBRE_RECURSO[r].slice(1)} por turno: ${partes.join(' · ')}` : `${NOMBRE_RECURSO[r][0].toUpperCase()}${NOMBRE_RECURSO[r].slice(1)}: ahora no entra nada. Manda un obrero a recogerla.`, 4200);
+        break;
+      }
+      case 'cerrar-modal': cerrarModal(); break;
+      case 'ayuda': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">Entendido</button></div>`); break;
+      case 'continuar': empezar(estado, { pausada: true }); break;
+      case 'nueva': partidaNueva(); break;
+      case 'nueva-vivo': partidaNueva(undefined, true); break;
+      case 'vel': if (estado?.vivo && !estado.ganador) fijarVel(b.dataset.v); break; // ⏸ ▸ ▶ ▶▶
+      case 'alerta': { b.hidden = true; if (reloj.alertaEn) vista.centrarEn(reloj.alertaEn[0], reloj.alertaEn[1]); if (opcPausarAlerta && estado?.vivo) fijarVel('pausa'); break; }
+      case 'opcion': { const k = b.dataset.k; if (k === 'menus') { opcPausarMenus = !opcPausarMenus; guardarOpc('tactica-ciudad-pausarmenus', opcPausarMenus); } else if (k === 'camara') { opcSaltoCamara = !opcSaltoCamara; guardarOpc('tactica-ciudad-saltocamara', opcSaltoCamara); } else if (k === 'alerta') { opcPausarAlerta = !opcPausarAlerta; guardarOpc('tactica-ciudad-pausaralerta', opcPausarAlerta); } abrirMenu(); break; }
+      case 'rendirse-confirmar': abrirModal('<h2>¿Rendirte?</h2><p>Gana la ciudad rival y la partida se da por perdida.</p><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="rendirse">Sí, rendirme</button><button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">Seguir jugando</button></div>'); break;
+      case 'rendirse': cerrarModal(); if (miTurno()) { sel = null; modo = null; await ejecutar({ tipo: 'rendirse' }); } break;
+      case 'nueva-confirmar': abrirEleccion({ perdera: !!(estado && !estado.ganador), vivo: !!estado?.vivo, civ: estado ? civDe(estado, J) : 'mexica' }); break;
+      case 'elige-civ': elige.civ = b.dataset.k; pintarEleccion(); break;
+      case 'elige-rival': elige.rival = b.dataset.k; pintarEleccion(); break;
+      case 'elige-modo': elige.vivo = b.dataset.k === 'vivo'; pintarEleccion(); break;
+      case 'elige-empezar': empezarElegida(); break;
+      case 'salir': cerrarModal(); if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; alSalir(); break;
+      case 'cerrar': sel = null; modo = null; construirAbierto = false; grupo = false; construirSinObrero = false; refrescar(); break;
+      case 'terminar': terminarTurno(); break;
+      case 'rapido': vista.fijarVelocidad(5); b.textContent = 'Rápido'; break;
+      case 'info': infoAbierta = !infoAbierta; refrescar(); break;
+      case 'ir-edificio': { const e2 = edificioPorId(estado, b.dataset.id); if (e2) { sel = { clase: 'edificio', id: e2.id }; modo = null; refrescar(); vista.centrarEn(e2.fila, e2.columna); } break; }
+      case 'construir-global': { // «Construir» de abajo: elige solo al obrero libre y deja elegir el edificio
+        const p = pendientesDe(estado, J).aldeanosLibres[0] ?? unidadesDe(estado, J).find((x) => esAldeano(x) && !x.actuado && !x.movido && !x.obra);
+        if (!p) { pista('No hay ningún obrero libre para construir.', 3000); break; }
+        sel = { clase: 'unidad', id: p.id }; modo = null; construirAbierto = true; construirSinObrero = true; refrescar(); vista.elevar(p.fila, p.columna); break;
+      }
+      case 'amover': modo = modo?.tipo === 'amover' ? null : { tipo: 'amover' }; refrescar(); if (modo) pista('Toca la casilla a la que avanzar peleando.', 3000); break;
+      case 'defender': if (u) { const orden = enGrupo(u, { tipo: 'defender', unidad: u.id }); sel = null; grupo = false; await ejecutar(orden); } break;
+      case 'grupo': grupo = !grupo; refrescar(); break;
+      case 'reunion': modo = { tipo: 'reunion' }; refrescar(); pista('Toca una reserva (bosque, caza, cantera…) o una casilla: los obreros nuevos irán allí.', 3600); break;
+      case 'construir': modo = { tipo: 'construir', edificio: b.dataset.t, inicio: null, fin: null }; construirAbierto = false; refrescar(); asegurarObjetivos(); pista(b.dataset.t === 'mina' ? 'Toca un yacimiento (casilla verde).' : b.dataset.t === 'empalizada' ? 'Toca dónde empieza el muro (casilla verde); luego, dónde acaba.' : 'Toca una casilla verde para construir.', 3600); break;
+      case 'muro-ok': { // fase 15: encarga todos los tramos que se puedan pagar, en orden desde el inicio
+        if (!esMuro() || !modo.inicio) break;
+        const orden = { tipo: 'muro', unidad: construirSinObrero || !u ? null : u.id, desde: modo.inicio, hasta: modo.fin ?? modo.inicio };
+        sel = null; modo = null; construirAbierto = false; construirSinObrero = false; await ejecutar(orden); break;
+      }
+      case 'muro-no': modo = null; construirSinObrero = false; refrescar(); pista('Muro cancelado.', 1800); break;
+      case 'ayudar': modo = { tipo: 'ayudar' }; refrescar(); pista('Toca la obra a la que quieres ayudar.', 3200); break;
+      case 'quieto': if (u) { sel = null; await ejecutar({ tipo: 'esperar', unidad: u.id }); } break;
+      case 'deshacer': if (u) await ejecutar({ tipo: 'deshacer', unidad: u.id }); break;
+      case 'entrenar': if (sel?.clase === 'edificio') { modo = { tipo: 'entrenar', edificio: sel.id, unidadTipo: b.dataset.u }; refrescar(); asegurarObjetivos(); pista(`Toca el obrero${UNIDADES[b.dataset.u].reentrena ? ' o el soldado' : ''} que entrará (están marcados).`, 3600); } break;
+      case 'reclutar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'reclutar', edificio: sel.id, unidad: b.dataset.u, cantidad: Number(b.dataset.n) || 1 }); break;
+      case 'cancelar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'cancelar', edificio: sel.id }); break;
+      case 'comerciar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'comerciar', edificio: sel.id, da: b.dataset.da, recibe: b.dataset.r }); break;
+      case 'avanzar': if (sel?.clase === 'edificio') { sel = null; await ejecutar({ tipo: 'avanzar' }); } break;
+      case 'sobre-muro': if (sel?.clase === 'edificio') { const m = edificioPorId(estado, sel.id); if (m) { const orden = { tipo: 'construir', unidad: null, edificio: b.dataset.t, fila: m.fila, columna: m.columna }; sel = null; await ejecutar(orden); } } break;
+      case 'mejorar-muro': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'mejorarMuro', edificio: sel.id, todo: b.dataset.todo === '1' }); break;
+      case 'investigar': if (sel?.clase === 'edificio') { const orden = { tipo: 'investigar', edificio: sel.id, mejora: b.dataset.m }; await ejecutar(orden); } break;
+      case 'ritmo': ritmo = ritmo === 'normal' ? 'rapido' : 'normal'; try { almacen?.setItem('tactica-ciudad-ritmo', ritmo); } catch { /* no se recordará */ } vista.fijarVelocidadBase(velBase()); abrirMenu(); break;
+      default: break;
+    }
+  });
+
+  window.addEventListener('pagehide', () => { if (estado && !estado.ganador && (estado.vivo || (estado.bandoActivo === J && !ocupado))) guardado.guardar(estado); });
+
+  return {
+    abrir,
+    get estado() { return estado; },
+    vista,
+    cerrar() { if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; },
+    get reloj() { return reloj; },
+    jugarPulso, // solo para las pruebas y las mediciones: juega un pulso ya, sin esperar al reloj
+  };
+}

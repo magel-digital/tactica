@@ -1,0 +1,260 @@
+// Cuentas de la pantalla de la ciudad mexica que NO necesitan navegador (se prueban con node): el deslizamiento continuo de las figuras, los límites de la cámara,
+// qué se elige al tocar, el reparto de la población y las acciones de la tarjeta de cada edificio. Para quién: quien juega (móvil) y las pruebas `ciudad-f14p-*`.
+// Módulo: Conquista · ciudad mexica (pantalla, fase 14). No dibuja nada ni toca el DOM; lee las reglas solo por su puerta pública.
+
+import * as R from '../../conquista/ciudad/index.js';
+
+const { EDIFICIOS, UNIDADES, ENTRENAMIENTO, MEJORAS, POBLACION, PRODUCCION, EDADES_JUGABLES, RECURSOS, NOMBRE_RECURSO, MERCADO } = R;
+
+// ---------------------------------------------------------------
+// 1. Deslizamiento continuo
+// ---------------------------------------------------------------
+// Un deslizamiento es { pts: [[f, c]…], cum: [0, …], total, t0, dur }. La figura recorre el camino a velocidad constante (por longitud, no por tramos) durante `dur` ms.
+export function crearDeslize(pts, t0, dur) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i += 1) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, total: cum[cum.length - 1], t0, dur: Math.max(1, dur) };
+}
+// Dónde está la figura en el instante `ahora`: [f, c] (fracciones de casilla) y si ya ha llegado.
+export function posicionDeslize(d, ahora) {
+  const k = Math.min(1, Math.max(0, (ahora - d.t0) / d.dur));
+  if (d.total <= 1e-9 || k >= 1) return { f: d.pts[d.pts.length - 1][0], c: d.pts[d.pts.length - 1][1], llegado: k >= 1 };
+  const s = k * d.total;
+  let i = 1; while (i < d.cum.length - 1 && d.cum[i] < s) i += 1;
+  const seg = d.cum[i] - d.cum[i - 1] || 1, u = (s - d.cum[i - 1]) / seg;
+  const [f0, c0] = d.pts[i - 1], [f1, c1] = d.pts[i];
+  return { f: f0 + (f1 - f0) * u, c: c0 + (c1 - c0) * u, llegado: false };
+}
+// Lo que le queda por recorrer a un deslizamiento: la posición de ahora y los puntos que faltan.
+export function restoDeDeslize(d, ahora) {
+  const p = posicionDeslize(d, ahora);
+  if (p.llegado) return [[p.f, p.c]];
+  const s = Math.min(1, Math.max(0, (ahora - d.t0) / d.dur)) * d.total;
+  let i = 1; while (i < d.cum.length - 1 && d.cum[i] < s) i += 1;
+  return [[p.f, p.c], ...d.pts.slice(i)];
+}
+// Llega un pulso nuevo: la figura sigue desde donde está, termina lo que le quedaba y sigue por el camino nuevo, todo repartido en lo que dura el pulso (con un 6 % de
+// colchón para que no llegue antes de que empiece el siguiente). Así no hay parones entre pulso y pulso ni saltos.
+export function encadenarDeslize(anterior, desde, camino, ahora, ms, colchon = 1.06) {
+  let pts = [desde, ...camino];
+  if (anterior) {
+    const resto = restoDeDeslize(anterior, ahora), fin = anterior.pts[anterior.pts.length - 1];
+    if (Math.abs(fin[0] - desde[0]) < 1e-6 && Math.abs(fin[1] - desde[1]) < 1e-6) pts = [...resto, ...camino];
+    else pts = [resto[0], desde, ...camino]; // no enlazaba: sigue desde donde está hasta el origen nuevo
+  }
+  const d = crearDeslize(pts, ahora, ms * colchon);
+  return d.total > 1e-9 ? d : null;
+}
+
+// ---------------------------------------------------------------
+// 2. Cámara: cuánto se puede subir y bajar el mapa para sacar cualquier casilla de debajo de los menús
+// ---------------------------------------------------------------
+// Devuelve el mínimo y el máximo del centro de la cámara en filas. `insetArriba` / `insetAbajo`: píxeles que tapan las barras. Con 0 y 0 es el borde del mapa justo en el borde de la pantalla.
+export function limitesVerticales({ H, zoom, filas, insetArriba = 0, insetAbajo = 0, holgura = 0 }) {
+  return { min: -holgura + (H / 2 - insetArriba) / zoom, max: filas + holgura - (H / 2 - insetAbajo) / zoom };
+}
+// Dónde poner el centro de la cámara para que una casilla (por su fila) quede en la zona libre entre los menús. Si ya está dentro, devuelve null.
+export function centroParaVer({ fila, columna, camX, camY, W, H, zoom, insetArriba, insetAbajo }) {
+  const margen = Math.max(24, zoom * 0.6);
+  const y = (fila + 0.5 - camY) * zoom + H / 2, x = (columna + 0.5 - camX) * zoom + W / 2;
+  const lo = insetArriba + margen * 0.5, hi = H - insetAbajo - margen;
+  const fuera = y > hi || y < lo || x < 24 || x > W - 24;
+  if (!fuera) return null;
+  const objY = y > hi || y < lo ? (lo + hi) / 2 : y;
+  return { x: x < 24 || x > W - 24 ? columna + 0.5 : camX, y: fila + 0.5 - (objY - H / 2) / zoom };
+}
+
+// ---------------------------------------------------------------
+// 3. Qué se toca
+// ---------------------------------------------------------------
+// Entrada: el punto tocado (x, y en píxeles del mapa), el zoom, las unidades dibujadas { id, f, c, cx, cy } (cx, cy: el centro de la figura en pantalla, ya con su deslizamiento),
+// los dibujos de edificios { x0, x1, y0, y1, o, f, c }, la unidad ya elegida, si la casilla tocada está marcada (mover, atacar, obra…), si hay un modo de dar orden abierto
+// (construir, entrenar…) y la casilla que cae bajo el dedo. Devuelve { f, c, unidad? } o null (entonces vale la casilla).
+export function radioDeToque(zoom) { return Math.max(22, zoom * 0.45); } // 44 px de zona como mínimo
+export function elegirToque({ x, y, zoom, unidades = [], edificios = [], seleccionada = null, celdaMarcada = false, modo = false, celda = null }) {
+  const radio = radioDeToque(zoom);
+  const aqui = celda ? unidades.filter((u) => u.f === celda[0] && u.c === celda[1]) : [];
+  const cerca = unidades.filter((u) => Math.hypot(x - u.cx, (y - u.cy) * 0.85) <= radio);
+  // Una casilla marcada (a donde se puede mover, atacar o construir) manda sobre una figura que pasa cerca, salvo que la figura esté en ella.
+  const lista = (celdaMarcada ? aqui : [...new Map([...cerca, ...aqui].map((u) => [u.id, u])).values()])
+    .sort((a, b) => Math.hypot(x - a.cx, y - a.cy) - Math.hypot(x - b.cx, y - b.cy));
+  if (lista.length) {
+    let elegida = lista[0];
+    const i = lista.findIndex((u) => u.id === seleccionada);
+    if (i >= 0 && lista.length > 1) elegida = lista[(i + 1) % lista.length]; // varias juntas: tocar otra vez alterna
+    return { f: elegida.f, c: elegida.c, unidad: elegida.id };
+  }
+  if (!modo && !celdaMarcada) {
+    const dentro = edificios.filter((e) => x >= e.x0 && x <= e.x1 && y >= e.y0 && y <= e.y1).sort((a, b) => b.o - a.o)[0];
+    if (dentro && !(celda && celda[0] === dentro.f && celda[1] === dentro.c)) return { f: dentro.f, c: dentro.c };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------
+// 4. Población
+// ---------------------------------------------------------------
+// El reparto para el desplegable. Usa `desglosePoblacion` de las reglas; si algún día no existiera, lo calcula con lo que sí hay (única función que habría que sustituir).
+export function desglosePoblacionPantalla(estado, bando) {
+  if (typeof R.desglosePoblacion === 'function') return R.desglosePoblacion(estado, bando);
+  const unidades = R.unidadesDe(estado, bando), actual = R.poblacion(estado, bando), maxima = R.topePoblacion(estado, bando);
+  const casas = estado.edificios.filter((e) => e.bando === bando && e.tipo === 'casa' && e.terminado).length;
+  const porCasa = Array.isArray(POBLACION?.casa) ? POBLACION.casa[Math.max(0, R.edadDe(estado, bando) - 1)] : (POBLACION?.porCasa ?? 0);
+  const deCasas = casas * porCasa;
+  return { actual, maxima, techo: POBLACION?.techo?.[R.edadDe(estado, bando) - 1] ?? maxima, obreros: unidades.filter(R.esAldeano).length, soldados: unidades.filter(R.esSoldado).length, enEntrenamiento: actual - unidades.length, dePrincipal: Math.max(0, maxima - deCasas), deCasas, casas };
+}
+// Cómo se pinta el contador: 'lleno' (rojo) al llegar al máximo, 'justo' (ámbar) a una plaza de llenarse, 'normal' en los demás casos.
+// Con `techo` (el de la edad): ámbar al llegar al máximo de ahora (aún se puede subir con casas) y rojo cuando ese máximo ya es el techo de la edad.
+export function claseDePoblacion(actual, maxima, techo = null) {
+  if (actual >= maxima) return techo == null || maxima >= techo ? 'lleno' : 'justo';
+  if (maxima - actual <= 1) return 'justo';
+  return 'normal';
+}
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+// Las líneas del desplegable (texto llano).
+export function lineasDePoblacion(d) {
+  const l = [
+    ['Obreros', String(d.obreros)],
+    ['Soldados', String(d.soldados)],
+    ['En entrenamiento', String(d.enEntrenamiento)],
+  ];
+  const origen = [`edificio principal ${d.dePrincipal}`, d.casas ? `${plural(d.casas, 'casa', 'casas')} ${d.deCasas}` : 'sin casas todavía'];
+  const final = d.maxima >= d.techo ? `Has llegado al tope de esta edad (${d.techo}). Sube de edad para tener más sitio.` : 'Construye casas para subirlo';
+  return { filas: l, maximo: `Máximo ${d.maxima}: ${origen.join(' + ')}`, techo: d.techo != null ? `Techo de esta era: ${d.techo}` : '', consejo: final };
+}
+
+// ---------------------------------------------------------------
+// 5. Tarjeta de un edificio: de un vistazo qué es, qué da y qué se puede hacer
+// ---------------------------------------------------------------
+const USO = {
+  principal: 'Crea obreros, guarda lo recogido y sube tu ciudad de edad.',
+  casa: 'Da sitio para más gente.',
+  milpa: 'Da comida si tiene un obrero asignado.',
+  corral: 'Cría solo; un obrero recoge lo que guarda.',
+  guerreros: 'Convierte a un obrero en guerrero.',
+  puesto: 'Convierte a un obrero en cazador.',
+  dardos: 'Convierte a un obrero en lanzador de dardos.',
+  cuadra: 'Convierte a un obrero en jinete.',
+  molino: 'Aquí se entrega la cosecha de los campos y rinde más que en el granero.',
+  empalizada: 'Cierra el paso a todos, también a los tuyos: para salir hace falta una puerta.',
+  puerta: 'Los tuyos pasan por ella; el rival tiene que derribarla.',
+  atalaya: 'Dispara sola al enemigo que tenga a tiro.',
+  mina: 'Saca mineral (y cobre u oro más adelante) si hay un obrero pegado.',
+  mercado: 'Cambia un recurso por otro.',
+  templo: 'Entrena sacerdotes y cura a los de al lado.',
+  granero: 'Aquí se entrega la comida (caza, cosecha y pesca).',
+  lenera: 'Aquí se entrega la madera.',
+  canteria: 'Aquí se entrega la piedra.',
+};
+export const usoDeEdificio = (tipo) => USO[tipo] ?? (EDIFICIOS[tipo]?.cuenta ?? '').split(/(?<=\.)\s/)[0];
+
+// Lo que da un edificio sin acciones, en una frase corta. `porMinuto`: pasa «por turno» a «por minuto» en tiempo real (si es null, se deja por turno).
+export function lineaQueDa(estado, e, porMinuto = null) {
+  const da = (n, que) => (porMinuto ? `+${porMinuto(n)} de ${que} por minuto` : `+${n} de ${que} por turno`);
+  if (!e.terminado) return 'Cuando termine la obra empezará a dar lo suyo.';
+  switch (e.tipo) {
+    case 'casa': { const i = Math.min(Math.max(R.edadDe(estado, e.bando), 1), (POBLACION?.casa ?? []).length || 1) - 1; return `+${Array.isArray(POBLACION?.casa) ? POBLACION.casa[i] : (POBLACION?.porCasa ?? 2)} de población`; }
+    case 'milpa': return da(R.comidaDeMilpa(estado, e), 'comida');
+    case 'corral': return da(R.comidaDeCorral(estado, e), 'comida');
+    case 'mina': return `${da(PRODUCCION?.yacimiento ?? 0, NOMBRE_RECURSO?.mineral ?? 'mineral')} con un obrero pegado (en el cobre, +${PRODUCCION?.cobre ?? 0})`;
+    case 'mercado': return `Cambia ${MERCADO.lote} de un recurso por ${R.recibeDelMercado(estado, e.bando)} de otro`;
+    case 'templo': return 'Cura despacio a tus unidades pegadas a él';
+    case 'atalaya': { const d = typeof R.datosAtalaya === 'function' ? R.datosAtalaya(estado, e.bando) : null; return d ? `Alcance ${d.alcance} casillas · daño ${d.dano} por disparo` : 'Dispara sola a quien entre en su alcance'; }
+    case 'empalizada': return 'Frena al rival: hay que derribarla para pasar';
+    case 'granero': case 'lenera': case 'canteria': return 'Los obreros que recogen cerca ahorran viajes';
+    default: return '';
+  }
+}
+
+const turnosTxt = (n) => `${n} turno${n === 1 ? '' : 's'}`;
+// Lista de acciones de la tarjeta de un edificio TUYO y terminado. Cada una: { acc, datos, titulo, sub, motivo, icono: {tipo:'glifo'|'tropa'|'edificio', valor}, info, grupo: 'principal'|'mas' }.
+// Máximo 4 principales (botones grandes); lo demás (mejoras, cancelar) va en «más». `activo`: se pueden dar órdenes ahora.
+export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
+  const out = [];
+  if (!e.terminado || e.bando !== J || !activo) return out;
+  const edad = R.edadDe(estado, J);
+  const P = (a) => out.push({ grupo: 'principal', ...a });
+  const M = (a) => out.push({ grupo: 'mas', ...a });
+  if (e.tipo === 'principal') {
+    const pob = estado.jugadores[J];
+    const motObrero = R.motivoNoReclutar(estado, e, 'aldeano');
+    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺' }, info: 'Un obrero nuevo: recoge, construye y se convierte en soldado.' });
+    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺☺' }, info: 'Tres obreros seguidos, uno tras otro.' });
+    if (!pob.avance && pob.edad < EDADES_JUGABLES) {
+      const AVANCE_EDAD = R.avanceDe(pob.edad);
+      P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(AVANCE_EDAD.coste)} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
+    }
+    P({ acc: 'reunion', datos: {}, titulo: pob.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: 'adónde van los nuevos', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una reserva o una casilla: los obreros nuevos irán allí.' });
+  }
+  if (e.tipo === 'empalizada' || e.tipo === 'puerta') { // fase 16: torre y puerta sobre un tramo, y mejora del muro (no es automática: se encarga, cuesta y tarda)
+    const res = R.resumenMejoraMuro(estado, e), niv = R.nivelDe(estado, e);
+    if (e.tipo === 'empalizada') {
+      P({ acc: 'sobre-muro', datos: { t: 'atalaya' }, titulo: 'Torre sobre este tramo', sub: `${R.costeTexto(R.costeDeEdificio(estado, J, 'atalaya', true))} · ${turnosTxt(R.trabajoDeEdificio(estado, J, 'atalaya', true))} (rebajada: ya hay cimiento)`, motivo: R.motivoNoConstruir(estado, J, 'atalaya', true), icono: { tipo: 'edificio', valor: 'atalaya' }, info: 'Cambia este tramo por una torre. Sigue cerrando el paso y dispara.' });
+      P({ acc: 'sobre-muro', datos: { t: 'puerta' }, titulo: 'Puerta en este tramo', sub: `${R.costeTexto(R.costeDeEdificio(estado, J, 'puerta'))} · ${turnosTxt(R.trabajoDeEdificio(estado, J, 'puerta'))}`, motivo: R.motivoNoConstruir(estado, J, 'puerta'), icono: { tipo: 'edificio', valor: 'puerta' }, info: 'Los tuyos pasan por ella; el rival tiene que derribarla.' });
+    }
+    const plan = res.tramo;
+    P({ acc: 'mejorar-muro', datos: { todo: 0 }, titulo: e.mejora ? 'Mejorando…' : 'Mejorar este tramo', sub: plan ? `a nivel ${plan.hasta} · ${R.costeTexto(plan.coste)} · ${turnosTxt(plan.turnos)}` : e.mejora ? `a nivel ${e.mejora.aNivel}` : niv >= edad ? 'ya está al nivel de tu edad' : 'en marcha', motivo: plan ? R.faltaTexto(estado, J, plan.coste) : '', icono: { tipo: 'glifo', valor: '⬆' }, info: 'El muro no sube solo de nivel al avanzar de edad: hay que encargarlo.' });
+    if (res.toda.n > 1 || (res.toda.n === 1 && !plan)) P({ acc: 'mejorar-muro', datos: { todo: 1 }, titulo: 'Mejorar toda la muralla', sub: `${res.toda.n} tramos · ${R.costeTexto(res.toda.coste)}`, motivo: res.toda.n ? '' : 'ya está toda al nivel de tu edad', icono: { tipo: 'glifo', valor: '⬆⬆' }, info: 'Se paga lo que se pueda, empezando por este tramo.' });
+  }
+  if (e.tipo === 'mercado') { // fase 15: cuatro botones grandes («Conseguir X»: se paga con el recurso del que más tienes) y los doce cambios posibles en «más»
+    const rec = estado.jugadores[J].recursos, recibe = R.recibeDelMercado(estado, J);
+    for (const r of RECURSOS) {
+      const da = RECURSOS.filter((x) => x !== r).sort((a, b) => rec[b] - rec[a])[0];
+      P({ acc: 'comerciar', datos: { da, r }, titulo: `Conseguir ${NOMBRE_RECURSO[r]}`, sub: `${recibe} a cambio de ${MERCADO.lote} de ${NOMBRE_RECURSO[da]}`, motivo: R.motivoNoComerciar(estado, e, da, r), icono: { tipo: 'glifo', valor: '⇄' }, info: `Entregas ${MERCADO.lote} de ${NOMBRE_RECURSO[da]} y recibes ${recibe} de ${NOMBRE_RECURSO[r]}. Con «Trueque justo» recibes más.` });
+    }
+    for (const da of RECURSOS) for (const r of RECURSOS) if (da !== r) M({ acc: 'comerciar', datos: { da, r }, titulo: `${NOMBRE_RECURSO[da]} → ${NOMBRE_RECURSO[r]}`, sub: `${MERCADO.lote} por ${recibe}`, motivo: R.motivoNoComerciar(estado, e, da, r), icono: { tipo: 'glifo', valor: '⇄' }, info: '' });
+  }
+  if (ENTRENAMIENTO?.[e.tipo]) {
+    for (const fila of ENTRENAMIENTO[e.tipo]) {
+      const t = fila.unidad, re = UNIDADES[t].reentrena, cerrada = fila.edad > edad;
+      const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : (R.motivoNoEntrenar(estado, e, t, false) && !(re && !R.motivoNoEntrenar(estado, e, t, true)) ? R.motivoNoEntrenar(estado, e, t, false) : R.motivoNoHayObrero(estado, e, t));
+      P({ acc: 'entrenar', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}${UNIDADES[t].nombre}`, sub: `${R.costeTexto(UNIDADES[t].coste)} · ${turnosTxt(R.turnosDeEntrenar(t, false, estado, J))}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.${re ? ` Desde un ${UNIDADES[re.de].nombre.toLowerCase()} que ya tengas: ${R.costeTexto(re.coste)}.` : ''} Toca el obrero que entrará (si está lejos, camina y entra al llegar).` });
+    }
+    if (e.entrena) M({ acc: 'cancelar', datos: {}, titulo: e.cola?.length ? 'Cancelar el último de la cola' : `Cancelar ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
+  }
+  if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
+  const j = estado.jugadores[J];
+  for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo)) {
+    if (j.mejoras.includes(id)) continue;
+    const cerrada = m.edad > edad;
+    M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${cerrada ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(m.coste)} · ${turnosTxt(m.turnos)}`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
+  }
+  // Como mucho 4 grandes: si hubiera más, las últimas pasan a «más».
+  let n = 0;
+  for (const a of out) if (a.grupo === 'principal' && (n += 1) > 4) a.grupo = 'mas';
+  return out;
+}
+
+// ---------------------------------------------------------------
+// 9. Fase 16: control con el dedo (arrastrar una unidad para darle una orden) y toques repetidos (doble = todos los de su tipo, triple = todo el ejército)
+// ---------------------------------------------------------------
+export const GESTO = { umbralPx: 10, ventanaMs: 380, radioToquePx: 30 };
+
+// ¿Qué hace un dedo apoyado que se mueve (dx, dy) píxeles desde donde empezó?
+//  - 'esperar': todavía no se ha movido lo bastante (el temblor del dedo no cuenta): puede acabar en toque.
+//  - 'orden': empezó sobre una unidad propia y ya arrastra: se dibuja la flecha y al soltar se da la orden.
+//  - 'mapa': arrastra el mapa (empezó fuera de una unidad propia, hay un pellizco con dos dedos o hay algo a medias: colocar un edificio o trazar un muro).
+export function decidirPuntero({ empezoEnUnidadPropia = false, dedos = 1, dx = 0, dy = 0, ocupado = false, umbral = GESTO.umbralPx } = {}) {
+  if (dedos > 1) return 'mapa';
+  if (Math.hypot(dx, dy) < umbral) return 'esperar';
+  return empezoEnUnidadPropia && !ocupado ? 'orden' : 'mapa';
+}
+
+// Cuenta toques seguidos sobre lo mismo. `previo`: { id, t, x, y, n } o null; `toque`: { id, t, x, y }. Devuelve el nuevo { id, t, x, y, n } con n entre 1 y 3:
+// el toque cuenta como el siguiente si es la misma unidad, dentro de la ventana de tiempo y casi en el mismo sitio; tras el tercero se vuelve a empezar.
+export function contarToques(previo, toque, { ventanaMs = GESTO.ventanaMs, radioPx = GESTO.radioToquePx } = {}) {
+  const sigue = previo && previo.id === toque.id && toque.t - previo.t <= ventanaMs && toque.t >= previo.t && Math.hypot(toque.x - previo.x, toque.y - previo.y) <= radioPx && previo.n < 3;
+  return { id: toque.id, t: toque.t, x: toque.x, y: toque.y, n: sigue ? previo.n + 1 : 1 };
+}
+
+// Qué se elige con n toques sobre una unidad propia: obreros, siempre ella sola; soldados: 1 = ella, 2 = todos los de su tipo, 3 = todo el ejército.
+export const alcanceDeToques = (n, esSoldado) => (!esSoldado || n <= 1 ? 'unidad' : n === 2 ? 'tipo' : 'ejercito');
+
+const pluralDe = (palabra) => (/[aeiouáéíóú]$/i.test(palabra) ? `${palabra}s` : /z$/i.test(palabra) ? `${palabra.slice(0, -1)}ces` : /c$/i.test(palabra) ? `${palabra}s` : `${palabra}es`);
+// «6 guerreros» · «3 lanzadores» · «1 guerrero» (nombre en singular; solo la primera palabra cambia: «guerreros águila», «lanzadores de dardos»).
+export function textoDeTipo(nombre, n) {
+  const [primera, ...resto] = String(nombre).toLowerCase().split(' ');
+  return `${n} ${n === 1 ? nombre.toLowerCase() : [pluralDe(primera), ...resto].join(' ')}`;
+}
+// Título de la tarjeta de un grupo elegido: «6 guerreros» o «Ejército: 11 soldados».
+export const tituloDeGrupo = ({ ejercito = false, nombre = '', n = 0 } = {}) => (ejercito ? `Ejército: ${n} ${n === 1 ? 'soldado' : 'soldados'}` : textoDeTipo(nombre, n));
