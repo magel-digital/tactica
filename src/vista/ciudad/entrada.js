@@ -3,7 +3,10 @@
 import { abrirCiudad } from './main-ciudad.js';
 import { NOMBRE_JUEGO } from '../nombre.js';
 import { registrarServicioSinConexion } from '../instalable.js';
+import { vigilarVersionNueva, buscarVersionNueva } from './version.js';
 
 document.title = NOMBRE_JUEGO;
-abrirCiudad({ alSalir: () => {} });
-registrarServicioSinConexion(location);
+const abierta = abrirCiudad({ alSalir: () => {} });
+// Versión nueva instalada: en la portada la página se recarga sola; con partida en marcha avisa y la persona decide cuándo.
+vigilarVersionNueva(navigator, () => abierta.then((c) => c.versionNueva()));
+buscarVersionNueva(registrarServicioSinConexion(location)); // al abrir pregunta si hay versión nueva

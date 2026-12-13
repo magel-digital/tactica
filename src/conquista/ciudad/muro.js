@@ -86,10 +86,13 @@ export function aplicarMuro(estado, orden, elegido, falla) {
   if (plan.error) falla(plan.error);
   if (!plan.casillas.length) falla(plan.saltadas[0]?.motivo ?? 'No se puede levantar ningún tramo ahí.');
   if (!plan.caben) falla(faltaTexto(estado, bando, plan.costeTramo) ?? 'No hay recursos para ningún tramo.');
-  const obreros = obrerosParaMuro(estado, bando, plan.pagables[0], elegido).slice(0, plan.pagables.length); // nunca más obreros que tramos
+  const obreros = obrerosParaMuro(estado, bando, plan.pagables[0], elegido).slice(0, plan.casillas.length); // nunca más obreros que tramos
   if (!obreros.length) falla('No hay ningún obrero libre que pueda llegar hasta el muro.');
   for (const [r, n] of Object.entries(plan.coste)) recursosDe(estado, bando)[r] -= n;
-  const obras = plan.pagables.map(([f, c]) => nuevoEdificio(estado, TIPO, bando, [f, c], { terminado: false }));
+  // Muro de una vez: TODOS los tramos trazados quedan encargados. Los que no se pueden pagar ahora quedan marcados `sinPagar`: el obrero los cobra al llegar y,
+  // si aún no hay recursos, espera con un aviso y sigue solo en cuanto los haya (ver paso 1 de iniciarTurno).
+  const obras = plan.casillas.map(([f, c], k) => nuevoEdificio(estado, TIPO, bando, [f, c], { terminado: false }));
+  obras.forEach((e, k) => { if (k >= plan.caben) e.sinPagar = true; });
   obreros.forEach((u, i) => { // los tramos se reparten por turnos entre los obreros: el primero para el primer obrero, el segundo para el segundo…
     const suyos = obras.filter((_, k) => k % obreros.length === i);
     if (!u.volverA && (recursoQueRecoge(estado, u) || u.tarea)) u.volverA = [u.fila, u.columna];
@@ -106,7 +109,7 @@ export function aplicarMuro(estado, orden, elegido, falla) {
 const esMuroOPuerta = (e) => e.tipo === 'empalizada' || e.tipo === 'puerta';
 // Lo que cuesta y tarda llevar un tramo (o puerta) de su nivel al de la edad actual (suma de los niveles que se saltan); null si no se puede mejorar.
 export function planDeMejoraMuro(estado, e) {
-  if (!esMuroOPuerta(e) || !e.terminado || e.mejora) return null;
+  if (!esMuroOPuerta(e) || !e.terminado || e.mejora || e.mejoraEspera) return null;
   const desde = nivelDe(estado, e), hasta = edadDe(estado, e.bando);
   if (desde >= hasta) return null;
   const coste = {}; let turnos = 0;
@@ -137,7 +140,11 @@ export function aplicarMejoraMuro(estado, orden, falla) {
   for (const x of lista) {
     const plan = planDeMejoraMuro(estado, x);
     if (!plan) continue;
-    if (!puedePagar(estado, x.bando, plan.coste)) { falto ??= faltaTexto(estado, x.bando, plan.coste); if (orden.todo) continue; falla(falto); }
+    if (!puedePagar(estado, x.bando, plan.coste)) {
+      falto ??= faltaTexto(estado, x.bando, plan.coste);
+      if (orden.todo) { x.mejoraEspera = true; sucesos.push({ tipo: 'mejorar-muro', edificio: x.id, bando: x.bando, nivel: plan.hasta, espera: true }); continue; } // toda la muralla de una vez: el resto queda en cola y se paga en cuanto haya recursos
+      falla(falto);
+    }
     for (const [r, n] of Object.entries(plan.coste)) recursosDe(estado, x.bando)[r] -= n;
     x.mejora = { restante: plan.turnos, aNivel: plan.hasta };
     sucesos.push({ tipo: 'mejorar-muro', edificio: x.id, bando: x.bando, nivel: plan.hasta });

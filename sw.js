@@ -5,12 +5,13 @@
 // - Al instalarse, descarga TODOS los archivos de ARCHIVOS a una caché con nombre de versión. Si falta uno, no se instala.
 // - Las peticiones del mismo origen se sirven desde esa caché (ignorando ?v=… y ?quieto, que son opciones de la dirección).
 //   Lo que no está en la lista se pide a la red y no se guarda.
-// - Una versión nueva no toma el control de la página abierta: se activa cuando se cierran las pestañas
-//   y así se usa en la siguiente apertura. Al activarse, borra las cachés viejas de Táctica.
+// - Una versión nueva se activa en cuanto se descarga (skipWaiting + clients.claim): la página abierta lo detecta
+//   (controllerchange) y se recarga sola en la portada o avisa con «Hay una versión nueva · Actualizar» en partida.
+//   Al activarse, borra las cachés viejas de Táctica.
 // - IMPORTANTE: al cambiar cualquier archivo de la lista, sube VERSION (si no, el móvil sigue con lo antiguo).
 
 // Versión de la caché. Súbela (p. ej. 2026-12-10-1) cada vez que cambie algún archivo de la lista.
-const VERSION = '2026-12-13-11';
+const VERSION = '2026-12-13-12';
 const CACHE = `tactica-${VERSION}`;
 
 // Todos los archivos que hacen falta para jugar. Las pruebas comprueban que la lista está completa.
@@ -23,7 +24,7 @@ const ARCHIVOS = [
   './icons/icono-512-maskable.png',
   './src/vista/estilos.css',
   './src/vista/main.js',
-  './src/vista/ciudad/entrada.js', './src/vista/ciudad/marcador.js',
+  './src/vista/ciudad/entrada.js', './src/vista/ciudad/marcador.js', './src/vista/ciudad/version.js', './src/vista/ciudad/minimapa.js',
   './src/vista/animador.js',
   './src/vista/arte.js',
   './src/vista/camara.js',
@@ -222,7 +223,7 @@ const ARCHIVOS = [
 self.addEventListener('install', (evento) => {
   evento.waitUntil(caches.open(CACHE).then((c) => Promise.all(
     ARCHIVOS.map((ruta) => c.add(new Request(new URL(ruta, self.location.href), { cache: 'reload' }))),
-  )));
+  )).then(() => self.skipWaiting()));
 });
 
 // Activación: borra las cachés de versiones anteriores de Táctica (no toca las de otras aplicaciones).
@@ -230,7 +231,7 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches.keys().then((nombres) => Promise.all(
       nombres.filter((n) => n.startsWith('tactica-') && n !== CACHE).map((n) => caches.delete(n)),
-    )),
+    )).then(() => self.clients.claim()),
   );
 });
 

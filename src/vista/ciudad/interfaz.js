@@ -23,6 +23,8 @@ import {
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeToques, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
+import { textoVersion } from './version.js';
+import { crearMinimapa } from './minimapa.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { urlFigura } from '../arte.js';
 // Iconos dibujados de la pantalla (arte-comic/icono-<nombre>.webp). Decorativos: el texto de al lado ya dice qué son, así que van con alt vacío y medida fija.
@@ -69,10 +71,12 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     <div class="ci-pie"><button type="button" class="ci-construir-global" data-acc="construir-global" aria-label="Construir"><span class="ci-pie__i">&#9874;</span><span>Construir</span></button><button type="button" class="ci-libres" data-acc="siguiente-libre" hidden></button><button type="button" class="ci-casa" data-acc="mi-ciudad" aria-label="Ir a mi ciudad"><span class="ci-pie__i">&#8962;</span><span>Mi ciudad</span></button><div class="ci-reloj" role="group" aria-label="Velocidad del juego" hidden><button type="button" data-acc="vel" data-v="pausa" aria-label="Pausa">&#9208;</button><button type="button" data-acc="vel" data-v="lenta" aria-label="Lento">&#9656;</button><button type="button" data-acc="vel" data-v="normal" aria-label="Normal">&#9654;</button><button type="button" data-acc="vel" data-v="rapida" aria-label="Rápido">&#9654;&#9654;</button></div></div>
     <div class="ci-rival" hidden><span>Turno de la ciudad rival…</span><button type="button" data-acc="rapido">Más rápido</button></div>
     <div class="ci-celebra" hidden><div class="ci-celebra__destello"></div><div class="ci-celebra__cinta"><small></small><b></b></div></div>
+    <button type="button" class="ci-version-nueva" data-acc="actualizar" hidden>Hay una versión nueva · Actualizar</button>
     <div class="ci-modal" hidden></div>`;
   raiz.append(el);
   const q = (s) => el.querySelector(s);
   const vista = crearMapaVista(q('.ci-escenario'), { reducirMovimiento, velocidad });
+  const mini = crearMinimapa(el, { vista }); // esquina de abajo a la derecha: se repinta cada ~500 ms; tocar o arrastrar mueve la cámara
   const guardado = crearGuardado(almacen, { alAvisar: (t) => pista(t, 4000) });
 
   let estado = null, J = 'turquesa';
@@ -922,6 +926,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   function latido() {
     const ahora = performance.now();
     const dt = ahora - reloj.ultimo; reloj.ultimo = ahora;
+    if (estado && !el.hidden && !document.hidden) { const cm = mini.actualizar(estado, J, ahora); if (cm) (window.__costeMini ??= []).push(+cm.toFixed(2)); if (window.__costeMini?.length > 100) window.__costeMini.shift(); } else if (el.hidden) mini.ocultar();
     if (estado?.vivo && !el.hidden && !document.hidden && ahora - reloj.cuentas >= 100) { reloj.cuentas = ahora; actualizarCuentas(); } // las cuentas atrás bajan también con el reloj en pausa (se quedan quietas) o parado por un menú
     if (!estado?.vivo || el.hidden || estado.ganador || reloj.vel === 'pausa' || reloj.bloqueado || !q('.ci-modal').hidden || document.hidden) return;
     reloj.acum += Math.min(dt, 120000);
@@ -977,7 +982,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         <button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="rendirse-confirmar">Rendirme</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="salir">Salir</button>
-      </div>`);
+      </div><p class="ci-version">${textoVersion()}</p>`);
   }
 
   // ---------------------------------------------------------------
@@ -1028,10 +1033,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let guardadaPortada = null, avisoAntigua = false;
   function mostrarPortada() {
     const g = guardadaPortada, d = g ? descripcionPartida(g) : null;
-    abrirModal(`<h2>Táctica</h2><p>Levanta tu ciudad y conquista en tiempo real.</p>
+    abrirModal(`<h2 data-portada>Táctica</h2><p>Levanta tu ciudad y conquista en tiempo real.</p>
       ${g ? `<p class="ci-nota">Partida empezada: ${nombreCiv(civDe(g, g.bandoJugador))}, ${Math.floor(g.vivo.pulso * segNormal / 60)} minutos. Seguirá en pausa.</p>` : ''}
       ${avisoAntigua ? '<p class="ci-nota">Tu partida guardada era por turnos y ya no se puede continuar: la ciudad va siempre en tiempo real.</p>' : ''}
-      <div class="ci-modal__bot ci-modal__bot--col">${g ? '<button type="button" class="ci-btn" data-acc="continuar">Continuar</button>' : ''}<button type="button" class="ci-btn${g ? ' ci-btn--sec' : ''}" data-acc="nueva-confirmar">Partida nueva</button><button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda-portada">Cómo se juega</button></div>`, { cerrable: false });
+      <div class="ci-modal__bot ci-modal__bot--col">${g ? '<button type="button" class="ci-btn" data-acc="continuar">Continuar</button>' : ''}<button type="button" class="ci-btn${g ? ' ci-btn--sec' : ''}" data-acc="nueva-confirmar">Partida nueva</button><button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda-portada">Cómo se juega</button></div><p class="ci-version">${textoVersion()}</p>`, { cerrable: false });
     void d;
   }
   function abrir({ semilla, niebla = true, civ = null, rival = null } = {}) {
@@ -1202,7 +1207,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (av) { const abierto = av.classList.toggle('ci-aviso--abierto'); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, abierto ? 9000 : 1200); return; }
     if (!ev.target.closest('.ci-pob, .ci-pobmenu')) alternarPobMenu(false); // tocar en cualquier otro sitio cierra el desplegable de población
     const b = ev.target.closest('[data-acc]');
-    if (!b || !estado && b.dataset.acc !== 'salir' && !b.dataset.acc.startsWith('elige-')) return; // sin partida solo vale «salir» y la elección de civilización
+    if (!b || !estado && !['salir', 'nueva-confirmar', 'ayuda-portada', 'portada', 'cerrar-modal'].includes(b.dataset.acc) && !b.dataset.acc.startsWith('elige-')) return; // sin partida solo valen la portada (nueva, cómo se juega), «salir» y la elección de civilización
     const acc = b.dataset.acc;
     if (b.dataset.motivo) { pista(b.dataset.motivo, 3800); return; }
     const u = seleccionada();
@@ -1229,6 +1234,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'cerrar-modal': cerrarModal(); break;
       case 'ayuda-portada': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="portada">Volver</button></div>`); break;
       case 'portada': mostrarPortada(); break;
+      case 'actualizar': if (estado?.vivo && !estado.ganador) guardado.guardar(estado); location.reload(); break;
       case 'ayuda': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">Entendido</button></div>`); break;
       case 'continuar': empezar(estado, { pausada: true }); break;
       case 'nueva': partidaNueva(); break;
@@ -1287,6 +1293,12 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     vista,
     cerrar() { if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; },
     get reloj() { return reloj; },
+    // Llega una versión nueva ya instalada: en la portada se recarga sola; con partida en marcha se guarda y se avisa (botón de 44 px).
+    versionNueva() {
+      if (el.querySelector('.ci-modal [data-portada]')) { location.reload(); return 'recarga'; }
+      if (estado?.vivo && !estado.ganador) guardado.guardar(estado);
+      q('.ci-version-nueva').hidden = false; return 'aviso';
+    },
     jugarPulso, // solo para las pruebas y las mediciones: juega un pulso ya, sin esperar al reloj
   };
 }

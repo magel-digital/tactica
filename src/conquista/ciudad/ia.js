@@ -656,8 +656,10 @@ function decidirSoldado(estado, bando, u) {
       marcha = cerca ? { fila: cerca[0], columna: cerca[1] } : null;
     }
     // Para llegar juntos: quien va muy por delante del grupo, lejos aún del rival, espera a los demás.
-    if (soldados.length > 1) {
-      const ds = soldados.map((x) => distancia(x, rivalPob)).sort((a, b) => a - b);
+    // (Solo cuentan los que no están cazando o recolectando lejos: esos no marchan, y si cuentan, el grupo de la base espera a quien nunca llega: partida 114 de la simulación, 75 min sin final.)
+    const grupo = estado.vivo ? soldados.filter((x) => x === u || !recursoQueRecoge(estado, x)) : soldados; // por turnos todo igual que siempre
+    if (grupo.length > 1) {
+      const ds = grupo.map((x) => distancia(x, rivalPob)).sort((a, b) => a - b);
       const mediana = ds[Math.floor(ds.length / 2)];
       if (distancia(u, rivalPob) > 7 && distancia(u, rivalPob) < mediana - 1) metas = null;
     }

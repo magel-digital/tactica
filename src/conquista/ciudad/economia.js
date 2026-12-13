@@ -14,8 +14,10 @@ import {
 } from './datos.js';
 import {
   unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
-  recursosDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, datosAtalaya, obreroDeCampo, topeDeCorral,
+  recursosDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, obreroDeCampo, topeDeCorral,
 } from './estado.js';
+
+import { planDeMejoraMuro } from './muro.js';
 
 const sumar = (a, b) => { for (const r of RECURSOS) a[r] = (a[r] ?? 0) + (b[r] ?? 0); return a; };
 
@@ -137,12 +139,23 @@ function pasoDeEntrega(estado, u, lineas) {
 }
 
 // Fase 15 (muro seguido): quien levanta varios tramos seguidos guarda en `u.cadena` los que le faltan. Busca el primero que siga en pie y sin terminar y se lo asigna.
-export function siguienteObra(estado, u) {
+// `desde` (opcional): el tramo de muro que acaba de terminar. Si no le quedan tramos en la cadena, sigue con otro tramo sin terminar y sin obrero de la misma línea
+// (muro de una vez: da igual a qué tramo lo mandaran, termina toda la línea en obra).
+export function siguienteObra(estado, u, desde = null) {
   while (u.cadena?.length) {
     const id = u.cadena.shift();
     if (estado.edificios.some((e) => e.id === id && e.bando === u.bando && !e.terminado)) { u.obra = id; return true; }
   }
   u.cadena = null;
+  if (desde?.tipo === 'empalizada') {
+    const ocupado = (o) => estado.unidades.some((w) => w.bando === u.bando && w !== u && ((w.obra === o.id && distancia(w, o) === 1) || w.cadena?.includes(o.id))); // quien ya trabaja en el tramo (o lo tiene en su cadena); el que va de camino no cuenta: puede estar atascado
+    const muros = estado.edificios.filter((e) => e.bando === u.bando && (e.tipo === 'empalizada' || e.tipo === 'puerta')), visto = new Set([desde.id]), cola = [desde];
+    for (let i = 0; i < cola.length; i += 1) for (const o of muros) {
+      if (visto.has(o.id) || Math.max(Math.abs(o.fila - cola[i].fila), Math.abs(o.columna - cola[i].columna)) > 1) continue;
+      visto.add(o.id); cola.push(o);
+      if (!o.terminado && o.tipo === 'empalizada' && !ocupado(o)) { u.obra = o.id; return true; }
+    }
+  }
   return false;
 }
 
@@ -465,12 +478,17 @@ export function iniciarTurno(estado, bando) {
 
   // 1. Obras: cada aldeano que sigue junto a su obra suma un turno de trabajo.
   for (const e of edificiosDe(estado, bando).filter((x) => !x.terminado)) {
-    const obreros = propias.filter((u) => esAldeano(u) && u.obra === e.id && distancia(u, e) === 1);
+    let obreros = propias.filter((u) => esAldeano(u) && u.obra === e.id && distancia(u, e) === 1);
+    if (e.sinPagar && obreros.length) { // muro de una vez: el tramo se cobra cuando llega el primer obrero; sin recursos espera (con aviso una vez) y sigue solo
+      const coste = costeDeEdificio(estado, bando, e.tipo, !!e.sobreMuro);
+      if (puedePagar(estado, bando, coste)) { for (const [r, n] of Object.entries(coste)) recursosDe(estado, bando)[r] -= n; e.sinPagar = false; e.avisado = false; }
+      else { obreros = []; if (!e.avisado) { e.avisado = true; lineas.push(`El muro espera recursos: ${faltaTexto(estado, bando, coste) ?? 'faltan materiales'}. Los obreros seguirán solos en cuanto lleguen.`); } }
+    }
     e.progreso += obreros.length * k;
     if (e.progreso >= trabajoDeEdificio(estado, bando, e.tipo, !!e.sobreMuro) - 1e-9) {
       e.terminado = true;
       e.pv = e.pvMax;
-      for (const u of propias) if (u.obra === e.id) { u.obra = null; if (!siguienteObra(estado, u)) volverASuTarea(estado, u); } // quien acaba una obra sigue con el siguiente tramo de su muro o vuelve solo a lo que hacía antes
+      for (const u of propias) if (u.obra === e.id) { u.obra = null; if (!siguienteObra(estado, u, e)) volverASuTarea(estado, u); } // quien acaba una obra sigue con el siguiente tramo de su muro o vuelve solo a lo que hacía antes
       lineas.push(`${EDIFICIOS[e.tipo].etiqueta} terminada.`);
     } else if (!obreros.length && !vivo) {
       lineas.push(`La obra de ${EDIFICIOS[e.tipo].etiqueta.toLowerCase()} está parada: no hay obreros trabajando.`);
@@ -566,6 +584,15 @@ export function iniciarTurno(estado, bando) {
     mejorasListas.push(id);
     lineas.push(`Mejora lista: ${MEJORAS[id].nombre}.`);
     for (const tipo of ['empalizada', 'atalaya', 'puerta']) for (const m of edificiosDe(estado, bando, tipo)) { const nuevo = pvMaxDe(estado, bando, tipo, m.nivel ?? null); if (nuevo !== m.pvMax && (tipo === 'empalizada' || m.terminado)) { m.pv += nuevo - m.pvMax; m.pvMax = nuevo; } } // el Muro reforzado y la Gran muralla alcanzan también a lo ya hecho
+  }
+
+  // 3a. Toda la muralla de una vez: los tramos que esperaban recursos para subir de nivel se cobran en cuanto se puede (avisa una vez de que esperan).
+  const enEspera = edificiosDe(estado, bando).filter((x) => x.mejoraEspera);
+  for (const x of enEspera) {
+    const plan = (x.mejoraEspera = false, planDeMejoraMuro(estado, x));
+    if (!plan) { x.avisadoMejora = false; continue; }
+    if (puedePagar(estado, bando, plan.coste)) { for (const [r, n] of Object.entries(plan.coste)) recursosDe(estado, bando)[r] -= n; x.mejora = { restante: plan.turnos, aNivel: plan.hasta }; x.avisadoMejora = false; }
+    else { x.mejoraEspera = true; if (!x.avisadoMejora) { x.avisadoMejora = true; lineas.push(`La mejora de la muralla espera recursos: ${faltaTexto(estado, bando, plan.coste) ?? 'faltan materiales'}.`); } }
   }
 
   // 3b. Fase 16: la mejora de muros y puertas en marcha: al acabar, el tramo sube de nivel (más vida y otro dibujo).
