@@ -208,10 +208,100 @@ const ANCLA_JAPON = { 'arroz-silvestre': 0.94, faisan: 0.94, 'faisan-pocos': 0.9
 for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_JAPON)) {
   DIBUJOS[`japon/${k}`] = { imagen: `arte-comic/japon/${k}.webp`, ancho, ancla: [0.5, ANCLA_JAPON[k] ?? 0.97], proporcion, provisional: false, civ: 'japon', pedido: `Japón: ${k}.` };
 }
+// Fase 29: dibujos de los nórdicos (arte-comic/nordicos/, preparados con tools/preparar-arte-nordicos.py). Mismas claves que Japón con el prefijo «nordicos/»; el ancho parte del de Japón y la proporción sale del recorte.
+const MEDIDAS_NORDICOS = {
+  'arqueros-1': [1.1, 0.8172],
+  'arqueros-2': [1.1, 0.8031],
+  'arqueros-3': [1.1, 0.7891],
+  'arqueros-4': [1.1, 0.85],
+  'atalaya-1': [0.55, 1.6798],
+  'atalaya-2': [0.55, 1.5094],
+  'atalaya-3': [0.5, 1.5802],
+  'atalaya-4': [0.62, 1.6623],
+  'avena-silvestre': [0.85, 1.0207],
+  'campo-1': [1.2, 0.7766],
+  'campo-2': [1.3, 0.7641],
+  'campo-3': [1.35, 0.8625],
+  'campo-4': [1.3, 0.9094],
+  'canteria-1': [1.1, 0.7828],
+  'canteria-2': [1.05, 0.8172],
+  'canteria-3': [1.1, 0.8594],
+  'canteria-4': [1.1, 0.85],
+  'casa-1': [1.1, 0.5547],
+  'casa-2': [0.95, 0.7516],
+  'casa-3': [1.0, 0.7453],
+  'casa-4': [1.05, 0.8891],
+  'corral-1': [1.1, 0.7469],
+  'corral-2': [1.1, 0.7859],
+  'corral-3': [1.1, 0.8609],
+  'corral-4': [1.1, 0.9344],
+  'defensa-1': [1.0, 0.4281],
+  'defensa-2': [1.0, 0.4734],
+  'defensa-3': [1.0, 0.5781],
+  'defensa-4': [1.0, 0.6234],
+  'esc-abedul': [0.9, 1.4004],
+  'esc-abeto': [0.9, 1.6],
+  'esc-bosque': [1.1, 1.0031],
+  'esc-brezo': [1.1, 0.6609],
+  'esc-dragon': [0.7, 1.4004],
+  'esc-pino': [1.1, 1.3531],
+  'esc-puente': [1.1, 0.5594],
+  'esc-rocas': [1.1, 0.7406],
+  'esc-runa': [0.8, 0.9062],
+  'esc-serbal': [0.9, 1.0111],
+  'esc-tumulo': [1.3, 0.4062],
+  'establo-2': [1.35, 0.8359],
+  'establo-3': [1.45, 0.7203],
+  'establo-4': [1.1, 0.85],
+  'ganso-pocos': [0.55, 1.1307],
+  'ganso': [0.95, 0.8281],
+  'granero-1': [0.8, 1.0458],
+  'granero-2': [0.95, 0.9531],
+  'granero-3': [1.1, 1.0256],
+  'granero-4': [1.1, 0.9328],
+  'guerreros-1': [1.2, 0.7281],
+  'guerreros-2': [1.2, 0.7703],
+  'guerreros-3': [1.25, 0.7719],
+  'guerreros-4': [1.5, 0.8688],
+  'lenera-1': [1.1, 0.7922],
+  'lenera-2': [1.05, 0.8203],
+  'lenera-3': [1.1, 0.8109],
+  'lenera-4': [1.1, 0.8641],
+  'maravilla-4': [1.3, 0.975],
+  'mercado-3': [1.05, 0.6094],
+  'mercado-4': [1.2, 0.7828],
+  'mina-2': [0.95, 0.8313],
+  'mina-3': [1.15, 0.8812],
+  'mina-4': [1.2, 0.8531],
+  'molino-2': [1.0, 1.0175],
+  'molino-3': [1.0, 0.9078],
+  'molino-4': [1.0, 0.8984],
+  'obra': [1.1, 0.7203],
+  'principal-1': [1.5, 0.8469],
+  'principal-2': [1.3, 0.6547],
+  'principal-3': [1.6, 0.8641],
+  'principal-4': [1.4, 0.9219],
+  'puerta-1': [1.0, 0.6469],
+  'puerta-2': [0.8, 0.6484],
+  'puerta-3': [1.0, 0.825],
+  'puerta-4': [0.9, 0.9406],
+  'templo-3': [0.95, 0.8562],
+  'templo-4': [1.0, 0.9688],
+  'tiro-2': [1.15, 0.7922],
+  'tiro-3': [1.1, 0.8],
+  'tiro-4': [1.1, 0.8484],
+  'yacimiento-hierro': [0.8, 0.7516]
+};
+const ANCLA_NORDICOS = { 'avena-silvestre': 0.94, ganso: 0.94, 'ganso-pocos': 0.94, 'yacimiento-hierro': 0.92 };
+for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_NORDICOS)) {
+  DIBUJOS[`nordicos/${k}`] = { imagen: `arte-comic/nordicos/${k}.webp`, ancho, ancla: [0.5, ANCLA_NORDICOS[k] ?? 0.97], proporcion, provisional: false, civ: 'nordicos', pedido: `Nórdicos: ${k}.` };
+}
 // Ruta de la figura de una unidad: las mexicas están en assets/figuras (precargadas); las japonesas, en arte-comic/japon/figuras (solo se piden si juega Japón).
-export const urlFiguraCiudad = (tipo, rango = 1) => (tipo.startsWith('japon-') ? `arte-comic/japon/figuras/${tipo}-${rango}.png` : urlFigura(tipo, rango));
+export const urlFiguraCiudad = (tipo, rango = 1) => (tipo.startsWith('japon-') ? `arte-comic/japon/figuras/${tipo}-${rango}.png` : tipo.startsWith('nordicos-') ? `arte-comic/nordicos/figuras/${tipo}-${rango}.png` : urlFigura(tipo, rango));
 // Qué dibujo japonés sustituye a uno mexicano de recurso del mapa (los que no están aquí —bosque, cantera, pesca, venados, cobre, oro— se comparten).
 export const ALIAS_JAPON = { 'maiz-silvestre': 'arroz-silvestre', guajolote: 'faisan', 'guajolote-pocos': 'faisan-pocos', yacimiento: 'yacimiento-hierro' };
+// Por civilización: qué dibujo suyo sustituye a uno mexicano de recurso (los nórdicos: avena silvestre, gansos y hierro de turbera; bosque, cantera, pesca, venados, cobre y oro se comparten).
+export const ALIAS_RECURSOS = { japon: ALIAS_JAPON, nordicos: { 'maiz-silvestre': 'avena-silvestre', guajolote: 'ganso', 'guajolote-pocos': 'ganso-pocos', yacimiento: 'yacimiento-hierro' } };
 // Escenas propias de Japón (bambú, cerezo, pino, arce…): ya recortadas, aún sin sitio en el mapa.
 export const ESCENARIO_JAPON = ['bambu', 'cerezo', 'pino', 'arce', 'bosque', 'linterna', 'rocas', 'lirios', 'arco', 'puente'];
 

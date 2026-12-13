@@ -274,7 +274,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   const icoImg = (src) => `<img class="ci-b-ico" alt="" src="${src}" draggable="false">`;
   const glifo = (g) => (ICONO_DE_SIGNO[g] ? `<img class="ci-b-ico" alt="" width="28" height="28" src="arte-comic/icono-${ICONO_DE_SIGNO[g]}.webp" draggable="false">` : `<span class="ci-b-glifo">${g}</span>`);
   const icoTropa = (t) => { const f = figuraDe(civDe(estado, J), t, 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo('●'); };
-  const carpetaIconos = () => CIVILIZACIONES[civDe(estado, J)].dibujos.carpeta; // los iconos de los avances de Japón están en su carpeta (mismos nombres)
+  const carpetaIconos = () => (CIVILIZACIONES[civDe(estado, J)].dibujos.iconos ?? CIVILIZACIONES[civDe(estado, J)].dibujos.carpeta); // (los nórdicos usan los mexicas: `iconos`)  los iconos de los avances de Japón están en su carpeta (mismos nombres)
   const icoEdificio = (tipo) => { for (const k of clavesConRespaldo({ tipo, edad: edadMinimaDe(estado, tipo), civ: civDe(estado, J) })) { const d = DIBUJOS[k]; if (d?.imagen) return icoImg(d.imagen); } return glifo('⌂'); };
   const escapar = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const motivoCorto = (m) => { const p = m.replace(/<[^>]*>/g, '').split(/[.:]/)[0].trim(); return p.length > 34 ? `${p.slice(0, 33)}…` : p; };
@@ -333,7 +333,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const notaSigilo = def.sigilo ? `<div class="ci-nota"><b>Oculto:</b> el enemigo no lo ve hasta tenerlo a ${SIGILO.radio} casillas. Si ataca, se deja ver un rato aunque se aleje.</div>` : ''; // fase 28
     const notas = `${notaSigilo}${def.papel ? `<div class="ci-nota"><b>${def.papel.rol}.</b> Fuerte contra: ${def.papel.fuerte}. Débil contra: ${def.papel.debil}.</div>` : ''}${mia && !esAldeano(u) ? `<div class="ci-nota">Toca una casilla roja para atacar, o una azul para moverte.</div>` : ''}${mia && esAldeano(u) && !u.movido ? `<div class="ci-nota">Toca una casilla azul para moverlo, o un recurso marcado para que lo recoja.</div>` : ''}`;
     return {
-      titulo: miembrosVivos() ? tituloDeGrupo({ ejercito: !!sel.ejercito, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) === 'japon' ? 'Campesina' : 'Obrera') : def.nombre,
+      titulo: miembrosVivos() ? tituloDeGrupo({ ejercito: !!sel.ejercito, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) !== 'mexica' ? 'Campesina' : 'Obrera') : def.nombre,
       sub: miembrosVivos() ? `${CIUDADES[u.bando].nombre} · toca o arrastra a una casilla para moverlos juntos` : `${CIUDADES[u.bando].nombre}`,
       texto: `<div class="ci-stats"><span>Vida <b>${u.pv}/${u.pvMax}</b></span><span>Fuerza <b>${st.fue}</b></span><span>Defensa <b>${st.def}</b></span><span>Mueve <b>${st.mov}</b></span>${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
       detalle: notas,
@@ -1048,9 +1048,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (estado.vivo && pausada) pista('Partida en pausa. Toca ▶ para seguir.', 4200);
   }
   let baseVista = -1; // con una segunda base, «Mi ciudad» salta de una a otra
-  const nombreCiv = (c) => `Ciudad ${c === 'japon' ? 'japonesa' : 'mexica'}`;
+  const nombreCiv = (c) => `Ciudad ${CIVILIZACIONES[c]?.gentilicio ?? 'mexica'}`;
   let conNiebla = true; // la niebla está encendida salvo que la dirección lleve &niebla=0
-  let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon y &rival=mexica|japon en la dirección
+  let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon|nordicos y &rival=mexica|japon|nordicos en la dirección
   function partidaNueva(semilla) { avisadoVista = ''; avisadoAtaque = ''; empezar(crearPartida({ bandoJugador: 'turquesa', semilla: semilla ?? ((Date.now() % 1000003) + 1), niebla: conNiebla, vivo: true, civ: civElegida, rival: rivalElegida })); }
 
   // Pantalla para elegir civilización (y, si se quiere, la del rival) antes de empezar. `perdera`: avisa de que la partida en marcha se pierde.

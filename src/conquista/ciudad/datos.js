@@ -73,7 +73,7 @@ export const PRODUCCION = {
   cobre: 14,        // fase 15: cobre (3.ª edad): yacimientos más ricos y más lejos de casa; suma al mismo contador de mineral
 };
 // Campo (milpa) terminado: comida fija por turno sin obrero, según la edad; la chinampa (campo pegado al agua en la 2.ª edad) suma un extra.
-// Datos por civilización (fase 16): lo que cambia de nombre o de cultivo de una a otra. Hoy solo la mexica; una civilización nueva añade su entrada y su nombre de molino sin tocar reglas.
+// Datos por civilización (fase 16): lo que cambia de nombre o de cultivo de una a otra. Empezó con la mexica (hoy también Japón y los nórdicos); una civilización nueva añade su entrada y su nombre de molino sin tocar reglas.
 export const CIVILIZACIONES = {
   mexica: {
     cultivo: 'maíz', campo: { clave: 'milpa', nombre: ['Milpa', 'Milpa con surcos', 'Chinampa', 'Chinampas'] },
@@ -85,7 +85,7 @@ export const CIVILIZACIONES = {
 // pinta cada unidad. Los nombres de la civilización mexica son los que ya traen EDIFICIOS, UNIDADES y MEJORAS (`traje.js` los guarda al arrancar y los repone con `vestir('mexica')`).
 // `nombres.edificios[tipo]` = { nombre: [era 1..4], etiqueta, cuenta?, cuentaVivo? }. `dibujos`: subcarpeta de arte-comic (los iconos de los avances van dentro) y claves de papel distintas.
 CIVILIZACIONES.japon = {
-  nombre: 'Japón', cultivo: 'arroz', dibujos: { carpeta: 'arte-comic/japon/', papel: { milpa: 'campo', empalizada: 'defensa', puesto: 'arqueros', dardos: 'tiro', cuadra: 'establo' } },
+  nombre: 'Japón', gentilicio: 'japonesa', cultivo: 'arroz', dibujos: { carpeta: 'arte-comic/japon/', papel: { milpa: 'campo', empalizada: 'defensa', puesto: 'arqueros', dardos: 'tiro', cuadra: 'establo' } },
   campo: { clave: 'milpa', nombre: ['Arrozal pequeño', 'Arrozal con diques', 'Arrozal inundado', 'Arrozal con noria'] },
   molino: { nombre: ['Molino de agua', 'Molino de agua para el arroz', 'Molino con rueda grande', 'Gran molino del señor'], etiqueta: 'Molino de agua' },
   nombres: {
@@ -137,6 +137,61 @@ CIVILIZACIONES.japon = {
   figuras: { aldeano: ['japon-campesino', 'japon-campesina'], guerrero: ['japon-lancero', 1], cazador: ['japon-arquero', 1], guerrero_obs: ['japon-lancero-hierro', 1], jaguar: ['japon-jinete', 1],
     lanzador: ['japon-arco-largo', 1], aguila: ['japon-monje-guerrero', 1], sacerdote: ['japon-monje-sanador', 1], cuachic: ['japon-samurai', 1], sacerdote_tlaloc: ['japon-artificiero', 1], jaguar_vet: ['japon-jinete', 2], ninja: ['japon-ninja', 1] },
   unidadesPropias: ['ninja'], // fase 28: tropas que solo esta civilización puede entrenar (cada una lleva `civ` en UNIDADES)
+};
+// Fase 29: los nórdicos, tercera civilización jugable (modelo: Japón). Mismo juego y mismos números con otro «traje»: identificadores internos iguales; aquí van los nombres, el cultivo (avena), el hierro y qué figura pinta cada unidad.
+// `unidadesPropias` vacío por ahora (sin unidad especial). Los dibujos están en arte-comic/nordicos/ y las figuras en arte-comic/nordicos/figuras/ (tools/preparar-arte-nordicos.py y preparar-figuras-nordicos.mjs).
+CIVILIZACIONES.nordicos = {
+  nombre: 'Nórdicos', gentilicio: 'nórdica', cultivo: 'avena', dibujos: { carpeta: 'arte-comic/nordicos/', iconos: 'arte-comic/', papel: { milpa: 'campo', empalizada: 'defensa', puesto: 'arqueros', dardos: 'tiro', cuadra: 'establo' } },
+  campo: { clave: 'milpa', nombre: ['Campo de mimbre', 'Campo de avena', 'Campo con muro de piedra', 'Gran campo con secadero'] },
+  molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino de agua'], etiqueta: 'Molino' },
+  nombres: {
+    edades: ['Edad de las Granjas', 'Edad de los Jarls', 'Edad de los Reyes del Mar', 'Edad de las Sagas'],
+    recursos: { mineral: 'hierro' },
+    armas: { cazador: 'Arco corto', lanzador: 'Hachas arrojadizas', guerrero_obs: 'Hacha de guerra', aguila: 'Hachas dobles', cuachic: 'Hacha larga', sacerdote_tlaloc: 'Piedra rúnica' },
+    reemplazos: [[/Edad de la Obsidiana/g, 'Edad de los Jarls'], [/Edad de los Señoríos/g, 'Edad de los Reyes del Mar'], [/Edad del Imperio/g, 'Edad de las Sagas'], [/guerreros de obsidiana/g, 'hacheros'], [/guerrero de obsidiana/g, 'hachero'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'hierro'],
+      [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'maestros de runas'], [/Sacerdote de Tláloc/g, 'Maestro de runas'], [/Rayo de Tláloc/g, 'Rayo de runas'], [/guerreros águila/g, 'berserkers'], [/Guerrero águila/g, 'Berserker'],
+      [/cazador con cerbatana/g, 'arquero'], [/cerbatana/g, 'arco'], [/Casa de dardos/g, 'Campo de tiro'], [/casas de dardos/g, 'campos de tiro'], [/lanzadores de dardos/g, 'lanzahachas'], [/lanzador de dardos/g, 'lanzahachas'],
+      [/lanzadores/g, 'lanzahachas'], [/lanzador/g, 'lanzahachas'], [/Lanzadores/g, 'Lanzahachas'], [/guajolotes/g, 'gansos'], [/maíz silvestre/g, 'avena silvestre'], [/milpas y chinampas \(maíz\)/g, 'campos (avena)'],
+      [/milpas y chinampas/g, 'campos'], [/chinampas/g, 'campos junto al agua'], [/chinampa/g, 'campo junto al agua'], [/Milpa/g, 'Campo'], [/milpas/g, 'campos'], [/milpa/g, 'campo'], [/maíz/g, 'avena'], [/Calpulli/g, 'Salón largo'],
+      [/Escuela de guerreros/g, 'Casa de armas'], [/guerreros/g, 'lanceros'], [/guerrero/g, 'lancero']],
+    vocab: { cultivo: 'avena', silvestre: 'Avena silvestre', ave: 'gansos', bandada: 'Bandada de gansos', yacimiento: 'hierro', campoAgua: 'campos junto al agua', tropaMejorada: 'Hachero' },
+    fuentes: { milpa: 'Campo', silvestre: 'Avena silvestre', yacimiento: 'Hierro de turbera' },
+    edificios: {
+      principal: { nombre: ['Casa de turba del jefe', 'Salón largo del clan', 'Salón del jarl', 'Gran salón del rey'] },
+      casa: { nombre: ['Choza de turba', 'Casa de paja', 'Casa de troncos', 'Casa de dragones tallados'] },
+      milpa: { nombre: ['Campo de mimbre', 'Campo de avena', 'Campo con muro de piedra', 'Gran campo con secadero'], etiqueta: 'Campo',
+        cuenta: 'Da avena cada turno sin obrero. En la 2.ª edad, pegado al agua, se encharca y rinde más.',
+        cuentaVivo: 'Solo da avena mientras un obrero lo trabaja (uno por campo): toca el obrero y después el campo, o arrástralo hasta él. Lo que cosecha lo lleva al almacén, al molino o al edificio principal. En la 2.ª edad, pegado al agua, se encharca y rinde más.' },
+      corral: { nombre: ['Corral de mimbre', 'Corral de madera', 'Corral con muro de piedra', 'Corral del jarl'], cuenta: 'Cría gansos: da poca comida cada turno sin obrero y nunca se agota.',
+        cuentaVivo: 'Los gansos crían solos: el corral va guardando comida hasta un tope y un obrero tiene que ir a recogerla (toca el obrero y después el corral). Se la lleva al almacén o al edificio principal.' },
+      guerreros: { nombre: ['Cercado de armas', 'Casa de armas', 'Sala de guerreros', 'Gran salón de armas'] },
+      puesto: { nombre: ['Cobertizo de arcos', 'Casa de arcos', 'Galería de arqueros', 'Gran galería del cuervo'], etiqueta: 'Puesto de arqueros' },
+      dardos: { nombre: ['Campo de dianas', 'Campo de dianas', 'Campo de tiro techado', 'Campo de tiro del jarl'], etiqueta: 'Campo de tiro' },
+      empalizada: { nombre: ['Empalizada de mimbre', 'Empalizada de estacas', 'Muro de tierra y tablas', 'Muro de piedra y tablas'] },
+      puerta: { nombre: ['Portón de mimbre', 'Portón de tablas', 'Puerta con torre', 'Gran puerta del jarl'] },
+      atalaya: { nombre: ['Atalaya de troncos', 'Torre de vigía', 'Torre de troncos y piedra', 'Torre del cuervo'], etiqueta: 'Torre de vigía' },
+      cuadra: { nombre: ['Cercado de caballos', 'Cercado de caballos', 'Establo de madera', 'Gran establo del jarl'], etiqueta: 'Establo' },
+      mina: { nombre: ['Mina', 'Horno de hierro', 'Mina de cobre', 'Mina de oro'], cuenta: 'Saca hierro (o cobre y oro más adelante) si hay un obrero pegado.' },
+      maravilla: { nombre: [null, null, null, 'Gran templo de Upsala'] },
+      mercado: { nombre: [null, null, 'Puestos con toldos', 'Casa de mercaderes'] },
+      templo: { nombre: [null, null, 'Círculo de piedras', 'Templo de dragones'], etiqueta: 'Templo' },
+      molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino de agua'], etiqueta: 'Molino',
+        cuenta: 'Aquí se entrega lo que cosechan los obreros de los campos (avena), y rinde más que en el almacén. No recibe caza, pesca ni la comida del corral. Ponlo junto a los campos.' },
+      granero: { nombre: ['Granero de turba', 'Granero elevado', 'Granero de troncos', 'Gran granero con secadero'], etiqueta: 'Almacén' },
+      lenera: { nombre: ['Cobertizo de troncos', 'Leñera de troncos', 'Taller de carpinteros', 'Astillero'], etiqueta: 'Leñera' },
+      canteria: { nombre: ['Cobertizo de bloques', 'Taller de piedra', 'Taller de canteros', 'Taller de piedras rúnicas'], etiqueta: 'Cantería' },
+    },
+    unidades: { aldeano: 'Campesino', guerrero: 'Lancero', cazador: 'Arquero', guerrero_obs: 'Hachero', jaguar: 'Jinete', lanzador: 'Lanzahachas', aguila: 'Berserker',
+      sacerdote: 'Vidente', cuachic: 'Guardia real', sacerdote_tlaloc: 'Maestro de runas', jaguar_vet: 'Jinete veterano', ninja: 'Explorador' },
+    mejoras: { cestos: 'Cestos de mimbre', hachas: 'Hachas de hierro', acequias: 'Zanjas de riego', cria: 'Cría selecta', escudos: 'Escudos de tilo', filo: 'Filo de hierro', emplumados: 'Flechas emplumadas',
+      lanzadardos: 'Hachas de lanzar equilibradas', muro: 'Empalizada reforzada', braseros: 'Fuegos de vigía', calzadas: 'Caminos de troncos', armadura: 'Cota de malla', hierbas: 'Hierbas de curación',
+      sierra1: 'Sierra de mano', sierra2: 'Sierra de hierro', cincel1: 'Cinceles de sílex', cincel2: 'Cinceles de hierro', picos1: 'Picos de cuerno', picos2: 'Picos de hierro', cestas1: 'Cestas de mimbre', cestas2: 'Redes y nasas', surcos: 'Surcos de avena', riego: 'Canales de turbera', muelas: 'Muelas de piedra',
+      trueque: 'Trueque justo', orden: 'Hermandad de guerreros', jinetes: 'Jinetes del jarl', tributo: 'Tributo', ofrenda: 'Ofrenda a los dioses', granmuralla: 'Gran muralla', flechas: 'Flechas de fuego' },
+  },
+  // Figuras (arte-comic/nordicos/figuras/nordicos-<nombre>-<rango>.png): [nombre, rango]. El campesino alterna hombre y mujer según el número de la unidad. Sin tiras de animación: figura fija con el saltito de siempre.
+  figuras: { aldeano: ['nordicos-campesino', 'nordicos-campesina'], guerrero: ['nordicos-lancero', 1], cazador: ['nordicos-arquero', 1], guerrero_obs: ['nordicos-hachero', 1], jaguar: ['nordicos-jinete', 1],
+    lanzador: ['nordicos-lanzahachas', 1], aguila: ['nordicos-berserker', 1], sacerdote: ['nordicos-vidente', 1], cuachic: ['nordicos-guardia', 2], sacerdote_tlaloc: ['nordicos-runas', 1], jaguar_vet: ['nordicos-jinete', 2] },
+  unidadesPropias: [], // sin unidad especial por ahora
 };
 export const CIVS = Object.keys(CIVILIZACIONES);
 // Palabras sueltas que salen en las frases de la pantalla y de la guía y que cambian de una civilización a otra (`vestir` las pone según la civilización del jugador). Empieza con las mexicas.
@@ -575,6 +630,13 @@ export const BENDICIONES = {
   susanoo:          B('japon', 3, 'B', 'Susanoo', 'Tus soldados andan más deprisa y pegan un 15 % más.', { velSoldados: 0.15, danoPct: 0.15 }),
   kannon:           B('japon', 4, 'A', 'Kannon', 'Tus unidades heridas se curan solas dentro de tu ciudad.', { curaCiudad: 1 }),
   raijin:           B('japon', 4, 'B', 'Raijin', 'De vez en cuando un trueno aturde unos segundos a los enemigos cercanos a tu edificio principal.', { trueno: 1 }),
+  // Fase 29: nórdicos. PROVISIONAL: Magel quiere efectos propios por civilización; de momento cada dios reutiliza el efecto ya existente que más se le parece.
+  freyr:            B('nordicos', 2, 'A', 'Freyr', 'Los campos dan un 25 % más de avena.', { comidaMilpaPct: 0.25 }),                                                  // cosecha → como Tláloc / Ceres / Inari
+  tyr:              B('nordicos', 2, 'B', 'Týr', 'Tus soldados se entrenan un 30 % más rápido.', { entrenarSoldados: 0.3 }),                                          // guerra → como Huitzilopochtli / Marte / Hachiman
+  odin:             B('nordicos', 3, 'A', 'Odín', 'Las mejoras y subir de edad cuestan un 25 % menos.', { descuento: 0.25 }),                                         // padre sabio → como Quetzalcóatl
+  heimdall:         B('nordicos', 3, 'B', 'Heimdall', 'Torres y muros cuestan un 25 % menos y las torres llegan una casilla más lejos.', { descuentoDefensas: 0.25, alcanceAtalaya: 1 }), // vigía → como Minerva
+  thor:             B('nordicos', 4, 'A', 'Thor', 'De vez en cuando un trueno aturde unos segundos a los enemigos cercanos a tu edificio principal.', { trueno: 1 }),      // trueno → como Raijin
+  hel:              B('nordicos', 4, 'B', 'Hel', 'Cada soldado que cae cerca de tu ciudad se levanta una vez con la mitad de vida.', { resurreccion: 1 }),             // inframundo → como Mictlantecuhtli
 };
 // Las dos bendiciones [A, B] (ids) de una cultura en una edad.
 export const bendicionesDe = (cultura, edad) => ['A', 'B'].map((l) => Object.keys(BENDICIONES).find((id) => BENDICIONES[id].cultura === cultura && BENDICIONES[id].edad === edad && BENDICIONES[id].lado === l)).filter(Boolean);

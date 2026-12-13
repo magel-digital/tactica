@@ -19,7 +19,7 @@ import { cargarImagen, urlFigura, medirFigura, CAJA_FIGURA } from '../arte.js';
 import {
   FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio,
 } from '../../conquista/ciudad/index.js';
-import { clavesConRespaldo, DIBUJOS, ALIAS_JAPON, urlFiguraCiudad } from './catalogo-dibujos.js';
+import { clavesConRespaldo, DIBUJOS, ALIAS_RECURSOS, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
 import { fotogramaDeUnidad, anchoDeFotograma, figuraAnimada, urlTiraAldeano, miradaDe, decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
@@ -1043,8 +1043,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   }
   // Dibujo de un recurso del mapa o de un adorno con la civilización del jugador (el arroz silvestre, el faisán…); si esa civilización no lo tiene, el mexicano.
   function dibujoCiv(clave, n) {
-    const alias = estado && civDe(estado, estado.bandoJugador) === 'japon' ? ALIAS_JAPON[clave] : null;
-    return (alias && dibujoDe(`japon/${alias}`, n)) || dibujoDe(clave, n);
+    const civ = estado ? civDe(estado, estado.bandoJugador) : 'mexica';
+    const alias = ALIAS_RECURSOS[civ]?.[clave];
+    return (alias && dibujoDe(`${civ}/${alias}`, n)) || dibujoDe(clave, n);
   }
   const esperar = (ms) => new Promise((ok) => setTimeout(ok, ms / vel));
 
