@@ -180,7 +180,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true } = {}) {
     const motObrero = R.motivoNoReclutar(estado, e, 'aldeano');
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺' }, info: 'Un obrero nuevo: recoge, construye y se convierte en soldado.' });
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'glifo', valor: '☺☺' }, info: 'Tres obreros seguidos, uno tras otro.' });
-    if (!pob.avance && pob.edad < EDADES_JUGABLES) {
+    if (!pob.avance && pob.edad < EDADES_JUGABLES && R.principal(estado, J)?.id === e.id) { // la segunda base no sube de edad: se sube desde la primera
       const AVANCE_EDAD = R.avanceDe(pob.edad);
       P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(AVANCE_EDAD.coste)} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
     }

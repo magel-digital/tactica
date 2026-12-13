@@ -68,10 +68,33 @@ export function distanciasDe(estado, u) {
 // ¿Llega el atacante al objetivo desde donde está? objetivo: { clase: 'unidad' | 'edificio', id }.
 export function enAlcance(estado, atacante, objetivo) {
   if (esAldeano(atacante) || UNIDADES[atacante.tipo].noPelea) return false;
-  const pb = partidaDeBatalla(estado, objetivo.clase === 'edificio' ? edificioPorId(estado, objetivo.id) : null);
-  const a = pb.unidades.find((x) => x.id === atacante.id);
-  const d = pb.unidades.find((x) => x.id === objetivo.id);
-  return !!a && !!d && alcanceValido(pb, a, d);
+  // Fase 20 (lag): antes se montaba la partida de batalla con TODAS las unidades para cada pareja (atacante, objetivo). El alcance solo mira el mapa y esas dos piezas.
+  const ua = unidadPorId(estado, atacante.id);
+  const a = ua ? aUnidadDeBatalla(estado, ua) : null;
+  const d = defensorDeBatalla(estado, objetivo);
+  return !!a && !!d && alcanceValido({ mapa: mapaDeBatalla(estado) }, a, d);
+}
+
+// El objetivo (unidad o edificio) con la forma de batalla; null si ya no existe.
+export function defensorDeBatalla(estado, objetivo) {
+  if (objetivo.clase === 'edificio') { const e = edificioPorId(estado, objetivo.id); return e ? aDefensorEdificio(estado, e) : null; }
+  const u = unidadPorId(estado, objetivo.id);
+  return u ? aUnidadDeBatalla(estado, u) : null;
+}
+
+// El mapa de la partida de batalla (las atalayas terminadas cuentan como colina). Se guarda mientras el mapa y las atalayas son los mismos.
+const mapasDeBatalla = new WeakMap(), listasAtalayas = new WeakMap();
+export function mapaDeBatalla(estado) {
+  let l = listasAtalayas.get(estado.edificios);
+  if (!l || l.n !== estado.edificios.length || l.cont !== estado.contador) { l = { n: estado.edificios.length, cont: estado.contador, todas: estado.edificios.filter((e) => esAtalaya(e)) }; listasAtalayas.set(estado.edificios, l); }
+  const atalayas = l.todas.filter((e) => e.terminado);
+  const clave = atalayas.map((e) => `${e.fila},${e.columna}`).join(';');
+  const c = mapasDeBatalla.get(estado.mapa);
+  if (c && c.clave === clave && estado.mapa.every((fila, i) => fila === c.filas[i])) return c.mapa; // las filas son textos: si alguna cambió, se rehace
+  const mapa = [...estado.mapa];
+  for (const e of atalayas) mapa[e.fila] = mapa[e.fila].slice(0, e.columna) + 'C' + mapa[e.fila].slice(e.columna + 1);
+  mapasDeBatalla.set(estado.mapa, { clave, mapa, filas: [...estado.mapa] });
+  return mapa;
 }
 
 // Los edificios del rival y las unidades rivales que el atacante VE son objetivo; una unidad escondida en el bosque, no (hasta que alguien se pegue a ella).

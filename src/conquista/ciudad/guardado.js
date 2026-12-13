@@ -11,10 +11,10 @@
 // Fase 7: versión 4 del guardado (niebla, lo explorado y los recuerdos del rival se comprueban) y clave nueva.
 
 import {
-  FILAS, COLUMNAS, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
+  LADOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES,
 } from './datos.js';
 import { vestir } from './traje.js';
-import { construirMapa } from './mapa.js';
+import { construirMapaVertical } from './mapa.js';
 
 export const FORMATO = 3;
 const entero = (n, min = 0, max = 1e6) => Number.isInteger(n) && n >= min && n <= max;
@@ -26,10 +26,10 @@ const MAX_TURNOS_AVANCE = Math.max(...AVANCES_EDAD.map((a) => a.turnos));
 
 // Fase 15: añade a una partida guardada que aún no los tiene los yacimientos de cobre (3.ª edad) y de oro (4.ª) del mapa (los que caen en una casilla libre de llano). No cambia nada más.
 function completarYacimientos(e) {
-  if (!Array.isArray(e.nodos) || !Array.isArray(e.mapa) || !Array.isArray(e.edificios)) return;
+  if (!Array.isArray(e.nodos) || !Array.isArray(e.mapa) || !Array.isArray(e.edificios) || e.mapa.length !== MAPA_VERTICAL.filas) return; // solo las partidas verticales de antes pueden faltarles el cobre y el oro
   for (const fuente of ['cobre', 'oro']) {
     if (e.nodos.some((n) => n && n.fuente === fuente)) continue;
-    for (const n of construirMapa().nodos.filter((x) => x.fuente === fuente)) {
+    for (const n of construirMapaVertical().nodos.filter((x) => x.fuente === fuente)) {
       if (e.mapa[n.fila]?.[n.columna] !== '.' || e.nodos.some((x) => x && x.fila === n.fila && x.columna === n.columna && x.cantidad > 0) || e.edificios.some((b) => b && b.fila === n.fila && b.columna === n.columna)) continue;
       e.nodos.push({ ...n });
     }
@@ -47,7 +47,9 @@ export function motivoInvalido(e) {
   if (!entero(e.turno, 1, 100000)) return 'número de turno imposible';
   if (e.ganador !== null && !BANDOS.includes(e.ganador)) return 'ganador no válido';
   if (e.maravilla !== undefined && e.maravilla !== null && !(BANDOS.includes(e.maravilla.bando) && typeof e.maravilla.id === 'string' && typeof e.maravilla.terminado === 'boolean' && numero(e.maravilla.restante, 0, MARAVILLA.turnos))) return 'maravilla imposible'; // fase 15
-  if (!Array.isArray(e.mapa) || e.mapa.length !== FILAS) return 'el mapa era de otro tamaño: el nuevo es más grande';
+  // Fase 19: valen el mapa cuadrado nuevo y el vertical de antes (las partidas viejas se cargan con su mapa tal cual).
+  if (!Array.isArray(e.mapa) || !((Object.values(LADOS).includes(e.mapa.length) && e.mapa[0]?.length === e.mapa.length) || (e.mapa.length === MAPA_VERTICAL.filas && e.mapa[0]?.length === MAPA_VERTICAL.columnas))) return 'el mapa era de otro tamaño';
+  const FILAS = e.mapa.length, COLUMNAS = e.mapa[0].length;
   for (const fila of e.mapa) {
     if (typeof fila !== 'string' || fila.length !== COLUMNAS || [...fila].some((ch) => !TERRENOS.has(ch))) return 'mapa con casillas imposibles';
   }
@@ -69,8 +71,8 @@ export function motivoInvalido(e) {
     if (j.reunion !== null && !(j.reunion && entero(j.reunion.fila, 0, FILAS - 1) && entero(j.reunion.columna, 0, COLUMNAS - 1) && typeof j.reunion.fijada === 'boolean')) return 'punto de reunión imposible';
   }
   if (e.vivo !== undefined && !(e.vivo && entero(e.vivo.pulso, 0, 1e7) && (e.vivo.primeroDe === null || BANDOS.includes(e.vivo.primeroDe)))) return 'reloj de tiempo real imposible';
-  if (e.sitios === undefined) e.sitios = construirMapa().sitios;
-  if (!Array.isArray(e.sitios) || e.sitios.length > 10 || e.sitios.some((x) => !x || !SITIOS[x.tipo] || typeof x.id !== 'string' || !entero(x.fila, 0, FILAS - 1) || !entero(x.columna, 0, COLUMNAS - 1) || (x.dueno !== null && !BANDOS.includes(x.dueno)))) return 'sitios imposibles';
+  if (e.sitios === undefined) e.sitios = construirMapaVertical().sitios;
+  if (!Array.isArray(e.sitios) || e.sitios.length > 16 || e.sitios.some((x) => !x || !SITIOS[x.tipo] || typeof x.id !== 'string' || !entero(x.fila, 0, FILAS - 1) || !entero(x.columna, 0, COLUMNAS - 1) || (x.dueno !== null && !BANDOS.includes(x.dueno)))) return 'sitios imposibles';
   if (!Array.isArray(e.nodos)) return 'reservas imposibles';
   completarYacimientos(e); // fase 15: las partidas de antes de la 3.ª y la 4.ª edad no tienen yacimientos de cobre ni de oro: se les ponen
   if (e.nodos.length > 500) return 'reservas imposibles';
@@ -173,6 +175,7 @@ export function crearGuardado(almacen, { clave = CLAVE_GUARDADO, alAvisar = () =
     if (!datos || datos.formato !== FORMATO) return descartar('es de otra versión');
     const motivo = motivoInvalido(datos.estado);
     if (motivo) return descartar(motivo);
+    fijarMapa(datos.estado.mapa.length, datos.estado.mapa[0].length); // fase 19: las medidas del mapa de esa partida
     vestir(datos.estado.civs[datos.estado.bandoJugador]); // los nombres que se ven son los de la civilización del jugador
     return datos.estado;
   }

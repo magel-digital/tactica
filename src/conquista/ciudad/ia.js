@@ -11,11 +11,12 @@
 // Fase 15: la máquina sube a la 3.ª edad cuando puede (con al menos 4 soldados), mete algún guerrero águila entre la tropa de cuerpo y compra calzadas, armadura de algodón y flechas de fuego.
 // Fase 13: la máquina entrena tropa antes que obras en la 2.ª edad, manda a su obrero más cercano a la casa si andan lejos y usa el corral de fieras.
 
-import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO } from './datos.js';
+import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO, alCambiarMapa } from './datos.js';
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   unidadesDe, edificiosDe, principal, otroBando, rivalConocido, edificiosRivalesConocidos, esAldeano, esSoldado, esAtalaya, distancia, alcanzables, unidadEn, edificioEn, vecinos4,
   movDe, recursosDe, puedePagar, poblacion, topePoblacion, techoPoblacion, edadDe, avanceDe, edificioPorId, azar, armaDe, statsDe, statsEfectivos, terrenoEn, rivalesVisibles, esOrilla, casillaExplorada, sitiosDe,
+  TablaCostes
 } from './estado.js';
 import { aplicar, sitiosDeObra, motivoNoConstruir, motivoNoAvanzar, motivoNoInvestigar, objetivosDe, obrasParaAyudar } from './acciones.js';
 import { preverAtaque } from './combate.js';
@@ -64,16 +65,20 @@ function costeEntrarRapido(estado, u, f, c, e) {
   }
   return MOVIMIENTO.pie[terrenoEn(estado, f, c)];
 }
-const CLAVES_R = Array.from({ length: FILAS * COLUMNAS }, (_, i) => `${Math.floor(i / COLUMNAS)},${i % COLUMNAS}`);
-const VECINOS_R = Array.from({ length: FILAS * COLUMNAS }, (_, i) => {
-  const f = Math.floor(i / COLUMNAS), c = i % COLUMNAS, l = [];
-  if (f > 0) l.push(i - COLUMNAS);
-  if (f < FILAS - 1) l.push(i + COLUMNAS);
-  if (c > 0) l.push(i - 1);
-  if (c < COLUMNAS - 1) l.push(i + 1);
-  return l;
-});
-function alcanzablesRapido(estado, u, tope = movDe(estado, u)) {
+let CLAVES_R, VECINOS_R;
+function armarTablasR() { // se rehacen si cambia el tamaño del mapa (partida cuadrada nueva o partida vertical antigua)
+  CLAVES_R = Array.from({ length: FILAS * COLUMNAS }, (_, i) => `${Math.floor(i / COLUMNAS)},${i % COLUMNAS}`);
+  VECINOS_R = Array.from({ length: FILAS * COLUMNAS }, (_, i) => {
+    const f = Math.floor(i / COLUMNAS), c = i % COLUMNAS, l = [];
+    if (f > 0) l.push(i - COLUMNAS);
+    if (f < FILAS - 1) l.push(i + COLUMNAS);
+    if (c > 0) l.push(i - 1);
+    if (c < COLUMNAS - 1) l.push(i + 1);
+    return l;
+  });
+}
+armarTablasR(); alCambiarMapa(armarTablasR);
+function alcanzablesRapido(estado, u, tope = movDe(estado, u), parar = null) { // `parar`: ver alcanzables (estado.js): se corta cuando la meta más barata ya es definitiva
   const N = FILAS * COLUMNAS;
   const uni = new Map();
   for (const x of estado.unidades) { const k = x.fila * COLUMNAS + x.columna; if (!uni.has(k)) uni.set(k, x); }
@@ -84,6 +89,8 @@ function alcanzablesRapido(estado, u, tope = movDe(estado, u)) {
   const orden = [inicio];
   cs[inicio] = 0;
   const cubos = [[inicio]];
+  const idxParar = parar ? parar.map(([f, c]) => (f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? f * COLUMNAS + c : -1)).filter((j) => j >= 0) : null;
+  const sirveDeMeta = (j) => j === inicio || (!uni.has(j) && !(edi.has(j) && !esAtalaya(edi.get(j))));
   for (let g = 0; g < cubos.length && g <= tope; g += 1) {
     for (const i of cubos[g] ?? []) {
       if (g > cs[i]) continue;
@@ -98,22 +105,22 @@ function alcanzablesRapido(estado, u, tope = movDe(estado, u)) {
         if (cs[j] < 0 || total < cs[j]) { if (cs[j] < 0) orden.push(j); cs[j] = total; pr[j] = i; (cubos[total] ??= []).push(j); }
       }
     }
+    if (idxParar && idxParar.some((j) => cs[j] >= 0 && cs[j] <= g + 1 && sirveDeMeta(j))) break;
   }
-  const coste = new Map(), previo = new Map();
+  const inc = new Uint8Array(N); // fase 20: tablas de lectura sobre los vectores en vez de dos Map de texto (ver TablaCostes en estado.js)
   for (const j of orden) {
-    if (pr[j] >= 0) previo.set(CLAVES_R[j], CLAVES_R[pr[j]]); // el camino de vuelta incluye las casillas de aliados por las que se pasa
     if (j !== inicio) {
       if (uni.has(j)) continue;
       const e = edi.get(j);
       if (e && !esAtalaya(e)) continue;
     }
-    coste.set(CLAVES_R[j], cs[j]);
+    inc[j] = 1;
   }
-  return { coste, previo };
+  return { coste: new TablaCostes(cs, inc, orden, false, CLAVES_R), previo: new TablaCostes(pr, null, orden, true, CLAVES_R) };
 }
 
 
-const campo = (estado, u) => alcanzablesRapido(estado, u, 60); // costes hasta cualquier casilla (sin tope práctico) y el camino de vuelta
+const campo = (estado, u, parar = null) => alcanzablesRapido(estado, u, 60, parar); // costes hasta cualquier casilla (sin tope práctico) y el camino de vuelta
 
 // Casillas pisables, sin unidad ni edificio, junto a una casilla (incluida ella misma si se pide).
 const pisable = (estado, f, c) => ['.', 'B'].includes(terrenoEn(estado, f, c)) && !edificioEn(estado, f, c);
@@ -125,7 +132,7 @@ function libresJunto(estado, [f, c], conEsa = false) {
 
 // Mejor casilla a la que llegar este turno para acercarse a un conjunto de casillas meta: devuelve [f, c] o null si no hay avance.
 function pasoHacia(estado, u, metas) {
-  const { coste, previo } = campo(estado, u);
+  const { coste, previo } = campo(estado, u, metas);
   let mejor = null;
   for (const [f, c] of metas) {
     const k = `${f},${c}`;

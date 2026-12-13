@@ -17,7 +17,7 @@ import {
   motivoNoConstruir, planearMuro, motivoNoAvanzar, motivoNoEntrenar, motivoNoHayObrero, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, motivoNoReclutar, recursoQueRecoge, ingresosPorTurno, costeTexto,
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
-  civDe, figuraDe, vestir, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
+  civDe, figuraDe, vestir, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   MEJORAS, SITIOS, VOCAB, EDADES,
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
@@ -39,7 +39,7 @@ const ICONO_DE_SIGNO = { '⚒': 'construir', '⚔': 'atacar', '■': 'parar', '�
 
 const ayuda = () => `
 <p><b>Empiezas con</b> el edificio principal, tres obreros y muy poco. Manda a uno al bosque y a otro a por comida; con madera, construye un Campo, manda un obrero a trabajarlo y la comida empezará a entrar.</p>
-<p><b>Qué hay que hacer.</b> No hay turno límite: haz crecer tu ciudad y gana derribando el edificio principal rival. Si lo ves perdido, puedes rendirte desde «☰».</p>
+<p><b>Qué hay que hacer.</b> No hay turno límite: haz crecer tu ciudad y gana derribando todos los edificios principales rival (el mapa es cuadrado y el rival puede estar en cualquier lado: explora; desde la 2.ª edad puedes levantar una segunda base lejos de la primera). Si lo ves perdido, puedes rendirte desde «☰».</p>
 <p><b>Soldados.</b> El edificio principal solo crea obreros. Para tener tropa, toca una casa de entrenamiento, elige la unidad y toca el obrero que entrará: sale convertido tras unos turnos y mientras tanto no trabaja. Cada soldado es un obrero menos recogiendo.</p>
 <p><b>Defensa.</b> Las empalizadas cierran el paso a todos, también a los tuyos: para salir pon una Puerta (tu gente pasa por ella; el rival tiene que derribarla). La torre y la puerta se pueden poner sobre un tramo tuyo ya hecho. Las atalayas disparan solas al enemigo que tengan a tiro.</p>
 <p><b>Recursos.</b> La <b>comida</b> viene de la caza (la que más da, pero se acaba y se disputa), la recolección de ${VOCAB.cultivo}, la pesca, los Campos y los Corrales; toca el contador para ver de dónde viene cada turno. La <b>madera</b> sale de los bosques, la <b>piedra</b> de las canteras y el <b>${NOMBRE_RECURSO.mineral}</b> de las Minas, que se construyen sobre un yacimiento.</p>
@@ -280,7 +280,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   const grupo2 = (t) => `<div class="ci-grupo">${t}</div>`;
   const turnosTxt = (n) => `${n} turno${n === 1 ? '' : 's'}`;
   // Los edificios que construye un obrero, agrupados, todos a la vista (sin submenús).
-  const GRUPOS_OBRA = [['Casa y mina', ['casa', 'mina', 'mercado', 'templo']], ['Comida', ['milpa', 'corral', 'molino']], ['Recogida', ['granero', 'lenera', 'canteria']], ['Guerra', ['guerreros', 'puesto', 'dardos', 'cuadra']], ['Defensa', ['empalizada', 'puerta', 'atalaya']], ['Maravilla', ['maravilla']]];
+  const GRUPOS_OBRA = [['Casa y mina', ['casa', 'mina', 'mercado', 'templo', 'principal']], ['Comida', ['milpa', 'corral', 'molino']], ['Recogida', ['granero', 'lenera', 'canteria']], ['Guerra', ['guerreros', 'puesto', 'dardos', 'cuadra']], ['Defensa', ['empalizada', 'puerta', 'atalaya']], ['Maravilla', ['maravilla']]];
 
   // Lo que lleva encima un obrero y adónde lo llevará («Lleva 7 de madera → Leñera»). `yendo`: ya va de camino.
   function textoCarga(u, yendo = false) {
@@ -984,7 +984,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // Empezar, continuar, salir
   // ---------------------------------------------------------------
   function empezar(nuevoEstado, { pausada = false } = {}) {
-    estado = nuevoEstado; J = estado.bandoJugador; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
+    estado = nuevoEstado; J = estado.bandoJugador; baseVista = -1; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
     reloj.vel = estado.vivo && !pausada ? 'normal' : 'pausa'; reloj.acum = 0; reloj.bloqueado = false; reloj.pausaAuto = false; reloj.ultimo = performance.now(); q('.ci-alerta').hidden = true;
     if (estado.vivo) vista.fijarPulso(msDePulso('normal'));
     cerrarModal(); q('.ci-celebra').hidden = true; q('.ci-rival').hidden = true; ocultarAviso();
@@ -996,6 +996,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (!estado.vivo && estado.bandoActivo !== J) turnoMaquina();
     if (estado.vivo && pausada) pista('Partida en pausa. Toca ▶ para seguir.', 4200);
   }
+  let baseVista = -1; // con una segunda base, «Mi ciudad» salta de una a otra
   const nombreCiv = (c) => `Ciudad ${c === 'japon' ? 'japonesa' : 'mexica'}`;
   let conNiebla = true; // la niebla está encendida salvo que la dirección lleve &niebla=0
   let civElegida = 'mexica', rivalElegida = null; // fase 18: &civ=japon y &rival=mexica|japon en la dirección
@@ -1190,7 +1191,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'menu': abrirMenu(); break;
       case 'poblacion': alternarPobMenu(); break;
       case 'plegar': if (modo) { modo = null; hojaPlegada = false; } else hojaPlegada = !hojaPlegada; refrescar(); medirMargenes(); break;
-      case 'mi-ciudad': { const p = principal(estado, J); if (p) vista.centrarEn(p.fila, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); break; } // la cámara vuelve a tu edificio principal
+      case 'mi-ciudad': { const ps = principales(estado, J); baseVista = (baseVista + 1) % Math.max(1, ps.length); const p = ps[baseVista] ?? principal(estado, J); if (p) vista.centrarEn(p.fila, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); break; } // la cámara vuelve a tu edificio principal
       case 'siguiente-libre': { // salta a la siguiente unidad sin tarea
         const p = pendientesDe(estado, J), lista = [...p.aldeanosLibres, ...p.tropa];
         if (!lista.length) break;

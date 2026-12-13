@@ -11,10 +11,10 @@
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   FILAS, COLUMNAS, BANDOS, VISION, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
-  AVANCES_EDAD, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES,
+  AVANCES_EDAD, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
-import { construirMapa } from './mapa.js';
+import { construirMapa, construirMapaVertical } from './mapa.js';
 
 // ---------------------------------------------------------------
 // Números con semilla (para que la máquina varíe de una partida a otra y se pueda repetir una partida)
@@ -60,16 +60,18 @@ export function nuevoEdificio(estado, tipo, bando, [fila, columna], { terminado 
 
 // Crea la partida. bandoJugador: 'turquesa' (por defecto) o 'granate'; el otro lo lleva la máquina. Empieza el jugador.
 // civ: civilización del jugador ('mexica' por defecto o 'japon'); rival: la de la máquina (por defecto, la misma que la del jugador).
-export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null } = {}) {
+export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = true, vivo = false, civ = 'mexica', rival = null, forma = 'cuadrado' } = {}) {
   if (!CIVILIZACIONES[civ] || (rival && !CIVILIZACIONES[rival])) throw new Error(`Civilización no válida: "${!CIVILIZACIONES[civ] ? civ : rival}".`);
   if (!BANDOS.includes(bandoJugador)) throw new Error(`Bando no válido: "${bandoJugador}". Debe ser "turquesa" o "granate".`);
-  const { mapa, nodos, inicio, sitios } = construirMapa();
+  const semillaMapa = (Number(semilla) >>> 0) || 1;
+  const { mapa, nodos, inicio, sitios, distMinBases } = forma === 'vertical' ? { ...construirMapaVertical(), distMinBases: null } : construirMapa(semillaMapa); // fase 19: el mapa es cuadrado y depende de la semilla; `forma: 'vertical'` da el de antes
+  fijarMapa(mapa.length, mapa[0].length);
   const estado = {
     version: 4, modo: 'ciudad', niebla: !!niebla, primeraVista: Object.fromEntries(BANDOS.map((b) => [b, null])),
      civs: { [bandoJugador]: civ, [otroBando(bandoJugador)]: rival ?? civ },
     bandoJugador, bandoMaquina: otroBando(bandoJugador), bandoActivo: bandoJugador, primero: bandoJugador,
     turno: 1, ganador: null, motivoFin: null,
-    mapa, nodos, sitios,
+    mapa, nodos, sitios, ...(distMinBases ? { distMinBases } : {}),
     jugadores: Object.fromEntries(BANDOS.map((b) => [b, { recursos: { ...RECURSOS_INICIALES }, edad: 1, avance: null, cosechado: { comida: 0, madera: 0, piedra: 0, mineral: 0 }, reunion: null, mejoras: [], explorado: Array.from({ length: FILAS }, () => new Array(COLUMNAS).fill(0)), recuerdos: [], vistos: [], avisos: [] }])),
     unidades: [], edificios: [], contador: 1,
     semilla: (Number(semilla) >>> 0) || 1,
@@ -140,11 +142,41 @@ export const vecinos4 = (f, c) => [[f - 1, c], [f + 1, c], [f, c - 1], [f, c + 1
 export const unidadPorId = (estado, id) => estado.unidades.find((u) => u.id === id) ?? null;
 export const edificioPorId = (estado, id) => estado.edificios.find((e) => e.id === id) ?? null;
 export const unidadEn = (estado, f, c) => estado.unidades.find((u) => u.fila === f && u.columna === c) ?? null;
-export const edificioEn = (estado, f, c) => estado.edificios.find((e) => e.fila === f && e.columna === c) ?? null;
-export const nodoEn = (estado, f, c) => estado.nodos.find((n) => n.fila === f && n.columna === c && n.cantidad > 0) ?? null;
+// Fase 20 (lag): tabla casilla → edificio (el primero de la lista, como la búsqueda de siempre). Se rehace si cambia la lista, su tamaño o el contador de edificios nuevos.
+const tablaEdificios = new WeakMap();
+export const edificioEn = (estado, f, c) => {
+  const lista = estado.edificios;
+  let t = tablaEdificios.get(lista);
+  if (!t || t.n !== lista.length || t.cont !== estado.contador || t.col !== COLUMNAS) {
+    t = { n: lista.length, cont: estado.contador, col: COLUMNAS, m: new Map() };
+    for (const x of lista) { const k = x.fila * COLUMNAS + x.columna; if (!t.m.has(k)) t.m.set(k, x); }
+    tablaEdificios.set(lista, t);
+  }
+  if (!Number.isInteger(f) || !Number.isInteger(c) || c < 0 || c >= COLUMNAS) return null;
+  const e = t.m.get(f * COLUMNAS + c);
+  return e && e.fila === f && e.columna === c ? e : null;
+};
+// Fase 20 (lag): los recursos no cambian de sitio, así que se guarda una tabla casilla → recursos (se rehace si cambia la lista o su tamaño). Misma respuesta que la búsqueda de siempre.
+const tablaNodos = new WeakMap();
+export const nodoEn = (estado, f, c) => {
+  const lista = estado.nodos;
+  let t = tablaNodos.get(lista);
+  if (!t || t.n !== lista.length || t.col !== COLUMNAS) {
+    t = { n: lista.length, col: COLUMNAS, m: new Map() };
+    for (const x of lista) { const k = x.fila * COLUMNAS + x.columna; const l = t.m.get(k); if (l) l.push(x); else t.m.set(k, [x]); }
+    tablaNodos.set(lista, t);
+  }
+  const l = t.m.get(f * COLUMNAS + c);
+  if (!l || !Number.isInteger(f) || !Number.isInteger(c) || c < 0 || c >= COLUMNAS) return null;
+  for (const x of l) if (x.cantidad > 0 && x.fila === f && x.columna === c) return x;
+  return null;
+};
 export const unidadesDe = (estado, bando) => estado.unidades.filter((u) => u.bando === bando);
 export const edificiosDe = (estado, bando, tipo) => estado.edificios.filter((e) => e.bando === bando && (!tipo || e.tipo === tipo));
 export const principal = (estado, bando) => estado.edificios.find((e) => e.bando === bando && e.tipo === 'principal') ?? null;
+// Fase 19: un bando puede tener una segunda base (otro principal). `principales` da todos (el primero es el de siempre); `principalMasCercano` el más cercano a una casilla.
+export const principales = (estado, bando) => estado.edificios.filter((e) => e.bando === bando && e.tipo === 'principal');
+export const principalMasCercano = (estado, bando, f, c) => principales(estado, bando).sort((a, b) => (Math.abs(a.fila - f) + Math.abs(a.columna - c)) - (Math.abs(b.fila - f) + Math.abs(b.columna - c)))[0] ?? null;
 export const esAtalaya = (e) => !!e && e.tipo === 'atalaya';
 export const edadDe = (estado, bando) => estado.jugadores[bando].edad;
 export const recursosDe = (estado, bando) => estado.jugadores[bando].recursos;
@@ -184,7 +216,7 @@ export const techoPoblacion = (estado, bando) => POBLACION.techo[indiceEdad(esta
 export function desglosePoblacion(estado, bando) {
   const i = indiceEdad(estado, bando);
   const casas = estado.edificios.filter((e) => e.bando === bando && e.tipo === 'casa' && e.terminado).length;
-  const dePrincipal = POBLACION.principal[i], deCasas = casas * POBLACION.casa[i], techo = POBLACION.techo[i];
+  const dePrincipal = POBLACION.principal[i] + Math.max(0, principales(estado, bando).filter((e) => e.terminado).length - 1) * SEGUNDA_BASE.poblacion, deCasas = casas * POBLACION.casa[i], techo = POBLACION.techo[i];
   const unidades = unidadesDe(estado, bando);
   const actual = poblacion(estado, bando);
   return { actual, maxima: Math.min(techo, dePrincipal + deCasas), techo, obreros: unidades.filter(esAldeano).length, soldados: unidades.filter(esSoldado).length, enEntrenamiento: actual - unidades.length, dePrincipal, deCasas, casas };
@@ -194,15 +226,15 @@ export function desglosePoblacion(estado, bando) {
 // Reglas por edad (fase 14)
 // ---------------------------------------------------------------
 // Edad desde la que se puede construir ese edificio: en tiempo real, la torre se levanta desde la 1.ª edad (`edadVivo`); en el modo por turnos, la de siempre.
-export const edadMinimaDe = (estado, tipo) => (estado?.vivo && EDIFICIOS[tipo].edadVivo ? EDIFICIOS[tipo].edadVivo : EDIFICIOS[tipo].edad);
+export const edadMinimaDe = (estado, tipo) => tipo === 'principal' ? SEGUNDA_BASE.edad : (estado?.vivo && EDIFICIOS[tipo].edadVivo ? EDIFICIOS[tipo].edadVivo : EDIFICIOS[tipo].edad);
 // Coste y trabajo de ese edificio para ese bando (según su edad, si el edificio los tiene por edad; si no, los de siempre).
 export function costeDeEdificio(estado, bando, tipo, sobreMuro = false) {
-  const base = EDIFICIOS[tipo].costePorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].costePorEdad.length) - 1] ?? EDIFICIOS[tipo].coste;
+  const base = tipo === 'principal' ? SEGUNDA_BASE.coste : EDIFICIOS[tipo].costePorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].costePorEdad.length) - 1] ?? EDIFICIOS[tipo].coste;
   if (!(sobreMuro && tipo === 'atalaya')) return base;
   return Object.fromEntries(Object.entries(base).map(([r, n]) => [r, Math.max(1, Math.round(n * TORRE_SOBRE_MURO.coste))])); // fase 16: la torre sobre un tramo ya tiene cimiento
 }
 export function trabajoDeEdificio(estado, bando, tipo, sobreMuro = false) {
-  const base = EDIFICIOS[tipo].trabajoPorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].trabajoPorEdad.length) - 1] ?? EDIFICIOS[tipo].trabajo;
+  const base = tipo === 'principal' ? SEGUNDA_BASE.trabajo : EDIFICIOS[tipo].trabajoPorEdad?.[Math.min(edadDe(estado, bando), EDIFICIOS[tipo].trabajoPorEdad.length) - 1] ?? EDIFICIOS[tipo].trabajo;
   return sobreMuro && tipo === 'atalaya' ? Math.max(1, Math.round(base * TORRE_SOBRE_MURO.trabajo * 10) / 10) : base;
 }
 // Nivel de un muro o una puerta (1 a 4): el que tiene guardado; los demás edificios van con la edad de su dueño.
@@ -277,10 +309,28 @@ export function edificiosRivalesConocidos(estado, bando) {
 // El edificio principal rival tal como lo conoce `bando`; si aún no lo ha visto, el sitio donde estaría por simetría del mapa
 // (la máquina sabe que el rival está al otro lado, no lo que tiene) con { supuesto: true }.
 export function rivalConocido(estado, bando) {
-  const real = edificiosRivalesConocidos(estado, bando).find((e) => e.tipo === 'principal');
-  if (real) return real;
   const mio = estado.edificios.find((e) => e.bando === bando && e.tipo === 'principal');
-  return mio ? { id: null, tipo: 'principal', bando: otroBando(bando), fila: FILAS - 1 - mio.fila, columna: mio.columna, pv: 1, pvMax: 1, supuesto: true } : null;
+  // Fase 19: el rival puede tener dos principales: la máquina va a por el que conoce más cercano al suyo.
+  const reales = edificiosRivalesConocidos(estado, bando).filter((e) => e.tipo === 'principal');
+  if (reales.length) return mio ? reales.sort((a, b) => (Math.abs(a.fila - mio.fila) + Math.abs(a.columna - mio.columna)) - (Math.abs(b.fila - mio.fila) + Math.abs(b.columna - mio.columna)))[0] : reales[0];
+  if (!mio) return null;
+  if (estado.distMinBases) { // fase 19 (mapa cuadrado): no se sabe dónde está el rival; solo que queda a `distMinBases` casillas o más de la base propia. Se explora lo más cercano que sigue en la niebla a esa distancia.
+    const j = estado.jugadores[bando];
+    let mejor = null, d = Infinity;
+    for (let f = 2; f < FILAS; f += 3) for (let c = 2; c < COLUMNAS; c += 3) {
+      if ((estado.niebla && j.explorado[f]?.[c]) || estado.mapa[f][c] === 'A' || estado.mapa[f][c] === 'R') continue;
+      const x = Math.abs(f - mio.fila) + Math.abs(c - mio.columna);
+      if (x >= estado.distMinBases && x < d) { d = x; mejor = [f, c]; }
+    }
+    if (!mejor) for (let f = 2; f < FILAS; f += 3) for (let c = 2; c < COLUMNAS; c += 3) { // todo lo lejano está visto: queda una segunda base levantada después; lo más cercano sin explorar
+      if ((estado.niebla && j.explorado[f]?.[c]) || estado.mapa[f][c] === 'A' || estado.mapa[f][c] === 'R') continue;
+      const x = Math.abs(f - mio.fila) + Math.abs(c - mio.columna);
+      if (x < d) { d = x; mejor = [f, c]; }
+    }
+    mejor ??= [Math.floor(FILAS / 2), Math.floor(COLUMNAS / 2)];
+    return { id: null, tipo: 'principal', bando: otroBando(bando), fila: mejor[0], columna: mejor[1], pv: 1, pvMax: 1, supuesto: true };
+  }
+  return { id: null, tipo: 'principal', bando: otroBando(bando), fila: FILAS - 1 - mio.fila, columna: mio.columna, pv: 1, pvMax: 1, supuesto: true };
 }
 
 // Pone al día lo explorado y lo recordado de `bando`, y apunta lo nuevo que ve del rival (avisos para la pantalla y turno de la primera vista).
@@ -333,16 +383,20 @@ function costeDeEntrar(estado, u, f, c, e) {
   }
   return MOVIMIENTO.pie[terrenoEn(estado, f, c)];
 }
-const CLAVES = Array.from({ length: FILAS * COLUMNAS }, (_, i) => `${Math.floor(i / COLUMNAS)},${i % COLUMNAS}`);
-const VECINOS = Array.from({ length: FILAS * COLUMNAS }, (_, i) => {
-  const f = Math.floor(i / COLUMNAS), c = i % COLUMNAS, l = [];
-  if (f > 0) l.push(i - COLUMNAS);
-  if (f < FILAS - 1) l.push(i + COLUMNAS);
-  if (c > 0) l.push(i - 1);
-  if (c < COLUMNAS - 1) l.push(i + 1);
-  return l;
-});
-export function alcanzables(estado, u, tope = movDe(estado, u)) {
+let CLAVES, VECINOS;
+function armarTablas() { // se rehacen cuando cambia el tamaño del mapa (partida cuadrada nueva o partida vertical antigua)
+  CLAVES = Array.from({ length: FILAS * COLUMNAS }, (_, i) => `${Math.floor(i / COLUMNAS)},${i % COLUMNAS}`);
+  VECINOS = Array.from({ length: FILAS * COLUMNAS }, (_, i) => {
+    const f = Math.floor(i / COLUMNAS), c = i % COLUMNAS, l = [];
+    if (f > 0) l.push(i - COLUMNAS);
+    if (f < FILAS - 1) l.push(i + COLUMNAS);
+    if (c > 0) l.push(i - 1);
+    if (c < COLUMNAS - 1) l.push(i + 1);
+    return l;
+  });
+}
+armarTablas(); alCambiarMapa(armarTablas);
+export function alcanzables(estado, u, tope = movDe(estado, u), parar = null) { // `parar`: lista de [f, c]; la búsqueda se corta cuando la más barata ya no puede mejorar (solo para pasoHaciaMetas)
   const N = FILAS * COLUMNAS;
   const uni = new Map();
   for (const x of estado.unidades) { const k = x.fila * COLUMNAS + x.columna; if (!uni.has(k)) uni.set(k, x); }
@@ -353,6 +407,8 @@ export function alcanzables(estado, u, tope = movDe(estado, u)) {
   const orden = [inicio];
   cs[inicio] = 0;
   const cubos = [[inicio]];
+  const idxParar = parar ? parar.map(([f, c]) => (f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? f * COLUMNAS + c : -1)).filter((j) => j >= 0) : null;
+  const sirveDeMeta = (j) => j === inicio || (!uni.has(j) && !(edi.has(j) && !esAtalaya(edi.get(j))));
   for (let g = 0; g < cubos.length && g <= tope; g += 1) {
     for (const i of cubos[g] ?? []) {
       if (g > cs[i]) continue;
@@ -367,24 +423,41 @@ export function alcanzables(estado, u, tope = movDe(estado, u)) {
         if (cs[j] < 0 || total < cs[j]) { if (cs[j] < 0) orden.push(j); cs[j] = total; pr[j] = i; (cubos[total] ??= []).push(j); }
       }
     }
+    if (idxParar && idxParar.some((j) => cs[j] >= 0 && cs[j] <= g + 1 && sirveDeMeta(j))) break; // todas las casillas a coste <= g + 1 ya son definitivas
   }
-  const coste = new Map(), previo = new Map();
+  // Fase 20 (lag): en vez de rellenar dos Map con claves de texto para cada casilla alcanzada (miles por llamada), se devuelven tablas con la misma interfaz de lectura
+  // (get, has, size, iterar) que leen directamente de los vectores numéricos. Mismos valores, mucho menos trabajo.
+  const inc = new Uint8Array(N);
   for (const j of orden) {
-    if (pr[j] >= 0) previo.set(CLAVES[j], CLAVES[pr[j]]); // el camino de vuelta incluye las casillas de aliados por las que se pasa
     if (j !== inicio) {
       if (uni.has(j)) continue;
       const e = edi.get(j);
       if (e && !esAtalaya(e)) continue;
     }
-    coste.set(CLAVES[j], cs[j]);
+    inc[j] = 1;
   }
-  return { coste, previo };
+  return { coste: new TablaCostes(cs, inc, orden, false, CLAVES), previo: new TablaCostes(pr, null, orden, true, CLAVES) };
+}
+const idxDeClave = (k) => { if (typeof k !== 'string') return -1; const i = k.indexOf(','); if (i < 0) return -1; const f = +k.slice(0, i), c = +k.slice(i + 1); return Number.isInteger(f) && Number.isInteger(c) && f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? f * COLUMNAS + c : -1; };
+// Tabla de solo lectura con la forma de un Map('f,c' → valor): `coste` (casillas donde se puede acabar) o `previo` (casilla anterior del camino, como clave de texto).
+export class TablaCostes {
+  constructor(v, inc, orden, esPrevio, claves) { this.CL = claves; this.v = v; this.inc = inc; this.orden = orden; this.esPrevio = esPrevio; }
+  _ok(j) { return j >= 0 && (this.esPrevio ? this.v[j] >= 0 : this.inc[j] === 1); }
+  has(k) { return this._ok(idxDeClave(k)); }
+  get(k) { const j = idxDeClave(k); if (!this._ok(j)) return undefined; return this.esPrevio ? this.CL[this.v[j]] : this.v[j]; }
+  get size() { let n = 0; for (const j of this.orden) if (this._ok(j)) n += 1; return n; }
+  *entries() { for (const j of this.orden) if (this._ok(j)) yield [this.CL[j], this.esPrevio ? this.CL[this.v[j]] : this.v[j]]; }
+  [Symbol.iterator]() { return this.entries(); }
+  *celdas() { for (const j of this.orden) if (this._ok(j)) yield [(j / COLUMNAS) | 0, j % COLUMNAS, this.v[j]]; } // [fila, columna, coste] sin pasar por texto
+  *keys() { for (const j of this.orden) if (this._ok(j)) yield this.CL[j]; }
+  *values() { for (const [, x] of this.entries()) yield x; }
+  forEach(fn) { for (const [k, x] of this.entries()) fn(x, k, this); }
 }
 
 // Hacia dónde dar el paso de este turno para acercarse a la meta más cercana (lista de [f, c]): la última casilla libre del camino que llega
 // con el movimiento de la unidad. null si no hay camino o no se puede avanzar nada.
 export function pasoHaciaMetas(estado, u, metas) {
-  const { coste, previo } = alcanzables(estado, u, 60);
+  const { coste, previo } = alcanzables(estado, u, 60, metas);
   let mejor = null;
   for (const [f, c] of metas) {
     const k = `${f},${c}`;

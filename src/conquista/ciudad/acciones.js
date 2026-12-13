@@ -14,14 +14,14 @@
 
 import { alcanceValido } from '../../reglas/index.js';
 import {
-  ORDENES, GRUPOS, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
+  ORDENES, GRUPOS, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, esAtalaya,
   recursosDe, puedePagar, edadDe, otroBando, edificiosDe, unidadesDe, nuevoEdificio, principal, distancia, caminoHasta, pasoHaciaMetas,
-  esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, avanceDe, recibeDelMercado, bonoDe,
+  esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
-import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido } from './combate.js';
+import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
 import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, metasDe, rebrotar, faltaTexto, recursoQueRecoge } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
@@ -81,20 +81,47 @@ const enZonaPropia = (estado, bando, f, c) => estado.edificios.some((e) => e.ban
 //  - Empalizada y atalaya: además, cualquier casilla libre que tenga contigua una casilla a la que el aldeano llegue este turno, esté donde esté.
 export function sitiosDeObra(estado, u, tipo) {
   if (!esAldeano(u) || u.actuado) return [];
-  const { coste } = u.movido ? { coste: new Map([[`${u.fila},${u.columna}`, 0]]) } : alcanzables(estado, u);
+  // Fase 20 (lag): una sola búsqueda (hasta 60); lo que llega «este turno» es lo mismo con el coste dentro del movimiento (el tope solo poda lo que cuesta más).
   const lejano = u.movido ? null : alcanzables(estado, u, 60).coste;
-  const libres = libresDe(estado).includes(tipo); // los puestos avanzados (atalaya, mina) se plantan lejos, pero solo en terreno explorado
+  const topeMov = u.movido ? 0 : movDe(estado, u);
+  const coste = u.movido ? new Map([[`${u.fila},${u.columna}`, 0]]) : { has: (k) => { const g = lejano.get(k); return g !== undefined && g <= topeMov; }, get: (k) => { const g = lejano.get(k); return g !== undefined && g <= topeMov ? g : undefined; } };
+  const libres = libresDe(estado).includes(tipo) || tipo === 'principal'; // la segunda base también se planta lejos (en terreno explorado); los puestos avanzados (atalaya, mina) se plantan lejos, pero solo en terreno explorado
   const sitios = [];
+  // Fase 20 (lag): antes de preguntar casilla a casilla (cada pregunta recorre todos los edificios, unidades y recursos) se marcan una vez las casillas que ya se sabe que no valen.
+  // Solo descartan lo que la regla de después también descartaría; el resultado es el mismo.
+  const filasN = estado.mapa.length, colsN = estado.mapa[0].length;
+  const ocupada = new Uint8Array(filasN * colsN), hayNodo = new Uint8Array(filasN * colsN), pegada = new Uint8Array(filasN * colsN), cercaEnemigo = new Uint8Array(filasN * colsN);
+  const sinPegado = tipo === 'empalizada' || tipo === 'puerta'; // estas no guardan hueco con nada
+  const dist = OBRA.distanciaEnemigo;
+  const marca = (arr, x, r, manhattan) => { for (let df = -r; df <= r; df += 1) for (let dc = -r; dc <= r; dc += 1) { if (manhattan && Math.abs(df) + Math.abs(dc) > r) continue; const ff = x.fila + df, cc = x.columna + dc; if (ff >= 0 && cc >= 0 && ff < filasN && cc < colsN) arr[ff * colsN + cc] = 1; } };
+  for (const x of estado.unidades) if (x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) ocupada[x.fila * colsN + x.columna] = 1;
+  for (const x of estado.edificios) {
+    if (x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) ocupada[x.fila * colsN + x.columna] = 1;
+    if (!sinPegado && x.tipo !== 'empalizada' && x.tipo !== 'puerta' && !(tipo === 'milpa' && x.tipo === 'milpa')) marca(pegada, x, 1, false);
+    if (x.bando && x.bando !== u.bando) marca(cercaEnemigo, x, dist, true);
+  }
+  for (const x of estado.nodos) if (x.cantidad > 0 && x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) hayNodo[x.fila * colsN + x.columna] = 1;
+  const zonaPropia = new Uint8Array(filasN * colsN);
+  for (const x of estado.edificios) if (x.bando === u.bando && x.terminado) marca(zonaPropia, x, OBRA.radio, true);
+  const sustituye = tipo === 'atalaya' || tipo === 'puerta';
+  // ¿Vale la casilla como solar de obra (no mina)? Mismas condiciones que casillaLibreParaObra, con las consultas ya marcadas; lo raro (tramos que se sustituyen) va por la regla de siempre.
+  const solarLibre = (f, c, ix) => {
+    if (estado.mapa[f][c] !== '.') return false;
+    if (ocupada[ix] || hayNodo[ix]) return sustituye ? casillaLibreParaObra(estado, u.bando, f, c, tipo) : false;
+    return !pegada[ix] && !cercaEnemigo[ix];
+  };
   for (let f = 0; f < estado.mapa.length; f += 1) {
     for (let c = 0; c < estado.mapa[0].length; c += 1) {
-      if (tipo === 'mina' ? !casillaDeMina(estado, u.bando, f, c) : !casillaLibreParaObra(estado, u.bando, f, c, tipo)) continue;
+      const ix = f * colsN + c;
+      if (tipo === 'mina' ? (!hayNodo[ix] || !casillaDeMina(estado, u.bando, f, c)) : !solarLibre(f, c, ix)) continue;
+      if (tipo === 'principal' && principales(estado, u.bando).some((p) => Math.abs(p.fila - f) + Math.abs(p.columna - c) < SEGUNDA_BASE.distancia)) continue;
+      const zona = zonaPropia[ix] === 1; // = enZonaPropia(estado, bando, f, c), marcada una vez
+      if (!zona && !(libres && casillaExplorada(estado, u.bando, f, c))) continue;
       let mejor = null;
       for (const [vf, vc] of vecinos4(f, c)) {
         const k = `${vf},${vc}`;
         if (coste.has(k) && (mejor === null || coste.get(k) < mejor.g)) mejor = { g: coste.get(k), d: [vf, vc] };
       }
-      const zona = enZonaPropia(estado, u.bando, f, c);
-      if (!zona && !(libres && casillaExplorada(estado, u.bando, f, c))) continue;
       if (mejor && (zona || libres)) sitios.push({ fila: f, columna: c, desde: mejor.d, lejos: false });
       else if ((zona || libres) && lejano && vecinos4(f, c).some(([a, b]) => lejano.has(`${a},${b}`) || unidadEn(estado, a, b)?.bando === u.bando)) sitios.push({ fila: f, columna: c, desde: null, lejos: true });
     }
@@ -118,8 +145,9 @@ export function motivoNoSolar(estado, bando, tipo, f, c) {
     if (unidadEn(estado, f, c) || edificioEn(estado, f, c) || nodoEn(estado, f, c)) return 'Esa casilla está ocupada.';
     return 'Hay un edificio enemigo demasiado cerca.';
   }
+  if (tipo === 'principal' && principales(estado, bando).some((p) => Math.abs(p.fila - f) + Math.abs(p.columna - c) < SEGUNDA_BASE.distancia)) return `Una segunda base tiene que quedar lejos de la primera (a ${SEGUNDA_BASE.distancia} casillas o más).`;
   if (enZonaPropia(estado, bando, f, c)) return null;
-  if (!libresDe(estado).includes(tipo)) {
+  if (!libresDe(estado).includes(tipo) && tipo !== 'principal') {
     const con = libresDe(estado).map((x) => `${x === 'granero' ? 'el' : 'la'} ${EDIFICIOS[x].etiqueta.toLowerCase()}`);
     return `Tiene que estar a ${OBRA.radio} casillas o menos de uno de tus edificios. Solo ${con.length > 1 ? `${con.slice(0, -1).join(', ')} y ${con[con.length - 1]}` : con[0]} se pueden poner lejos.`;
   }
@@ -135,6 +163,7 @@ export function motivoNoConstruir(estado, bando, tipo, sobreMuro = false) {
   if (edadMinimaDe(estado, tipo) > edadDe(estado, bando)) return 'Hay que avanzar de edad para poder construirlo.';
   const coste = costeDeEdificio(estado, bando, tipo, sobreMuro);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
+  if (tipo === 'principal' && principales(estado, bando).length >= 1 + SEGUNDA_BASE.max) return `Ya tienes ${SEGUNDA_BASE.max === 1 ? 'una segunda base' : `${SEGUNDA_BASE.max} bases extra`}: es el máximo por ahora.`;
   if (tipo === 'maravilla' && edificiosDe(estado, bando, 'maravilla').length) return 'Ya tienes una Maravilla: solo se puede levantar una.';
   if (tipo === 'corral' && edificiosDe(estado, bando, 'corral').length >= CORRAL.maxPorCiudad) return `Ya tienes ${CORRAL.maxPorCiudad} corrales: es el máximo.`;
   if (tipo === 'mina' && !estado.nodos.some((n) => yacimientoDisponible(estado, bando, n) && n.cantidad > 0 && !edificioEn(estado, n.fila, n.columna))) return 'No queda ningún yacimiento libre.';
@@ -181,15 +210,13 @@ export function objetivosDe(estado, u) {
 
 // La mejor casilla (alcanzable) desde la que la unidad llega a ese objetivo: más defensa de terreno y menos movimiento; los de distancia, lo más lejos posible.
 function mejorCasillaDeAtaque(estado, u, objetivo, alcance) {
-  const edificio = objetivo.clase === 'edificio' ? edificioPorId(estado, objetivo.id) : null;
-  const pb = partidaDeBatalla(estado, edificio);
-  const d = pb.unidades.find((x) => x.id === objetivo.id);
+  const pb = { mapa: mapaDeBatalla(estado) }; // fase 20: alcanceValido solo mira el mapa y las dos piezas, no hace falta montar toda la partida
+  const d = defensorDeBatalla(estado, objetivo);
   const objetivoPos = { fila: d.fila, columna: d.columna };
   let mejor = null;
-  for (const [k, g] of alcance) {
-    const [f, c] = k.split(',').map(Number);
-    if (distancia({ fila: f, columna: c }, objetivoPos) > 6) continue;
-    if (k !== `${u.fila},${u.columna}` && unidadEn(estado, f, c)) continue;
+  for (const [f, c, g] of alcance.celdas()) { // sin pasar por claves de texto
+    if (Math.abs(f - objetivoPos.fila) + Math.abs(c - objetivoPos.columna) > 6) continue;
+    if (!(f === u.fila && c === u.columna) && unidadEn(estado, f, c)) continue;
     const proxy = aUnidadDeBatalla(estado, { ...u, fila: f, columna: c });
     if (!alcanceValido(pb, proxy, d)) continue;
     const terreno = esAtalaya(edificioEn(estado, f, c)) ? 3 : ({ B: 2 }[terrenoEn(estado, f, c)] ?? 0);
@@ -234,7 +261,7 @@ function derribarEdificio(estado, e, sucesos) {
     if (dentro) dentro.pv = Math.max(1, dentro.pv - DANO_AL_CAER_ATALAYA);
   }
   for (const u of estado.unidades) if (u.obra === e.id) u.obra = null;
-  if (e.tipo === 'principal' && !estado.ganador) { estado.ganador = otroBando(e.bando); estado.motivoFin = 'principal'; } // si caen los dos principales a la vez, vale el primero que se procesa
+  if (e.tipo === 'principal' && !estado.ganador && !principales(estado, e.bando).some((x) => x.terminado)) { estado.ganador = otroBando(e.bando); estado.motivoFin = 'principal'; } // fase 19: se pierde al caer TODOS los principales // si caen los dos principales a la vez, vale el primero que se procesa
 }
 
 const noPelea = (u) => !!UNIDADES[u.tipo].noPelea;

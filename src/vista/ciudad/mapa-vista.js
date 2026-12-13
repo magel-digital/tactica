@@ -37,7 +37,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   contenedor.appendChild(canvas);
   const ctx = canvas.getContext('2d');
 
-  let W = 300, H = 500, dpr = 1;
+  let W = 300, H = 500, dpr = 1, dprMax = 1, dpr0 = null; // dpr0: resolución que se ha dejado la calidad adaptativa (null = la máxima)
   let estado = null;
   const cam = { x: COLUMNAS / 2, y: FILAS / 2, zoom: 44 };
   let marcas = { mover: [], atacar: [], obra: [], ayuda: [], ruta: [], recursos: [], atenuar: false, bandera: null, seleccion: null, trabajo: new Map() };
@@ -119,7 +119,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const k = `${tf},${tc}`;
     let t = trozos.get(k);
     if (!t) {
-      t = { lienzo: document.createElement('canvas'), clave: '', uso: 0, curso: '', hecho: 0, nunca: 0 }; trozos.set(k, t);
+      t = { lienzo: document.createElement('canvas'), clave: null, uso: 0, curso: null, hecho: 0, nunca: 0 }; trozos.set(k, t); // null y no '': un trozo sin edificios cerca tiene clave '' y se habría dado por pintado sin pintarlo
       t.lienzo.width = (r.c1 - r.c0) * TS; t.lienzo.height = (r.f1 - r.f0) * TS;
     }
     if (t.curso !== clave) { t.curso = clave; t.hecho = 0; }
@@ -445,6 +445,18 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     return im ? { im, m: medidas.get(url) } : null;
   }
 
+  const siluetas = new WeakMap(), CONTORNO = [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]];
+  function siluetaDe(im) {
+    let si = siluetas.get(im);
+    if (si === undefined) {
+      try {
+        si = document.createElement('canvas'); si.width = im.width; si.height = im.height;
+        const g = si.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(255,255,255,0.95)'; g.fillRect(0, 0, si.width, si.height);
+      } catch { si = null; }
+      siluetas.set(im, si);
+    }
+    return si;
+  }
   function dibujarUnidad(u, esMia, fantasma = false) {
     const v = visual.get(u.id);
     const f = v ? v.f : u.fila, c = v ? v.c : u.columna;
@@ -457,7 +469,6 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     sombra(cx, base, s * 0.72, 0.6);
     ctx.strokeStyle = col.color; ctx.lineWidth = Math.max(1.5, s * 0.045); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.28, s * 0.085, 0, 0, 6.3); ctx.stroke();
     ctx.globalAlpha = (v?.alfa ?? 1) * (esMia && u.actuado && u.movido ? 0.62 : 1) * (fantasma ? 0.7 : 1);
-    if (fantasma) ctx.filter = 'drop-shadow(0 0 2px rgba(255,255,255,0.95))'; // detrás de un edificio: se ve su silueta con un contorno claro
     const sel = marcas.grupo?.has(u.id) || (marcas.seleccionUnidad ? marcas.seleccionUnidad === u.id : !!(marcas.seleccion && marcas.seleccion[0] === u.fila && marcas.seleccion[1] === u.columna));
     if (sel && !fantasma) { ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = Math.max(2.5, s * 0.07); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.36, s * 0.12, 0, 0, 6.3); ctx.stroke(); } // el anillo de selección va con la figura
     const recoge = esMia && typeof marcas.trabajo.get(u.id) === 'object' && !v;                      // trabajando: un gesto de subir y bajar (el golpe de la herramienta)
@@ -465,26 +476,31 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const paso = v && !reducirMovimiento ? -Math.abs(Math.sin(tiempo / 120)) * s * 0.035 : 0; // al andar, un pasito arriba y abajo
     const bote = (sel && !reducirMovimiento ? Math.sin(tiempo / 160) * s * 0.03 : 0) + gesto + paso;
     ctx.imageSmoothingEnabled = false;
+    // Fase 20 (lag): detrás de un edificio se ve la silueta con un contorno claro; antes se pedía al navegador un filtro `drop-shadow` por unidad y cuadro (carísimo en móvil).
+    // Ahora la silueta blanca de cada figura se calcula una sola vez y se pega desplazada cuatro veces alrededor.
+    const pinta = (im, x, y, w, h) => {
+      if (fantasma) { const si = siluetaDe(im); if (si) for (const [dx, dy] of CONTORNO) ctx.drawImage(si, x + dx, y + dy, w, h); }
+      ctx.drawImage(im, x, y, w, h);
+    };
     const dxu = sacudidaEn(u.fila, u.columna, tiempo);
     if (dxu) { ctx.save(); ctx.translate(dxu, 0); }
     if (esAldeano(u) && !figuraDe(civDe(estado, u.bando), 'aldeano', u.id)) {
       const im = imagenObrero(u.id);
       if (im) { // obrero u obrera de perfil: su cuerpo mide lo mismo que el de los guerreros (0,79 casillas de pies a coronilla)
         const k = (s * 0.79) / im.height;
-        ctx.drawImage(im, cx - im.width * k / 2, base - im.height * k + s * 0.07 + bote, im.width * k, im.height * k);
+        pinta(im, cx - im.width * k / 2, base - im.height * k + s * 0.07 + bote, im.width * k, im.height * k);
       } else {
         const sp = spriteAldeano(u.bando), k = (s * 0.96) / sp.height;
-        ctx.drawImage(sp, cx - sp.width * k / 2, base - sp.height * k + s * 0.05 + bote, sp.width * k, sp.height * k);
+        pinta(sp, cx - sp.width * k / 2, base - sp.height * k + s * 0.05 + bote, sp.width * k, sp.height * k);
       }
     } else {
       const fg = figura(u);
       if (fg?.m) {
         const k = Math.min(CAJA_FIGURA.ancho * s / fg.m.ancho, CAJA_FIGURA.alto * s / fg.m.alto);
-        ctx.drawImage(fg.im, cx - fg.m.lado * k / 2, base - fg.m.altoImagen * k + s * 0.07 + bote, fg.m.lado * k, fg.m.altoImagen * k);
+        pinta(fg.im, cx - fg.m.lado * k / 2, base - fg.m.altoImagen * k + s * 0.07 + bote, fg.m.lado * k, fg.m.altoImagen * k);
       } else { ctx.fillStyle = col.color; ctx.fillRect(cx - s * 0.2, base - s * 0.7, s * 0.4, s * 0.65); }
     }
     if (dxu) ctx.restore();
-    ctx.filter = 'none';
     ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = 1;
     return { cx, base, f, c };
@@ -530,6 +546,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     return k;
   }
   function pintarVelo() {
+    if (velo.width !== COLUMNAS + 2 || velo.height !== FILAS + 2) { velo.width = COLUMNAS + 2; velo.height = FILAS + 2; } // fase 19: el mapa puede cambiar de tamaño (cuadrado nuevo o vertical antiguo)
     const J = estado.bandoJugador, g = velo.getContext('2d'), img2 = g.createImageData(COLUMNAS + 2, FILAS + 2);
     for (let f = -1; f <= FILAS; f += 1) for (let c = -1; c <= COLUMNAS; c += 1) {
       const i = ((f + 1) * (COLUMNAS + 2) + (c + 1)) * 4, ff = Math.min(FILAS - 1, Math.max(0, f)), cc = Math.min(COLUMNAS - 1, Math.max(0, c));
@@ -649,7 +666,10 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
 
     const J = estado.bandoJugador;
     const cosas = [];
-    for (let f = 0; f < FILAS; f += 1) for (let c = 0; c < COLUMNAS; c += 1) {
+    // Fase 20 (lag): solo se prepara y se pinta lo que cae dentro (o roza) la pantalla. Los dibujos altos (árboles, edificios) suben unas casillas desde su base: de ahí los márgenes.
+    const vc0 = Math.floor(cam.x - W / 2 / s) - 3, vc1 = Math.ceil(cam.x + W / 2 / s) + 3, vf0 = Math.floor(cam.y - H / 2 / s) - 3, vf1 = Math.ceil(cam.y + H / 2 / s) + 6;
+    const aLaVista = (f, c) => f >= vf0 && f <= vf1 && c >= vc0 && c <= vc1;
+    for (let f = Math.max(0, vf0); f <= Math.min(FILAS - 1, vf1); f += 1) for (let c = Math.max(0, vc0); c <= Math.min(COLUMNAS - 1, vc1); c += 1) {
       const t = estado.mapa[f][c];
       if ((t === 'B' || t === 'R') && !casillaExplorada(estado, estado.bandoJugador, f, c)) continue; // en lo inexplorado no se dibuja nada
       if (t === 'B') { cosas.push({ o: f + 0.01, bosque: 'fondo', f, c }); cosas.push({ o: f + 0.97, bosque: 'frente', f, c }); }
@@ -657,18 +677,19 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     }
     const J0 = estado.bandoJugador;
     for (const n of estado.nodos) {
-      if (n.cantidad <= 0 || !casillaExplorada(estado, J0, n.fila, n.columna)) continue; // los recursos solo aparecen donde ya se ha explorado
+      if (n.cantidad <= 0 || !aLaVista(n.fila, n.columna) || !casillaExplorada(estado, J0, n.fila, n.columna)) continue; // los recursos solo aparecen donde ya se ha explorado
       if (n.fuente === 'silvestre' || n.fuente === 'venado' || n.fuente === 'guajolote') cosas.push({ o: n.fila + 0.45, nodo: n });
       if (n.fuente === 'pesca') cosas.push({ o: n.fila + 0.05, nodo: n });
       if (['yacimiento', 'cobre', 'oro'].includes(n.fuente) && !estado.edificios.some((e) => e.fila === n.fila && e.columna === n.columna)) cosas.push({ o: n.fila + 0.5, nodo: n });
     }
-    for (const a of sueltos) if (casillaExplorada(estado, J, a.f, a.c)) cosas.push({ o: a.f + 0.97, suelto: a }); // árboles de adorno, pocos y lejos de la ciudad
-    for (const x of estado.sitios ?? []) if (casillaExplorada(estado, J, x.fila, x.columna)) cosas.push({ o: x.fila + 0.45, sitio: x }); // los sitios aparecen al explorarlos
-    for (const e of estado.edificios) if (e.bando === J) cosas.push({ o: e.fila + 0.9, e });
-    for (const e of edificiosRivalesConocidos(estado, J)) cosas.push({ o: e.fila + 0.9, e }); // los del rival: los que ve ahora y los que recuerda
+    for (const a of sueltos) if (aLaVista(a.f, a.c) && casillaExplorada(estado, J, a.f, a.c)) cosas.push({ o: a.f + 0.97, suelto: a }); // árboles de adorno, pocos y lejos de la ciudad
+    for (const x of estado.sitios ?? []) if (aLaVista(x.fila, x.columna) && casillaExplorada(estado, J, x.fila, x.columna)) cosas.push({ o: x.fila + 0.45, sitio: x }); // los sitios aparecen al explorarlos
+    for (const e of estado.edificios) if (e.bando === J && aLaVista(e.fila, e.columna)) cosas.push({ o: e.fila + 0.9, e });
+    for (const e of edificiosRivalesConocidos(estado, J)) if (aLaVista(e.fila, e.columna)) cosas.push({ o: e.fila + 0.9, e }); // los del rival: los que ve ahora y los que recuerda
     for (const u of estado.unidades) {
-      if (u.bando !== J && !esVisiblePara(estado, u, J)) continue; // lo que el rival esconde en el bosque no se ve
       const v = visual.get(u.id);
+      if (!aLaVista(v ? v.f : u.fila, v ? v.c : u.columna)) continue;
+      if (u.bando !== J && !esVisiblePara(estado, u, J)) continue; // lo que el rival esconde en el bosque no se ve
       cosas.push({ o: (v ? v.f : u.fila) + 0.6, u });
     }
     cosas.sort((a, b) => a.o - b.o);
@@ -811,15 +832,27 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     // Vida de fondo (llamas, humo, animales, agua): unos 12 pintados por segundo, y nada con «reducir movimiento» ni con la pestaña oculta.
     const ambiente = !reducirMovimiento && !!estado && arteListo && !document.hidden && contenedor.offsetParent !== null;
     const toca = ambiente && ahora - ultimoAmbiente > 80;
-    if (sucio || vida || toca) { sucio = false; ultimoAmbiente = ahora; const d0 = performance.now(); dibujar(ahora); costeCuadros.push(+(performance.now() - d0).toFixed(1)); if (costeCuadros.length > 3000) costeCuadros.shift(); }
+    if (sucio || vida || toca) { sucio = false; ultimoAmbiente = ahora; const d0 = performance.now(); dibujar(ahora); const dt = performance.now() - d0; costeCuadros.push(+dt.toFixed(1)); if (costeCuadros.length > 3000) costeCuadros.shift(); calidadAdaptativa(dt); }
     if (vida || sucio || ambiente) rafId = requestAnimationFrame(bucle);
+  }
+  // Fase 20: resolución adaptativa. Si los cuadros salen caros (media por encima de ~22 ms en 40 cuadros seguidos) se baja el lienzo un escalón (hasta 1 píxel por píxel de pantalla);
+  // si sobra tiempo (media por debajo de 9 ms) se vuelve a subir. No se toca mientras se arrastra el dedo para no tirar un cuadro al reajustar.
+  let sumaCoste = 0, nCoste = 0;
+  function calidadAdaptativa(dt) {
+    sumaCoste += dt; nCoste += 1;
+    if (nCoste < 40) return;
+    const media = sumaCoste / nCoste; sumaCoste = 0; nCoste = 0;
+    if (dedosAbajo > 0) return;
+    if (media > 22 && dpr > 1) { dpr0 = Math.max(1, dpr - 0.25); ajustar(); }
+    else if (media < 9 && dpr < dprMax) { dpr0 = Math.min(dprMax, dpr + 0.25); ajustar(); }
   }
   function pedir() { sucio = true; if (!rafId) rafId = requestAnimationFrame(bucle); }
 
   function ajustar() {
     const r = contenedor.getBoundingClientRect();
     W = Math.max(100, r.width); H = Math.max(100, r.height);
-    dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    dprMax = Math.min(window.matchMedia?.('(pointer: coarse)').matches ? 1.5 : 2.5, window.devicePixelRatio || 1); // fase 20: en pantallas táctiles (móvil) el lienzo no pasa de 1,5 píxeles por píxel de pantalla
+    dpr = Math.min(dpr0 ?? dprMax, dprMax);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
     acotar(); pedir();

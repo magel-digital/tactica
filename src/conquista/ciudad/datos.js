@@ -13,8 +13,23 @@
 // ---------------------------------------------------------------
 // Tamaño y límites de la partida
 // ---------------------------------------------------------------
-export const FILAS = 60;                 // el mapa es vertical: 60 filas por 32 columnas (fase 13); tú abajo, el rival arriba (entre los dos edificios principales hay más de 10 turnos de marcha)
-export const COLUMNAS = 32;
+// Fase 19: el mapa nuevo es CUADRADO (LADO × LADO) y las dos bases cambian de sitio con la semilla. Las partidas guardadas antes son verticales (60 × 32, `MAPA_VERTICAL`) y se cargan tal cual.
+// `FILAS` y `COLUMNAS` son las medidas del mapa de la partida que está en juego (enlaces vivos: quien las importa ve el valor actual). Las pone `fijarMapa` al crear o cargar una partida.
+export const LADO = 50;                  // 50 × 50 = 2500 casillas (el vertical tenía 60 × 32 = 1920); con 51 de distancia mínima entre bases queda margen para que las posiciones varíen
+export const MAPA_VERTICAL = { filas: 60, columnas: 32 };
+// Lado del mapa según los bandos (2, 3 o 4) y distancia mínima (casillas andando, en línea de Manhattan) entre cualquier pareja de bases. Con dos bandos son 46 y 51 (en el vertical eran 51).
+export const LADOS = { 2: LADO, 3: 56, 4: 64 };
+export const MARGEN_BASE = 8; // una base no se coloca a menos de esto del borde
+export const distanciaMinBases = (n) => (n <= 2 ? 51 : Math.max(51 - 8 * (n - 2), Math.round(LADOS[n] * 0.68)));
+export let FILAS = LADO;
+export let COLUMNAS = LADO;
+const oyentesMapa = [];
+export const alCambiarMapa = (f) => { oyentesMapa.push(f); };
+export function fijarMapa(filas, columnas) {
+  if (filas === FILAS && columnas === COLUMNAS) return;
+  FILAS = filas; COLUMNAS = columnas;
+  for (const f of oyentesMapa) f(filas, columnas);
+}
 // No hay turno límite ni victoria por puntos: la partida dura lo que haga falta y se gana derribando el edificio principal rival (o si el rival se rinde).
 // Los dos bandos son ciudades mexicas; solo cambia el color del estandarte. «turquesa» es el jugador y «granate» la máquina.
 export const BANDOS = ['turquesa', 'granate'];
@@ -229,7 +244,7 @@ export const EDIFICIOS = {
 export const EDIFICIOS_CERRADOS = {
   almacen:    { etiqueta: 'Almacén', desde: 1, nombre: ['Cobertizo de cestos', 'Almacén de adobe', 'Petlacalli', 'Almacén real'], cuenta: 'Los recursos cercanos rinden más.' },
 };
-export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'maravilla', 'puerta', 'molino'];
+export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'maravilla', 'puerta', 'molino', 'principal'];
 // Fase 14 (solo tiempo real): qué recursos acepta cada edificio de entrega. El principal acepta todo; la mina, el mineral del yacimiento que tiene debajo.
 export const ENTREGA = { principal: ['comida', 'madera', 'piedra', 'mineral'], granero: ['comida'], lenera: ['madera'], canteria: ['piedra'], mina: ['mineral'], molino: ['comida'] };
 // Fase 16: hay edificios que solo reciben lo que sale de cierta fuente (la casa de molienda, solo la cosecha de los campos) y que pagan más por ella (`bonoPorEdad`, por edad).
@@ -386,6 +401,8 @@ export const CAZA = { radioControl: 2 };
 // Dónde se construye (fase 8): un edificio nuevo va a `radio` casillas o menos de otro edificio tuyo terminado (la ciudad crece como una mancha).
 // `libres` son los puestos avanzados que se pueden plantar lejos (en terreno ya explorado); desde ellos ya se construye cerca.
 // Fase 14: en tiempo real también se plantan lejos los edificios de entrega (`libresVivo`).
+// Fase 19: segunda base. Se levanta lejos (en terreno explorado), desde la 2.ª edad, cuesta mucho, recibe todos los recursos, recluta obreros y da algo de población. Tope: `max` principales EXTRA por bando.
+export const SEGUNDA_BASE = { coste: { comida: 150, madera: 250, piedra: 200 }, trabajo: 12, edad: 2, max: 1, poblacion: 6, distancia: 12 };
 export const OBRA = { radio: 4, libres: ['atalaya', 'mina'], libresVivo: ['granero', 'lenera', 'canteria'], distanciaEnemigo: 2 };
 
 // ---------------------------------------------------------------
