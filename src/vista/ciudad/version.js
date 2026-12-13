@@ -2,9 +2,9 @@
 // Para quién: quien juega (dice qué versión tiene) y quien mantiene el juego. Módulo: vista · ciudad. No toca la partida.
 // IMPORTANTE: VERSION debe ser igual a la de sw.js (una prueba lo comprueba).
 
-export const VERSION = '2026-12-13-16';
+export const VERSION = '2026-12-13-17';
 
-// «v 13-16»: día y número de la versión, corto para leerlo en una esquina.
+// «v 13-17»: día y número de la versión, corto para leerlo en una esquina.
 export const textoVersion = (v = VERSION) => { const p = String(v).split('-'); return `v ${p.slice(-2).join('-')}`; };
 
 // Detecta que el service worker nuevo ha tomado el control (controllerchange) y avisa una sola vez.

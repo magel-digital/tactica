@@ -18,7 +18,7 @@ import {
   alcanzables, vecinos4, unidadEn, edificioEn, nodoEn, unidadPorId, edificioPorId, esAldeano, esSoldado, esAtalaya, esVisiblePara, estaEscondida, casillaVista, recursosDe, poblacion,
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL,
   civDe, figuraDe, vestir, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
-  MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
+  CURA, MEJORAS, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando,
   RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ENTRENAMIENTO_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
@@ -879,6 +879,12 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         vista.destello(g.hacia[0], g.hacia[1]); vista.sacudir(g.hacia[0], g.hacia[1]);
       }, ms * (0.12 + 0.6 * (i / Math.max(1, golpes.length))));
     });
+    if (estado.vivo && estado.vivo.pulso % CURA.sacerdote.cadaPulsos === 0) { // fase 27: el sanador hace su gesto cuando le toca curar y tiene a alguien herido cerca (solo la vista; las reglas no cambian)
+      for (const s of estado.unidades) {
+        if (!UNIDADES[s.tipo].noPelea || !seVe(s.fila, s.columna)) continue;
+        if (estado.unidades.some((o) => o !== s && o.bando === s.bando && o.pv < o.pvMax && Math.abs(o.fila - s.fila) + Math.abs(o.columna - s.columna) <= CURA.sacerdote.radio)) vista.curar(s.id);
+      }
+    }
     for (const x of r.sucesos.filter((y) => y.tipo === 'rayo' || y.tipo === 'trueno' || y.tipo === 'revive')) { // fase 25: bendiciones que saltan solas
       const dios = x.tipo === 'revive' ? null : Object.keys(BENDICIONES).find((id) => (estado.jugadores[x.bando].bendiciones ?? []).includes(id) && BENDICIONES[id].efecto[x.tipo]);
       const texto = x.tipo === 'rayo' ? `¡Rayo de ${BENDICIONES[dios]?.nombre ?? 'los dioses'}!` : x.tipo === 'trueno' ? `¡Trueno de ${BENDICIONES[dios]?.nombre ?? 'los dioses'}!` : '¡Se levanta!';

@@ -347,8 +347,21 @@ export function fotogramaDeAldeano({ distancia = 0, moviendo = false, trabajando
   if (trabajando) return trabajar ? { anim: 'trabajar', i: ((Math.floor((Number(tiempo) || 0) / MS_FOTOGRAMA_TRABAJO) + Math.floor(Number(semilla) || 0)) % n + n) % n } : null;
   return null;
 }
-// ¿Tiene tiras de animación esta figura? Solo los campesinos de Japón (la figura es ['japon-campesino' | 'japon-campesina', rango]).
-export const figuraAnimada = (def) => !!def && (def[0] === 'japon-campesino' || def[0] === 'japon-campesina');
-export const urlTiraAldeano = (def, anim) => `arte-comic/japon/figuras/${def[0]}-${anim}.png`;
+// Fase 27: lo mismo para las tropas de Japón. Una acción (golpear, disparar o curar) dura FOTOGRAMAS_ANIMACION fotogramas de MS_FOTOGRAMA_ACCION; empieza cuando la vista recibe el golpe (embestir) o la cura.
+export const MS_FOTOGRAMA_ACCION = 130;
+// msDesdeAccion: milisegundos desde que empezó la acción (null/undefined = no hay). Manda la acción, luego andar, luego trabajar. Devuelve { anim: 'andar' | 'trabajar' | 'atacar', i } o null.
+export function fotogramaDeUnidad({ msDesdeAccion = null, atacar = true, ...resto } = {}) {
+  if (resto.reducirMovimiento) return null;
+  if (msDesdeAccion != null && Number.isFinite(msDesdeAccion) && msDesdeAccion >= 0 && msDesdeAccion < MS_FOTOGRAMA_ACCION * FOTOGRAMAS_ANIMACION) {
+    return atacar ? { anim: 'atacar', i: Math.floor(msDesdeAccion / MS_FOTOGRAMA_ACCION) } : null;
+  }
+  return fotogramaDeAldeano(resto);
+}
+// ¿Tiene tiras de animación esta figura? Las de Japón con hoja: campesinos y tropas (la figura es [nombre, rango]).
+const ANIMADAS_JAPON = new Set(['japon-campesino', 'japon-campesina', 'japon-lancero', 'japon-lancero-hierro', 'japon-arquero', 'japon-arco-largo', 'japon-monje-guerrero', 'japon-monje-sanador', 'japon-samurai', 'japon-artificiero', 'japon-jinete']);
+export const figuraAnimada = (def) => !!def && ANIMADAS_JAPON.has(def[0]);
+export const urlTiraAldeano = (def, anim) => `arte-comic/japon/figuras/${def[0]}-${def[1]}-${anim}.png`; // japon-lancero-1-atacar.png
+// Ancho de un fotograma de la tira (en píxeles de la imagen): la tira tiene 4 fotogramas; si el arma no cabía en 128 px, los fotogramas son más anchos y se pintan centrados igual.
+export const anchoDeFotograma = (anchoImagen) => Math.max(1, Math.round((Number(anchoImagen) || 0) / FOTOGRAMAS_ANIMACION));
 // Hacia dónde mira: +1 derecha, -1 izquierda (por lo que se movió en columnas); sin movimiento, como estaba.
 export const miradaDe = (dc, anterior = 1) => (dc < -1e-4 ? -1 : dc > 1e-4 ? 1 : anterior);
