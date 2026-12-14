@@ -11,9 +11,10 @@
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, DEFENSA_PRINCIPAL, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
-  AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, IA, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
+  CULTOS, AURA_HEROE, AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, IA, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
+import { BONIF_CIV } from './bonif-datos.js';
 import { construirMapa, construirMapaVertical } from './mapa.js';
 
 // ---------------------------------------------------------------
@@ -76,7 +77,7 @@ export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = t
     bandoJugador, bandoMaquina: otroBando(bandoJugador), bandoActivo: bandoJugador, primero: bandoJugador,
     turno: 1, ganador: null, motivoFin: null,
     mapa, nodos, sitios, ...(distMinBases ? { distMinBases } : {}),
-    jugadores: Object.fromEntries(BANDOS.map((b) => [b, { recursos: { ...RECURSOS_INICIALES }, edad: 1, avance: null, cosechado: { comida: 0, madera: 0, piedra: 0, mineral: 0 }, reunion: null, mejoras: [], bendiciones: [], bendicionPendiente: null, explorado: Array.from({ length: FILAS }, () => new Array(COLUMNAS).fill(0)), recuerdos: [], vistos: [], avisos: [] }])),
+    jugadores: Object.fromEntries(BANDOS.map((b) => [b, { recursos: { ...RECURSOS_INICIALES }, edad: 1, avance: null, cosechado: { comida: 0, madera: 0, piedra: 0, mineral: 0 }, reunion: null, mejoras: [], bendiciones: [], bendicionPendiente: null, culto: null, cultoPendiente: null, bonif: { t1: null, t2: null }, bonifPendiente: null, heroesCaidos: 0, convertido: false, ritual: null, explorado: Array.from({ length: FILAS }, () => new Array(COLUMNAS).fill(0)), recuerdos: [], vistos: [], avisos: [] }])),
     unidades: [], edificios: [], contador: 1,
     semilla: (Number(semilla) >>> 0) || 1,
     // Lo que le ha pasado a cada bando desde que empezó su último turno (ataques, derribos) y el resumen que se le enseña al empezar el siguiente.
@@ -95,6 +96,8 @@ export function crearPartida({ bandoJugador = BANDOS[0], semilla = 1, niebla = t
   return estado;
 }
 // Civilización de un bando (las partidas guardadas antes de Japón no la traen: son mexicas).
+// Ventaja de quien defiende en su propio territorio: una unidad a `radio` casillas o menos de un edificio suyo terminado tiene `def` más de defensa (pequeña, sin equilibrar).
+export const VENTAJA_DEFENSOR = { radio: 5, def: 1 };
 export const civDe = (estado, bando) => estado.civs?.[bando] ?? 'mexica';
 
 export const clonarEstado = (estado) => JSON.parse(JSON.stringify(estado));
@@ -108,7 +111,7 @@ export const statsDe = (u) => UNIDADES[u.tipo].stats;
 export function movDe(estado, u) {
   const def = UNIDADES[u.tipo];
   const base = estado?.vivo ? (def.pasos ?? (def.montada ? TIEMPO_REAL.pasosMontada : TIEMPO_REAL.pasos)) : def.stats.mov;
-  const extra = estado?.vivo && estado.jugadores?.[u.bando]?.bendiciones?.length ? bonoDe(estado, u.bando, def.esAldeano ? 'velAldeanos' : 'velSoldados') : 0; // fase 25: Amaterasu y Susanoo: un paso más cada pocos pulsos
+  const extra = estado?.vivo && (estado.jugadores?.[u.bando]?.bendiciones?.length || estado.jugadores?.[u.bando]?.bonif) ? bonoDe(estado, u.bando, def.esAldeano ? 'velAldeanos' : 'velSoldados') : 0; // fase 25: Amaterasu y Susanoo: un paso más cada pocos pulsos
   if (extra > 0 && (estado.vivo.pulso + Number(String(u.id).slice(1))) % BENDICION.pasoExtraCada === 0) return movCalzadas(estado, u, base + 1);
   return movCalzadas(estado, u, base);
 }
@@ -122,18 +125,42 @@ export function bonoDe(estado, bando, clave) {
   let t = 0;
   for (const id of estado.jugadores[bando]?.mejoras ?? []) t += MEJORAS[id]?.efecto[clave] ?? 0;
   for (const id of estado.jugadores[bando]?.bendiciones ?? []) t += BENDICIONES[id]?.efecto[clave] ?? 0; // fase 25: bendiciones de los dioses
+  const j = estado.jugadores[bando];
+  const bc = BONIF_CIV[estado.civs?.[bando]]; // bonificaciones de civilización: la base desde el principio y las dos que se eligen (t1, t2)
+  if (bc) { t += bc.base.efecto[clave] ?? 0; for (const tr of ['t1', 't2']) { const id = j?.bonif?.[tr]; if (id) t += bc[tr].find((x) => x.id === id)?.efecto[clave] ?? 0; } }
+  const culto = j?.culto ? CULTOS[j.culto] : null; // los cultos: lo que suma cada edad, acumulado (en la 3.ª se tiene lo de la 2.ª y lo de la 3.ª)
+  if (culto) for (let e = 2; e <= (j.edad ?? 1); e += 1) t += culto.bono[e]?.[clave] ?? 0;
+  if (culto && j.convertido) t += culto.conversion?.[clave] ?? 0; // el ritual de la 3.ª edad: la conversión da un extra permanente
   return t;
 }
+// Coste de una unidad con lo que lo cambia: el recargo del héroe cada vez que cae (+25 % por caída) y la rebaja de los soldados (bonificaciones de civilización).
+export const RECARGO_HEROE_CAIDO = 0.25;
+export function ajustarCoste(estado, bando, tipo, coste) {
+  const def = UNIDADES[tipo];
+  if (!estado || !bando || !def || def.esAldeano) return coste;
+  const f = (1 - bonoDe(estado, bando, 'rebajaSoldados')) * (def.heroe ? 1 + RECARGO_HEROE_CAIDO * (estado.jugadores[bando]?.heroesCaidos ?? 0) : 1);
+  return f === 1 ? coste : Object.fromEntries(Object.entries(coste).map(([r, n]) => [r, Math.max(1, Math.round(n * f))]));
+}
+// El héroe vivo de un bando (uno solo a la vez) o null.
+export const heroeDe = (estado, bando) => estado.unidades.find((x) => x.bando === bando && UNIDADES[x.tipo]?.heroe) ?? null;
 // Los números de una unidad con las mejoras de su bando puestas (defensa y fuerza de quien pega cuerpo a cuerpo, alcance y fuerza de los tiradores).
 export function statsEfectivos(estado, u) {
   const st = { ...UNIDADES[u.tipo].stats };
   const dist = UNIDADES[u.tipo].arma.categoria === 'distancia';
   const cuerpo = !UNIDADES[u.tipo].esAldeano && !dist;
   if (cuerpo) { st.def += bonoDe(estado, u.bando, 'defensaCuerpo'); st.fue += bonoDe(estado, u.bando, 'fuerzaCuerpo'); }
+  if (UNIDADES[u.tipo].heroe) st.fue += bonoDe(estado, u.bando, 'heroeFue'); // Honor del samurái
   if (!UNIDADES[u.tipo].esAldeano) st.def += bonoDe(estado, u.bando, 'defensaSoldados'); // Armadura de algodón: todos los soldados
   if (UNIDADES[u.tipo].montada) st.fue += bonoDe(estado, u.bando, 'fuerzaJinetes'); // Jinetes del señor
   if (UNIDADES[u.tipo].area) st.alcance += bonoDe(estado, u.bando, 'alcanceTlaloc'); // Ofrenda de lluvia
   if (dist) { st.alcance += bonoDe(estado, u.bando, 'alcanceDist'); st.fue += bonoDe(estado, u.bando, 'fuerzaDist'); }
+  if (estado.jugadores?.[u.bando]?.culto && !UNIDADES[u.tipo].esAldeano && !UNIDADES[u.tipo].heroe) { // el héroe potencia a la tropa que tiene cerca
+    const h = heroeDe(estado, u.bando);
+    if (h && distancia(h, u) <= AURA_HEROE.radio) { st.fue += AURA_HEROE.fue; st.def += AURA_HEROE.def; }
+  }
+  if (estado.jugadores?.[u.bando]?.culto && !UNIDADES[u.tipo].esAldeano && estado.edificios.some((e) => e.bando === u.bando && e.terminado && distancia(e, u) <= VENTAJA_DEFENSOR.radio)) st.def += VENTAJA_DEFENSOR.def; // paso 2: defender en tu territorio da una ligera ventaja
+  if (UNIDADES[u.tipo].tam >= 3) { st.alcanceMin ??= st.alcance; st.alcance += 1; } // el gigante de 3×3 llega a una casilla más (sigue pegando al de al lado)
+  if (u.encantado > 0) { st.fue = Math.max(1, st.fue - 3); st.mov = Math.max(1, st.mov - 1); } // encantado por una hechicera de Circe
   st.alcanceMin ??= st.alcance;
   return st;
 }
@@ -227,7 +254,7 @@ export const techoPoblacion = (estado, bando) => POBLACION.techo[indiceEdad(esta
 export function desglosePoblacion(estado, bando) {
   const i = indiceEdad(estado, bando);
   const casas = estado.edificios.filter((e) => e.bando === bando && e.tipo === 'casa' && e.terminado).length;
-  const dePrincipal = POBLACION.principal[i] + Math.max(0, principales(estado, bando).filter((e) => e.terminado).length - 1) * SEGUNDA_BASE.poblacion, deCasas = casas * POBLACION.casa[i], techo = POBLACION.techo[i];
+  const dePrincipal = POBLACION.principal[i] + Math.max(0, principales(estado, bando).filter((e) => e.terminado).length - 1) * SEGUNDA_BASE.poblacion, deCasas = casas * (POBLACION.casa[i] + bonoDe(estado, bando, 'poblacionCasa')), techo = POBLACION.techo[i] + bonoDe(estado, bando, 'poblacionExtra');
   const unidades = unidadesDe(estado, bando);
   const actual = poblacion(estado, bando);
   return { actual, maxima: Math.min(techo, dePrincipal + deCasas), techo, obreros: unidades.filter(esAldeano).length, soldados: unidades.filter(esSoldado).length, enEntrenamiento: actual - unidades.length, dePrincipal, deCasas, casas };
@@ -299,7 +326,8 @@ export function ponerTerreno(estado, f, c, codigo) {
 export function ninjaVisiblePara(estado, u, bando) {
   if (!UNIDADES[u.tipo]?.sigilo || u.bando === bando) return true;
   if ((u.descubierto ?? 0) > 0) return true;
-  const cerca = (o) => Math.abs(o.fila - u.fila) + Math.abs(o.columna - u.columna) <= SIGILO.radio;
+  const radio = Math.max(1, (UNIDADES[u.tipo].sigiloRadio ?? SIGILO.radio) - bonoDe(estado, u.bando, 'sigiloMenos')); // algunas unidades se esconden mejor (kitsune) y algunos cultos mejoran el sigilo (Onmyōdō)
+  const cerca = (o) => Math.abs(o.fila - u.fila) + Math.abs(o.columna - u.columna) <= radio;
   return estado.unidades.some((o) => o.bando === bando && cerca(o)) || estado.edificios.some((e) => e.bando === bando && cerca(e));
 }
 export function esVisiblePara(estado, u, bando, sinNiebla = false) {

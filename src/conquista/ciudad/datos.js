@@ -10,6 +10,11 @@
 // Fase 9: los tiradores alcanzan más lejos (`alcanceMin`), `MEJORAS` (cosas que se compran una vez en cada edificio) y `SITIOS` (lugares del mapa por los que pelear).
 // Fase 8: `OBRA` (se construye a 3 casillas de otro edificio tuyo; atalaya y mina, lejos y en terreno explorado), más recursos y +27 % de recogida, `papel` («Fuerte contra / Débil contra») y tropa reequilibrada.
 
+import { CULTOS, ARQUETIPOS, AURA_HEROE, COSTES_CULTO, RITUAL } from './cultos-datos.js';
+import { MEJORAS_MEXICA } from './mejoras-mexica.js';
+import { habilidadesJapon } from './cultos-japon.js';
+export { CULTOS, ARQUETIPOS, AURA_HEROE, COSTES_CULTO, RITUAL };
+
 // ---------------------------------------------------------------
 // Tamaño y límites de la partida
 // ---------------------------------------------------------------
@@ -46,7 +51,7 @@ export const CLAVE_GUARDADO_ANTERIOR = ['tactica-ciudad-mexica-1', 'tactica-ciud
 // ---------------------------------------------------------------
 // Cuatro recursos: la comida es UNA sola (varias fuentes aportan cantidades distintas) y el mineral es la obsidiana de esta prueba.
 export const RECURSOS = ['comida', 'madera', 'piedra', 'mineral'];
-export const NOMBRE_RECURSO = { comida: 'comida', madera: 'madera', piedra: 'piedra', mineral: 'obsidiana' };
+export const NOMBRE_RECURSO = { comida: 'comida', madera: 'madera', piedra: 'piedra', mineral: 'obsidiana', favor: 'favor' };
 // Se empieza con muy poco: lo justo para un obrero más y casi una casa. La primera decisión es ir a por madera y comida.
 export const RECURSOS_INICIALES = { comida: 50, madera: 35, piedra: 0, mineral: 0 };
 // Cómo se llama cada fuente en el desglose de lo que entra por turno («Caza +14 · Campo +8 · Corral +3»).
@@ -200,6 +205,54 @@ CIVILIZACIONES.nordicos = {
   figuras: { aldeano: ['nordicos-campesino', 'nordicos-campesina'], guerrero: ['nordicos-lancero', 1], cazador: ['nordicos-arquero', 1], guerrero_obs: ['nordicos-hachero', 1], jaguar: ['nordicos-jinete', 1],
     lanzador: ['nordicos-lanzahachas', 1], aguila: ['nordicos-berserker', 1], sacerdote: ['nordicos-vidente', 1], cuachic: ['nordicos-guardia', 2], sacerdote_tlaloc: ['nordicos-runas', 1], jaguar_vet: ['nordicos-jinete', 2] },
   unidadesPropias: [], // sin unidad especial por ahora
+};
+// Cultos (paso 1): Roma, cuarta civilización jugable. Mismo juego y mismos números con otro «traje» (modelo: nórdicos). Las figuras son las de los romanos del juego de batalla (assets/figuras) y los dibujos de la ciudad son los de arte-comic/roma/ (tools/preparar-arte-roma.py);
+// edificios son, de momento, los de los mexicas (sin contrastar el aspecto: faltan los dibujos romanos de la ciudad; los 21 originales de verify/2026-12-13/roma/ siguen sin recortar). Los nombres vienen del diseño (docs/DISENO-CULTOS.md, apartado 5).
+CIVILIZACIONES.roma = {
+  nombre: 'Roma', gentilicio: 'romana', cultivo: 'trigo', dibujos: { carpeta: 'arte-comic/roma/', iconos: 'arte-comic/', papel: { milpa: 'campo', empalizada: 'defensa', puesto: 'arqueros', dardos: 'tiro', cuadra: 'establo' } },
+  campo: { clave: 'milpa', nombre: ['Campo de trigo', 'Campo con surcos', 'Campo con acequia', 'Gran hacienda'] },
+  molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino'], etiqueta: 'Molino' },
+  nombres: {
+    edades: ['Edad de la Aldea', 'Edad de la República', 'Edad de las Legiones', 'Edad del Imperio'],
+    recursos: { mineral: 'hierro' },
+    armas: { cazador: 'Jabalina', lanzador: 'Honda', guerrero_obs: 'Gladio', aguila: 'Gladio ligero', cuachic: 'Espada de centurión', sacerdote_tlaloc: 'Rayo del augur', ninja: 'Daga' },
+    reemplazos: [[/Edad de la Obsidiana/g, 'Edad de la República'], [/Edad de los Señoríos/g, 'Edad de las Legiones'], [/guerreros de obsidiana/g, 'legionarios'], [/guerrero de obsidiana/g, 'legionario'], [/Tajo de obsidiana/g, 'Mina de hierro'], [/de obsidiana/g, 'de hierro'], [/obsidiana/g, 'hierro'],
+      [/jinetes de jaguar/g, 'jinetes'], [/jinete de jaguar/g, 'jinete'], [/sacerdotes de Tláloc/g, 'augures'], [/Sacerdote de Tláloc/g, 'Augur'], [/Rayo de Tláloc/g, 'Rayo del augur'], [/guerreros águila/g, 'exploradores legionarios'], [/Guerrero águila/g, 'Explorador legionario'],
+      [/cazadores con cerbatana/g, 'vélites'], [/cazador con cerbatana/g, 'vélite'], [/cerbatana/g, 'jabalina'], [/Casa de dardos/g, 'Campo de honderos'], [/casas de dardos/g, 'campos de honderos'], [/lanzadores de dardos/g, 'honderos'], [/lanzador de dardos/g, 'hondero'],
+      [/lanzadores/g, 'honderos'], [/lanzador/g, 'hondero'], [/Lanzadores/g, 'Honderos'], [/guajolotes/g, 'gallinas'], [/maíz silvestre/g, 'trigo silvestre'], [/milpas y chinampas \(maíz\)/g, 'campos (trigo)'],
+      [/milpas y chinampas/g, 'campos'], [/chinampas/g, 'campos junto al agua'], [/chinampa/g, 'campo junto al agua'], [/Milpa/g, 'Campo'], [/milpas/g, 'campos'], [/milpa/g, 'campo'], [/maíz/g, 'trigo'], [/Calpulli/g, 'Cabaña del pastor'],
+      [/Escuela de guerreros/g, 'Campamento'], [/guerreros/g, 'hastatos'], [/guerrero/g, 'hastato'], [/sacerdotes/g, 'médicos'], [/sacerdote/g, 'médico']],
+    vocab: { cultivo: 'trigo', silvestre: 'Trigo silvestre', ave: 'gallinas', bandada: 'Bandada de gallinas', yacimiento: 'hierro', campoAgua: 'campos junto al agua', tropaMejorada: 'Legionario' },
+    fuentes: { milpa: 'Campo', silvestre: 'Trigo silvestre', yacimiento: 'Hierro' },
+    edificios: {
+      principal: { nombre: ['Cabaña del pastor', 'Casa del colono', 'Villa del señor', 'Foro del Imperio'] },
+      casa: { nombre: ['Choza de paja', 'Casa de adobe', 'Domus', 'Insula'] },
+      milpa: { nombre: ['Campo de trigo', 'Campo con surcos', 'Campo con acequia', 'Gran hacienda'], etiqueta: 'Campo' },
+      corral: { nombre: ['Corral de varas', 'Corral de adobe', 'Corral con establo', 'Corral del senador'] },
+      guerreros: { nombre: ['Cercado de levas', 'Campamento', 'Castra', 'Gran cuartel de legión'] },
+      puesto: { nombre: ['Cobertizo de jabalinas', 'Puesto de vélites', 'Galería de vélites', 'Gran galería'], etiqueta: 'Puesto de vélites' },
+      dardos: { nombre: ['Campo de honderos', 'Campo de honderos', 'Campo de honderos techado', 'Gran campo de honderos'], etiqueta: 'Campo de honderos' },
+      empalizada: { nombre: ['Empalizada de estacas', 'Muro de adobe y madera', 'Muro de piedra', 'Muralla de legión'] },
+      puerta: { nombre: ['Portón de estacas', 'Puerta de madera', 'Puerta de piedra', 'Gran puerta de arco'] },
+      atalaya: { nombre: ['Torre de vigía de madera', 'Torre de troncos', 'Torre de piedra', 'Torre de esquina'], etiqueta: 'Torre de vigía' },
+      cuadra: { nombre: ['Cercado de caballos', 'Cercado de caballos', 'Establo de madera', 'Gran establo del Imperio'], etiqueta: 'Establo' },
+      mina: { nombre: ['Mina', 'Mina de hierro', 'Mina de cobre', 'Mina de oro'] },
+      maravilla: { nombre: [null, null, null, 'Panteón'] },
+      mercado: { nombre: [null, null, 'Mercado', 'Foro de comercio'] },
+      templo: { nombre: [null, null, 'Santuario', 'Templo de columnas'], etiqueta: 'Santuario' },
+      magia: { nombre: [null, null, 'Casa de augures', 'Casa de augures'], etiqueta: 'Casa de augures', cuenta: 'Aquí se crean augures y se compran las mejoras de magia. Los augures hacen daño a varios enemigos juntos desde lejos.' },
+      molino: { nombre: ['Molino de mano', 'Molino de mano', 'Molino de agua', 'Gran molino'], etiqueta: 'Molino' },
+      granero: { nombre: ['Silo de barro', 'Granero de adobe', 'Horreum', 'Gran horreum'], etiqueta: 'Almacén' },
+      lenera: { nombre: ['Cobertizo de troncos', 'Leñera', 'Taller de carpinteros', 'Aserradero del Imperio'], etiqueta: 'Leñera' },
+      canteria: { nombre: ['Cobertizo de bloques', 'Taller de piedra', 'Taller de canteros', 'Gran cantería'], etiqueta: 'Cantería' },
+    },
+    unidades: { aldeano: 'Colono', guerrero: 'Hastato', cazador: 'Vélite', guerrero_obs: 'Legionario', jaguar: 'Jinete', lanzador: 'Hondero', aguila: 'Explorador legionario',
+      sacerdote: 'Médico de legión', cuachic: 'Centurión', sacerdote_tlaloc: 'Augur', jaguar_vet: 'Jinete veterano', ninja: 'Explorador' },
+    mejoras: { filo: 'Filo de hierro', sierra2: 'Sierra de hierro', escudos: 'Escudos de tablas', lanzadardos: 'Hondas largas', emplumados: 'Jabalinas afiladas', ofrenda: 'Rito del augur', orden: 'Orden de las legiones', jinetes: 'Jinetes del senado', hachas: 'Hachas de hierro' },
+  },
+  // Figuras: las de los romanos del juego de batalla (assets/figuras); el colono y la colona, propios (arte-comic/roma/figuras/, tools/preparar-figuras-roma.mjs; alternan según el número de la unidad).
+  figuras: { aldeano: ['roma-campesino', 'roma-campesina'], guerrero: ['legionario', 1], cazador: ['arquero', 1], guerrero_obs: ['legionario', 2], jaguar: ['jinete', 1], lanzador: ['lanzador', 1], aguila: ['zapador', 1], sacerdote: ['augur', 1], cuachic: ['centurion', 1], sacerdote_tlaloc: ['augur', 2], jaguar_vet: ['jinete', 2] },
+  unidadesPropias: [],
 };
 export const CIVS = Object.keys(CIVILIZACIONES);
 // Palabras sueltas que salen en las frases de la pantalla y de la guía y que cambian de una civilización a otra (`vestir` las pone según la civilización del jugador). Empieza con las mexicas.
@@ -477,6 +530,52 @@ for (let edad = 1; edad <= EDADES_JUGABLES_TROPA; edad += 1) {
   TROPA_POR_EDAD[edad] = _filas.filter((f) => f.edad <= edad).sort((x, y) => y.edad - x.edad).map((f) => f.unidad);
 }
 
+// ---------------------------------------------------------------
+// Cultos (doc. DISENO-CULTOS.md): los 12 cultos se vuelcan aquí en EDIFICIOS, UNIDADES y ENTRENAMIENTO. Cada pieza lleva `culto` (su id): solo quien lo eligió
+// la construye o la entrena. Los ids de piezas son `mexica_saber_taller`, `mexica_saber_acorazado`, `mexica_saber_heroe`... (guiones bajos).
+// Se hace DESPUÉS de TROPA_POR_EDAD a propósito: las filas llevan `civ`, así que no entran en la tropa común (ni la máquina ni los demás la ven).
+// ---------------------------------------------------------------
+export const idCulto = (culto) => culto.replace(/-/g, '_');
+export const CULTOS_DE = (civ) => Object.keys(CULTOS).filter((id) => CULTOS[id].civ === civ);
+for (const [id, c] of Object.entries(CULTOS)) {
+  const pre = idCulto(id);
+  const eds = c.edificios.map((e, i) => {
+    const eid = `${pre}_${e.clave}`;
+    const nombre = [null, null, null, null];
+    for (let k = e.edad - 1; k < 4; k += 1) nombre[k] = e.nombre;
+    EDIFICIOS[eid] = {
+      nombre, etiqueta: e.nombre, coste: { ...COSTES_CULTO.edificio[i].coste }, trabajo: COSTES_CULTO.edificio[i].trabajo, edad: e.edad,
+      pv: COSTES_CULTO.pvEdificio[i].slice(), def: COSTES_CULTO.defEdificio[i].slice(), cuenta: e.cuenta, culto: id, civ: c.civ,
+    };
+    ORDEN_CONSTRUIBLES.splice(ORDEN_CONSTRUIBLES.indexOf('principal'), 0, eid);
+    ENTRENAMIENTO[eid] = [];
+    return eid;
+  });
+  const poner = (uid, base) => { UNIDADES[uid] = base; return base; };
+  const construir = (clave, nombre, tipo, armaNombre, edad, enEd, mas, extra) => {
+    const a = ARQUETIPOS[tipo];
+    const st = { ...a.st };
+    for (const [k, v] of Object.entries(mas ?? {})) st[k] = (st[k] ?? 0) + v;
+    st.pv = Math.round(st.pv * c.estilo.pv); // el estilo de la vía: Saber resistente, Pacto frágil
+    if (extra?.coste) { extra = { ...extra, coste: Object.fromEntries(Object.entries(extra.coste).map(([r, n]) => [r, r === 'favor' ? n : Math.max(1, Math.round(n * c.estilo.coste))])), turnos: Math.max(1, Math.round(extra.turnos * c.estilo.turnos)) }; }
+    const uid = `${pre}_${clave}`;
+    const u = poner(uid, {
+      papel: { rol: a.papel[0], fuerte: a.papel[1], debil: a.papel[2] },
+      nombre, edad, en: enEd, recoge: {}, ...a.u, arma: { categoria: a.arma[0], nombre: armaNombre ?? a.arma[1], facultad: null },
+      stats: st, figura: [`culto-${uid}`, 1], civ: c.civ, culto: id, reentrena: null, ...extra,
+    });
+    ENTRENAMIENTO[enEd].push({ unidad: uid, edad, coste: u.coste, turnos: u.turnos, civ: c.civ, culto: id });
+    return u;
+  };
+  c.soldados.forEach((s, i) => {
+    const cc = s.coste ?? COSTES_CULTO.soldado[i].coste;
+    construir(s.clave, s.nombre, s.tipo, s.arma, s.edad, eds[0], s.mas, { coste: { ...cc }, turnos: COSTES_CULTO.soldado[i].turnos, ...(s.habilidad ?? {}) }); // `habilidad`: campos sueltos de la unidad (sigilo, vision, contraEdificios, encanta…)
+  });
+  construir(c.heroe.clave, c.heroe.nombre, 'heroe', c.heroe.arma, 2, eds[0], null, { coste: { ...COSTES_CULTO.heroe.coste }, turnos: COSTES_CULTO.heroe.turnos });
+  construir(c.criatura.clave, c.criatura.nombre, 'criatura', c.criatura.arma, 3, eds[1], null, { coste: { ...COSTES_CULTO.criatura.coste }, turnos: COSTES_CULTO.criatura.turnos, tam: c.tamGigante });
+}
+habilidadesJapon(UNIDADES, ENTRENAMIENTO, CULTOS); // habilidades especiales de las unidades de Japón (sigilo de la kitsune y mejoras de unidad)
+
 // Lo que tienen los dos bandos al empezar (el mapa pone las casillas).
 // Sin soldados al principio: solo el edificio principal y tres obreros.
 export const INICIO = { aldeanos: 3, tropa: [] };
@@ -621,7 +720,16 @@ export const MEJORAS = {
   guarnicion:    { nombre: 'Guarnición', en: 'principal', edad: 2, coste: { madera: 50, piedra: 30 }, turnos: 2, efecto: { guarnicionPrincipal: 1 }, texto: 'Hasta 6 obreros se refugian dentro del edificio principal: no reciben daño y cada uno suma un disparo flojo.' },
   baluarte:      { nombre: 'Baluarte', en: 'principal', edad: 3, requiere: 'guardia', coste: { madera: 60, piedra: 60, mineral: 20 }, turnos: 3, efecto: { pvPrincipal: 0.25, tirosPrincipal: 1 }, texto: 'El edificio principal aguanta un 25 % más y dispara a dos enemigos a la vez.' },
 };
+Object.assign(MEJORAS, MEJORAS_MEXICA); // mejoras de los edificios de los cultos mexicas (mejoras-mexica.js)
 
+// Mejoras propias de cada culto (`CULTOS[id].mejoras`; ver cultos-roma.js y los nórdicos en cultos-datos.js): se compran en el edificio A (`en: 0` o `edificio: 0`) o B (`1`) del culto. Id = `<culto>_<clave>`; `requiere` es una clave del mismo culto.
+// Están en MEJORAS pero NO se enumeran (así el árbol, el traje de cada civilización y las tablas de nombres no las ven); la pantalla las busca también en MEJORAS_CULTO.
+export const MEJORAS_CULTO = {};
+for (const [id, c] of Object.entries(CULTOS)) for (const m of c.mejoras ?? []) {
+  const { clave, en: enA, edificio, requiere, ...resto } = m, en = enA ?? edificio, key = `${idCulto(id)}_${clave}`;
+  MEJORAS_CULTO[key] = { ...resto, en: `${idCulto(id)}_${c.edificios[en].clave}`, ...(requiere ? { requiere: `${idCulto(id)}_${requiere}` } : {}), culto: id };
+  Object.defineProperty(MEJORAS, key, { value: MEJORAS_CULTO[key], enumerable: false, writable: true, configurable: true });
+}
 // ---------------------------------------------------------------
 // Sitios del mapa (fase 9): lugares por los que pelear, a medio camino y ocultos por la niebla hasta explorarlos. Su sitio está en mapa.js.
 // Se toman dejando una unidad encima durante un turno completo sin enemigos pegados; se pierden si el rival hace lo mismo.

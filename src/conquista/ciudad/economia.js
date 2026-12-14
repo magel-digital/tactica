@@ -10,11 +10,11 @@
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
 import {
-  BENDICIONES, GRUPOS, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
+  BENDICIONES, CULTOS, GRUPOS, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, RITUAL, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
 import {
   casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
-  recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, datosPrincipal, obreroDeCampo, topeDeCorral,
+  recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, datosPrincipal, obreroDeCampo, topeDeCorral, ajustarCoste,
 } from './estado.js';
 
 import { planDeMejoraMuro } from './muro.js';
@@ -35,7 +35,7 @@ export const tieneMina = (estado, bando, n) => estado.edificios.some((e) => e.ti
 export function cuantoRinde(estado, bando, fuente, factor = 1) {
   const extra = bonoDe(estado, bando, 'recogida') + (fuente === 'bosque' ? bonoDe(estado, bando, 'recogidaBosque') : 0)
     + (fuente === 'cantera' ? bonoDe(estado, bando, 'recogidaCantera') : 0) + (FUENTES_YACIMIENTO.includes(fuente) ? bonoDe(estado, bando, 'recogidaMineral') : 0)
-    + (fuente === 'silvestre' || fuente === 'venado' || fuente === 'guajolote' || fuente === 'pesca' ? bonoDe(estado, bando, 'recogidaComida') : 0); // fase 24
+    + (fuente === 'silvestre' || fuente === 'venado' || fuente === 'guajolote' || fuente === 'pesca' ? bonoDe(estado, bando, 'recogidaComida') : 0) + (fuente === 'pesca' ? bonoDe(estado, bando, 'recogidaPesca') : 0); // fase 24
   return Math.max(1, Math.round(PRODUCCION[fuente] * factor * (1 + extra)));
 }
 
@@ -352,7 +352,7 @@ export function obrerosParaEntrenar(estado, edificio, tipo = null, lejos = false
 }
 
 // Coste y turnos de entrenar `tipo` según de dónde venga quien entra.
-export const costeDeEntrenar = (tipo, reentrena) => (reentrena && UNIDADES[tipo].reentrena ? UNIDADES[tipo].reentrena.coste : UNIDADES[tipo].coste);
+export const costeDeEntrenar = (tipo, reentrena, estado = null, bando = null) => ajustarCoste(estado, bando, tipo, reentrena && UNIDADES[tipo].reentrena ? UNIDADES[tipo].reentrena.coste : UNIDADES[tipo].coste); // con el recargo del héroe caído y la rebaja de soldados
 export const turnosDeEntrenar = (tipo, reentrena, estado = null, bando = null) => {
   let base = reentrena && UNIDADES[tipo].reentrena ? UNIDADES[tipo].reentrena.turnos : UNIDADES[tipo].turnos;
   if (estado && bando && UNIDADES[tipo].en === 'guerreros' && bonoDe(estado, bando, 'entrenarRapido')) base = Math.max(1, Math.round(base * (1 - bonoDe(estado, bando, 'entrenarRapido')))); // Orden de los guerreros
@@ -371,6 +371,10 @@ function motivoDeOferta(estado, edificio, tipo) {
   if (!edificio.terminado) return 'La obra aún no está terminada.';
   if (def.civ) { if (civDe(estado, bando) !== def.civ) return 'Esa tropa es de otra civilización: la tuya no puede entrenarla.'; if (edadDe(estado, bando) < def.edad) return 'Aún no se conoce esa tropa: falta avanzar de edad.'; } // unidad especial de una civilización (fase 28)
   else if (fila ? edadDe(estado, bando) < fila.edad : !TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
+  if (def.culto) { // los cultos: solo quien eligió ese culto, y el héroe y la criatura solo uno a la vez (vivo o en cola)
+    if (estado.jugadores[bando].culto !== def.culto) return 'Esa tropa es de otro culto: el tuyo no puede entrenarla.';
+    if (def.unico && (estado.unidades.filter((x) => x.bando === bando && x.tipo === tipo).length + edificiosDe(estado, bando).filter((e) => e.entrena?.tipo === tipo || e.cola?.some((i) => i.tipo === tipo)).length >= (def.criatura ? CULTOS[def.culto]?.criatura?.max ?? 1 : 1))) return def.heroe ? 'Ya tienes a tu héroe.' : 'Ya tienes a tu criatura.';
+  }
   return null;
 }
 // Motivo por el que ese edificio no puede empezar a entrenar ese tipo ahora (null si puede). `reentrena`: se paga el precio de reentrenar.
@@ -379,14 +383,14 @@ export function motivoNoEntrenar(estado, edificio, tipo, reentrena = false) {
   const oferta = motivoDeOferta(estado, edificio, tipo);
   if (oferta) return oferta;
   if (edificio.entrena && (edificio.cola?.length ?? 0) >= ENTRENAMIENTO_COLA) return `La cola está llena (${ENTRENAMIENTO_COLA} esperando).`;
-  const coste = costeDeEntrenar(tipo, reentrena);
+  const coste = costeDeEntrenar(tipo, reentrena, estado, edificio.bando);
   if (!puedePagar(estado, edificio.bando, coste)) return faltaTexto(estado, edificio.bando, coste);
   return null;
 }
 
 // v 13-29: CREAR tropa directamente en el edificio militar (sin obrero que entre). Cuesta lo que costaba el obrero más lo que costaba convertirlo (misma suma de siempre),
 // ocupa población desde que se encarga y entra en la misma cola del edificio (hasta CREAR_COLA en total); sale junto al edificio y, si el edificio tiene punto de reunión, va allí.
-export const costeDeCrear = (tipo) => Object.fromEntries(Object.entries(sumar({}, UNIDADES.aldeano.coste)).map(([r]) => [r, (UNIDADES.aldeano.coste[r] ?? 0) + (UNIDADES[tipo].coste[r] ?? 0)]).filter(([, n]) => n > 0));
+export const costeDeCrear = (tipo, estado = null, bando = null) => ajustarCoste(estado, bando, tipo, Object.fromEntries(Object.entries(sumar({}, UNIDADES.aldeano.coste)).map(([r]) => [r, (UNIDADES.aldeano.coste[r] ?? 0) + (UNIDADES[tipo].coste[r] ?? 0)]).concat(Object.keys(UNIDADES[tipo].coste).filter((r) => !(r in UNIDADES.aldeano.coste)).map((r) => [r, UNIDADES[tipo].coste[r]])).filter(([, n]) => n > 0)));
 export const turnosDeCrear = (tipo, estado = null, bando = null) => turnosDeEntrenar(tipo, false, estado, bando);
 export const enColaDe = (edificio) => (edificio.entrena ? 1 : 0) + (edificio.cola?.length ?? 0);
 export function motivoNoCrear(estado, edificio, tipo) {
@@ -395,7 +399,7 @@ export function motivoNoCrear(estado, edificio, tipo) {
   const bando = edificio.bando;
   if (enColaDe(edificio) >= CREAR_COLA) return `La cola está llena (${CREAR_COLA} en total).`;
   if (poblacion(estado, bando) >= topePoblacion(estado, bando)) return `Población al tope (${topePoblacion(estado, bando)}): construye una Casa.`;
-  const coste = costeDeCrear(tipo);
+  const coste = costeDeCrear(tipo, estado, bando);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
   return null;
 }
@@ -403,12 +407,13 @@ export function motivoNoCrear(estado, edificio, tipo) {
 export function crearEnEdificio(estado, e, tipo) {
   const motivo = motivoNoCrear(estado, e, tipo);
   if (motivo) throw new Error(motivo);
-  for (const [r, n] of Object.entries(costeDeCrear(tipo))) recursosDe(estado, e.bando)[r] -= n;
-  const item = { tipo, restante: turnosDeCrear(tipo, estado, e.bando), de: 'aldeano', directo: true };
+  const pagado = costeDeCrear(tipo, estado, e.bando);
+  for (const [r, n] of Object.entries(pagado)) recursosDe(estado, e.bando)[r] -= n;
+  const item = { tipo, restante: turnosDeCrear(tipo, estado, e.bando), de: 'aldeano', directo: true, pagado };
   if (!e.entrena) e.entrena = item; else (e.cola ??= []).push(item);
 }
 // Lo que se devuelve al cancelar un elemento de la cola: lo pagado (si lo creó el edificio, el coste completo; si entró un obrero o un soldado, lo de siempre).
-export const costePagadoDe = (it) => (it.directo ? costeDeCrear(it.tipo) : costeDeEntrenar(it.tipo, it.de !== 'aldeano'));
+export const costePagadoDe = (it) => it.pagado ?? (it.directo ? costeDeCrear(it.tipo) : costeDeEntrenar(it.tipo, it.de !== 'aldeano')); // lo que se pagó de verdad (con recargo y rebaja)
 
 // Adónde va una unidad recién creada que no es obrero: la casilla del punto de reunión del edificio (o, si no se puede pisar, la libre más cercana a ella). Sin punto, se queda.
 function mandarSoldadoAReunion(estado, u, r) {
@@ -452,9 +457,10 @@ export function entrarAEntrenar(estado, e, u, tipo) {
   const reentrena = !esAldeano(u);
   const motivo = motivoNoEntrenar(estado, e, tipo, reentrena);
   if (motivo) throw new Error(motivo);
-  for (const [r, n] of Object.entries(costeDeEntrenar(tipo, reentrena))) recursosDe(estado, e.bando)[r] -= n;
+  const pagado = costeDeEntrenar(tipo, reentrena, estado, e.bando);
+  for (const [r, n] of Object.entries(pagado)) recursosDe(estado, e.bando)[r] -= n;
   estado.unidades = estado.unidades.filter((x) => x.id !== u.id);
-  const item = { tipo, restante: turnosDeEntrenar(tipo, reentrena, estado, e.bando), de: u.tipo };
+  const item = { tipo, restante: turnosDeEntrenar(tipo, reentrena, estado, e.bando), de: u.tipo, pagado };
   if (!e.entrena) e.entrena = item; else (e.cola ??= []).push(item);
 }
 
@@ -748,6 +754,7 @@ export function iniciarTurno(estado, bando) {
   // 3b. Manantiales tuyos: comida fija cada turno (la toma de arriba ya cuenta). Fase 12: antes se sumaba DESPUÉS de guardar lo recogido y la comida
   // del manantial salía en el resumen pero no llegaba al almacén; ahora se suma antes y llega de verdad.
   if (bonoDe(estado, bando, 'tributo')) for (const r of RECURSOS) entra[r] += porPulso(jugador, `tributo${r}`, bonoDe(estado, bando, 'tributo')); // Tributo (4.ª edad)
+  if (jugador.culto) jugador.recursos.favor = (jugador.recursos.favor ?? 0) + porPulso(jugador, 'favorCulto', edificiosDe(estado, bando).filter((x) => x.terminado && EDIFICIOS[x.tipo]?.culto).length * (CULTOS[jugador.culto]?.favorPorEdificio ?? RITUAL.favorPorTurno)); // el favor del culto: sube con sus edificios
   entra.comida += porPulso(jugador, 'cosechaManantial', sitiosDe(estado, bando, 'manantial').length * SITIOS.manantial.comida);
   sumar(jugador.recursos, entra);
   sumar(jugador.cosechado, entra);
@@ -797,7 +804,8 @@ export function iniciarTurno(estado, bando) {
         e.pvMax = nuevo;
       }
       lineas.push(`Tu pueblo entra en la ${EDADES[jugador.edad - 1]}.`);
-      if (jugador.edad >= 2 && jugador.edad <= 4 && !jugador.bendiciones?.some((id) => BENDICIONES[id]?.edad === jugador.edad)) jugador.bendicionPendiente = jugador.edad; // fase 25: toca elegir bendición
+      if (jugador.edad === 2 || jugador.edad === 4) jugador.bonifPendiente = jugador.edad === 2 ? 't1' : 't2'; // las bonificaciones de civilización: una de 3 al llegar a la 2.ª y otra al llegar a la 4.ª
+      if (jugador.edad === 2 && !jugador.culto) jugador.cultoPendiente = 2; // los cultos sustituyen a las bendiciones: al llegar a la 2.ª edad toca elegir culto (una sola vez)
     }
   }
 

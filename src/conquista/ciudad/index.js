@@ -20,3 +20,7 @@ export { siguienteObjetivo, objetivosDeEdad, objetivoVivo } from './guia.js';
 export { decidirOrden, jugarTurno } from './ia.js';
 export { avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, primeroEnPulso } from './pulso.js';
 export * from './bendiciones.js';
+export * from './cultos.js'
+export * from './bonif-civ.js'
+export * from './ritual.js'
+export { BONIF_CIV, bonifPorId, EDAD_DEL_TRAMO } from './bonif-datos.js';

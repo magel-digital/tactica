@@ -11,7 +11,9 @@
 // Fase 15: la máquina sube a la 3.ª edad cuando puede (con al menos 4 soldados), mete algún guerrero águila entre la tropa de cuerpo y compra calzadas, armadura de algodón y flechas de fuego.
 // Fase 13: la máquina entrena tropa antes que obras en la 2.ª edad, manda a su obrero más cercano a la casa si andan lejos y usa el corral de fieras.
 
-import { IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO, REPARACION, alCambiarMapa } from './datos.js';
+import { eleccionCultoDeLaMaquina } from './cultos.js';
+import { eleccionBonifDeLaMaquina } from './bonif-civ.js';
+import { CULTOS, ENTRENAMIENTO, idCulto, IA, TROPA_POR_EDAD, UNIDADES, EDIFICIOS, AVANCE_EDAD, MEJORAS, ENTREGA, FILAS, COLUMNAS, BONO_ATALAYA, EDADES_JUGABLES, CORRAL_TRABAJO, REPARACION, alCambiarMapa } from './datos.js';
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
   unidadesDe, edificiosDe, principal, otroBando, rivalConocido, edificiosRivalesConocidos, esAldeano, esSoldado, esAtalaya, distancia, alcanzables, unidadEn, edificioEn, vecinos4,
@@ -253,7 +255,7 @@ function decidirEconomia(estado, bando) {
   const peligro = enemigosCerca(estado, bando, pob ?? { fila: 0, columna: 0 }, IA.radioDefensa).length > 0;
   const ahorrando = prep && !peligro && soldados.length >= 2 && edad === 1;
   const minimoObreros = peligro ? 3 : Math.max(4, Math.min(7, Math.ceil(objetivoAldeanos * 0.6)));
-  const entrenadores = ['guerreros', 'puesto', 'dardos', 'cuadra'].flatMap((t) => edificiosDe(estado, bando, t)).filter((e) => e.terminado && !e.entrena);
+  const entrenadores = edificiosDe(estado, bando).filter((e) => ['guerreros', 'puesto', 'dardos', 'cuadra'].includes(e.tipo) || (EDIFICIOS[e.tipo].culto && EDIFICIOS[e.tipo].culto === estado.jugadores[bando].culto)).filter((e) => e.terminado && !e.entrena); // los cultos: también sus edificios
   const preferido = elegirTropa(estado, bando, soldados);
   const topeTropa = topeDeSoldados(estado, peligro);
   const ordenDeTropa = () => {
@@ -261,7 +263,9 @@ function decidirEconomia(estado, bando) {
     for (const cg of entrenadores) {
       if (ahorrando || ahorra3) break;
       if (aldeanos.some((u) => u.destino?.tipo === 'entrenar' && u.destino.edificio === cg.id)) continue; // ya hay un obrero de camino a esa casa: no se manda otro ni se repite la orden
-      const ofertas = TROPA_POR_EDAD[edad].filter((t) => UNIDADES[t].en === cg.tipo).sort((a, b) => (b === preferido) - (a === preferido));
+      const ofertas = EDIFICIOS[cg.tipo].culto
+        ? ENTRENAMIENTO[cg.tipo].filter((f) => f.edad <= edad).sort((a, b) => b.edad - a.edad).map((f) => f.unidad) // los cultos: lo más nuevo primero (el héroe y la criatura solo uno: lo comprueba motivoNoEntrenar)
+        : TROPA_POR_EDAD[edad].filter((t) => UNIDADES[t].en === cg.tipo).sort((a, b) => (b === preferido) - (a === preferido));
       for (const tipo of ofertas) {
         // Primero reentrenar a un soldado de la unidad anterior (más barato y no resta obreros); si no hay, convertir un obrero.
         const re = UNIDADES[tipo].reentrena;
@@ -318,6 +322,9 @@ function decidirEconomia(estado, bando) {
     && ['granero', 'lenera', 'canteria'].some((t) => edificiosDe(estado, bando, t).length); // solo después de la primera entrega: antes, las entregas mandan
   if (!quiere && estado.vivo && !esperaGuerreros && !esperaTorre) { const f = entregaQueFalta(estado, bando, [...aldeanos, ...soldados], enObra); if (f) { quiere = pedir(f.tipo); foco = f.foco; } } // fase 14: entrega junto al recurso (antes que el primer campo: el bosque queda lejos del principal)
   if (!quiere && !milpas.length && !enObra('milpa')) quiere = pedir('milpa');
+  if (!quiere && estado.jugadores[bando].culto && edad >= 2 && casasG.length && aldeanos.length >= 7) { // los cultos: levanta sus dos edificios en cuanto puede
+    for (const t of CULTOS[estado.jugadores[bando].culto].edificios.map((x) => `${idCulto(estado.jugadores[bando].culto)}_${x.clave}`)) if (!edificiosDe(estado, bando, t).length && !enObra(t)) { quiere = pedir(t); if (quiere) break; }
+  }
   if (!quiere && !casas.length && !enObra('casa') && aldeanos.length >= 4) quiere = pedir('casa');
   if (!quiere && !casasG.length && !enObra('guerreros') && aldeanos.length >= IA.estilos[perfil(estado, bando).estilo].casaGuerrerosCon) quiere = pedir('guerreros');
   if (!quiere && !corrales.length && !enObra('corral') && aldeanos.length >= 5) quiere = pedir('corral');
@@ -753,6 +760,8 @@ function decidirHuida(estado, bando, u) {
 export function decidirOrden(estado) {
   const bando = estado.bandoActivo;
   if (estado.ganador) return { tipo: 'terminar' };
+  if (estado.jugadores[bando].bonifPendiente) { const id = eleccionBonifDeLaMaquina(estado, bando); if (id) return { tipo: 'elegirbonif', id }; }
+  if (estado.jugadores[bando].cultoPendiente) { const id = eleccionCultoDeLaMaquina(estado, bando); if (id) return { tipo: 'elegirculto', id }; } // los cultos: elige el suyo al llegar a la 2.ª edad
   // 1. Los aldeanos en peligro, luego los soldados (atacar antes de que el movimiento de los demás estorbe), luego la economía y los aldeanos.
   for (const u of aldeanosDe(estado, bando)) { const h = decidirHuida(estado, bando, u); if (h) return h; }
   const rival = rivalConocido(estado, bando);

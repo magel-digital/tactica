@@ -19,7 +19,8 @@
 //  - provisional: true mientras el dibujo sea de sustitución (o un recorte de otra prueba que no encaja del todo).
 // Las piezas que el dibujante entrega ya acabadas se miden a 256 píxeles por casilla de ancho (por ejemplo, ancho 1.5 → 384 px de ancho).
 
-import { CIVILIZACIONES } from '../../conquista/ciudad/datos.js';
+import { CIVILIZACIONES, CULTOS, idCulto } from '../../conquista/ciudad/datos.js';
+import { MEDIDAS_CULTOS } from './cultos-medidas.js';
 import { urlFigura } from '../arte.js';
 
 export const VISTA_DIBUJOS = 'frontal alta';
@@ -302,12 +303,104 @@ const ANCLA_NORDICOS = { 'avena-silvestre': 0.94, ganso: 0.94, 'ganso-pocos': 0.
 for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_NORDICOS)) {
   DIBUJOS[`nordicos/${k}`] = { imagen: `arte-comic/nordicos/${k}.webp`, ancho, ancla: [0.5, ANCLA_NORDICOS[k] ?? 0.97], proporcion, provisional: false, civ: 'nordicos', pedido: `Nórdicos: ${k}.` };
 }
+// Dibujos de la ciudad de Roma (arte-comic/roma/, preparados con tools/preparar-arte-roma.py). Mismas claves que Japón con el prefijo «roma/»; el ancho parte del de los nórdicos y la proporción sale del recorte.
+const MEDIDAS_ROMA = {
+  'ganso': [0.7, 1.2451],
+  'ganso-pocos': [0.55, 0.8594],
+  'trigo-silvestre': [0.85, 0.9844],
+  'yacimiento-hierro': [0.8, 0.7469],
+  'arqueros-1': [1.1, 0.8594],
+  'arqueros-2': [1.1, 0.7875],
+  'arqueros-3': [1.1, 0.7828],
+  'arqueros-4': [1.1, 0.8078],
+  'atalaya-1': [0.55, 1.596],
+  'atalaya-2': [0.55, 1.5881],
+  'atalaya-3': [0.5, 1.7582],
+  'atalaya-4': [0.62, 1.7439],
+  'campo-1': [1.2, 0.8094],
+  'campo-2': [1.3, 0.8641],
+  'campo-3': [1.35, 0.8656],
+  'campo-4': [1.3, 0.8203],
+  'canteria-1': [1.1, 0.8313],
+  'canteria-2': [1.05, 0.8406],
+  'canteria-3': [1.1, 0.9141],
+  'canteria-4': [1.1, 0.9047],
+  'casa-1': [1.1, 1.0922],
+  'casa-2': [0.95, 0.8297],
+  'casa-3': [1.0, 0.8484],
+  'casa-4': [1.05, 0.9781],
+  'corral-1': [1.1, 0.7766],
+  'corral-2': [1.1, 0.8078],
+  'corral-3': [1.1, 0.8781],
+  'corral-4': [1.1, 0.8547],
+  'defensa-1': [1.0, 0.5687],
+  'defensa-2': [1.0, 0.6312],
+  'defensa-3': [1.0, 0.5781],
+  'defensa-4': [1.0, 0.6062],
+  'emblema-1': [1.0, 1.0105],
+  'emblema-2': [1.0, 1.0213],
+  'emblema-3': [1.0, 1.0213],
+  'emblema-4': [1.0, 1.0213],
+  'establo-2': [1.35, 0.7578],
+  'establo-3': [1.45, 0.7547],
+  'establo-4': [1.1, 0.8156],
+  'granero-1': [0.8, 1.0684],
+  'granero-2': [0.95, 0.9594],
+  'granero-3': [1.1, 0.9313],
+  'granero-4': [1.1, 0.775],
+  'guerreros-1': [1.2, 0.7625],
+  'guerreros-2': [1.2, 0.7859],
+  'guerreros-3': [1.25, 0.7156],
+  'guerreros-4': [1.5, 0.9187],
+  'lenera-1': [1.1, 0.7672],
+  'lenera-2': [1.05, 0.8125],
+  'lenera-3': [1.1, 0.7875],
+  'lenera-4': [1.1, 0.7937],
+  'maravilla-4': [1.3, 1.0356],
+  'mercado-3': [1.05, 0.5328],
+  'mercado-4': [1.2, 0.7547],
+  'mina-2': [0.95, 0.8375],
+  'mina-3': [1.15, 0.8844],
+  'mina-4': [1.2, 0.8547],
+  'molino-2': [1.0, 0.8359],
+  'molino-3': [1.0, 0.8047],
+  'molino-4': [1.0, 0.8625],
+  'principal-1': [1.5, 0.825],
+  'principal-2': [1.3, 0.8125],
+  'principal-3': [1.6, 0.8609],
+  'principal-4': [1.4, 0.9187],
+  'puerta-1': [1.0, 0.6125],
+  'puerta-2': [0.8, 0.6734],
+  'puerta-3': [1.0, 0.7156],
+  'puerta-4': [0.9, 0.7797],
+  'templo-3': [0.95, 1.2826],
+  'templo-4': [1.0, 1.17],
+  'tiro-2': [1.15, 0.6516],
+  'tiro-3': [1.1, 0.6859],
+  'tiro-4': [1.1, 0.7516]
+};
+for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_ROMA)) {
+  DIBUJOS[`roma/${k}`] = { imagen: `arte-comic/roma/${k}.webp`, ancho, ancla: [0.5, ['ganso', 'ganso-pocos', 'trigo-silvestre'].includes(k) ? 0.94 : k === 'yacimiento-hierro' ? 0.92 : 0.97], proporcion, provisional: false, civ: 'roma', pedido: `Roma: ${k}.` };
+}
+// Los cultos: cada edificio de culto tiene su dibujo (edades desde la suya hasta la 4.ª) con la clave `[civ/]<id del edificio>-<edad>`. Si aún no tiene dibujo propio
+// (`MEDIDAS_CULTOS` no lo trae), usa el de su papel (guerreros o templo) de la civilización: así ningún edificio de culto queda invisible.
+for (const [id, c] of Object.entries(CULTOS)) {
+  const pre = c.civ === 'mexica' ? '' : `${c.civ}/`;
+  for (const ed of c.edificios) {
+    const uid = `${idCulto(id)}_${ed.clave}`, m = MEDIDAS_CULTOS[uid];
+    for (let edad = ed.edad; edad <= 4; edad += 1) {
+      if (m) { DIBUJOS[`${pre}${uid}-${edad}`] = { imagen: `arte-comic/cultos/edificios/${uid}.webp`, ancho: m[0], ancla: [0.5, 0.97], proporcion: m[1], provisional: false, civ: c.civ, pedido: `${c.nombre}: ${ed.nombre}.` }; continue; }
+      const ks = clavesConRespaldo({ tipo: ed.papel, edad, civ: c.civ }), k = ks.find((x) => DIBUJOS[x].imagen) ?? ks[0]; // el primero que tenga imagen (hay edades que aún dibuja el código)
+      if (k) DIBUJOS[`${pre}${uid}-${edad}`] = { ...DIBUJOS[k], civ: c.civ, provisional: true, pedido: `${c.nombre}: ${ed.nombre} (dibujo de sustitución).` };
+    }
+  }
+}
 // Ruta de la figura de una unidad: las mexicas están en assets/figuras (precargadas); las japonesas, en arte-comic/japon/figuras (solo se piden si juega Japón).
-export const urlFiguraCiudad = (tipo, rango = 1) => (tipo.startsWith('japon-') ? `arte-comic/japon/figuras/${tipo}-${rango}.png` : tipo.startsWith('nordicos-') ? `arte-comic/nordicos/figuras/${tipo}-${rango}.png` : urlFigura(tipo, rango));
+export const urlFiguraCiudad = (tipo, rango = 1) => (tipo.startsWith('culto-') ? `arte-comic/cultos/figuras/${tipo}-${rango}.png` : tipo.startsWith('japon-') ? `arte-comic/japon/figuras/${tipo}-${rango}.png` : tipo.startsWith('roma-') ? `arte-comic/roma/figuras/${tipo}-${rango}.png` : tipo.startsWith('nordicos-') ? `arte-comic/nordicos/figuras/${tipo}-${rango}.png` : urlFigura(tipo, rango));
 // Qué dibujo japonés sustituye a uno mexicano de recurso del mapa (los que no están aquí —bosque, cantera, pesca, venados, cobre, oro— se comparten).
 export const ALIAS_JAPON = { 'maiz-silvestre': 'arroz-silvestre', guajolote: 'faisan', 'guajolote-pocos': 'faisan-pocos', yacimiento: 'yacimiento-hierro' };
 // Por civilización: qué dibujo suyo sustituye a uno mexicano de recurso (los nórdicos: avena silvestre, gansos y hierro de turbera; bosque, cantera, pesca, venados, cobre y oro se comparten).
-export const ALIAS_RECURSOS = { japon: ALIAS_JAPON, nordicos: { 'maiz-silvestre': 'avena-silvestre', guajolote: 'ganso', 'guajolote-pocos': 'ganso-pocos', yacimiento: 'yacimiento-hierro' } };
+export const ALIAS_RECURSOS = { japon: ALIAS_JAPON, roma: { 'maiz-silvestre': 'trigo-silvestre', guajolote: 'ganso', 'guajolote-pocos': 'ganso-pocos', yacimiento: 'yacimiento-hierro' }, nordicos: { 'maiz-silvestre': 'avena-silvestre', guajolote: 'ganso', 'guajolote-pocos': 'ganso-pocos', yacimiento: 'yacimiento-hierro' } };
 // Escenas propias de Japón (bambú, cerezo, pino, arce…): ya recortadas, aún sin sitio en el mapa.
 export const ESCENARIO_JAPON = ['bambu', 'cerezo', 'pino', 'arce', 'bosque', 'linterna', 'rocas', 'lirios', 'arco', 'puente'];
 

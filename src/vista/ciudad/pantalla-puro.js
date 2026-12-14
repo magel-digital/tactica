@@ -3,6 +3,7 @@
 // Módulo: Conquista · ciudad mexica (pantalla, fase 14). No dibuja nada ni toca el DOM; lee las reglas solo por su puerta pública.
 
 import * as R from '../../conquista/ciudad/index.js';
+import { TIRAS_CULTOS } from './cultos-tiras.js';
 
 const { EDIFICIOS, UNIDADES, ENTRENAMIENTO, MEJORAS, POBLACION, PRODUCCION, EDADES_JUGABLES, RECURSOS, NOMBRE_RECURSO, MERCADO } = R;
 
@@ -181,6 +182,10 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
     const motObrero = e.produccion ? R.motivoNoEncolar(estado, e, 'aldeano') : R.motivoNoReclutar(estado, e, 'aldeano'); // v 13-33: ya creando, cada toque añade uno a la cola
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Un obrero nuevo: recoge y construye.' });
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Tres obreros seguidos, uno tras otro.' });
+    if (pob.culto && pob.edad >= R.RITUAL.edadMinima && !pob.convertido && R.principal(estado, J)?.id === e.id) { // el ritual de conversión del culto
+      const cu = R.CULTOS[pob.culto], rit = R.ritualDe(pob.culto);
+      P({ acc: 'ritual', datos: {}, titulo: pob.ritual ? 'Ritual en marcha' : `Ritual: ${rit.nombre ?? cu.nombre}`, sub: pob.ritual ? `quedan ${Math.ceil(pob.ritual.restante * 1.5)} s` : `${R.costeRitualTexto(pob.culto)} · ${Math.round(rit.pulsos * 1.5)} s`, motivo: R.motivoNoRitual(estado, J), icono: { tipo: 'glifo', valor: '✦' }, info: `${rit.resumen ? `${rit.resumen} ` : ''}Al terminar, tu civilización se convierte: ${rit.conversionTexto ?? cu.conversionTexto ?? 'un extra para siempre'}. ${cu.usoTexto ? cu.usoTexto + ' ' : ''}Si el rival derriba el edificio del culto antes de que acabe, se corta y pierdes parte del coste.` });
+    }
     if (!pob.avance && pob.edad < EDADES_JUGABLES && R.principal(estado, J)?.id === e.id) { // la segunda base no sube de edad: se sube desde la primera
       const AVANCE_EDAD = R.avanceDe(pob.edad);
       P({ acc: 'avanzar', datos: {}, titulo: `Subir a ${R.nombreEdad(pob.edad + 1)}`, sub: `${R.costeTexto(R.costeDeAvance(estado, J))} · ${turnosTxt(AVANCE_EDAD.turnos)}`, motivo: R.motivoNoAvanzar(estado, J), icono: { tipo: 'glifo', valor: '★' }, info: `Te lleva a la ${R.nombreEdad(pob.edad + 1)}. Pide ${AVANCE_EDAD.requisitos.map((t) => EDIFICIOS[t].etiqueta).join(' y ')} terminadas; todos tus edificios cambian a su dibujo nuevo a la vez.` });
@@ -220,7 +225,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
       if (fila.civ && fila.civ !== R.civDe(estado, J)) continue; // fase 28: las tropas especiales de otra civilización ni se enseñan
       const t = fila.unidad, re = UNIDADES[t].reentrena, cerrada = fila.edad > edad;
       const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : R.motivoNoCrear(estado, e, t);
-      P({ acc: 'crear', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}Crear ${UNIDADES[t].nombre.toLowerCase()}`, sub: `${R.costeTexto(R.costeDeCrear(t))} · ${turnosTxt(R.turnosDeCrear(t, estado, J))}${re ? `<br>o asciende: ${R.costeTexto(re.coste)}` : ''}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.` });
+      P({ acc: 'crear', datos: { u: t }, titulo: `${cerrada ? '🔒 ' : ''}Crear ${UNIDADES[t].nombre.toLowerCase()}`, sub: `${R.costeTexto(R.costeDeCrear(t, estado, J))} · ${turnosTxt(R.turnosDeCrear(t, estado, J))}${re ? `<br>o asciende: ${R.costeTexto(re.coste)}` : ''}`, motivo: mot, icono: { tipo: 'tropa', valor: t }, info: `Fuerte: ${UNIDADES[t].papel.fuerte}. Débil: ${UNIDADES[t].papel.debil}.` });
     }
     P({ acc: 'reunion', datos: {}, titulo: e.reunion ? 'Cambiar punto' : 'Punto de reunión', sub: e.reunion ? 'adónde va la tropa nueva' : 'adónde irá la tropa nueva', motivo: '', icono: { tipo: 'glifo', valor: '⚑' }, info: 'Toca después una casilla: la tropa que crees aquí irá allí al salir. No mueve a la que ya tienes.' });
     if (e.reunion) M({ acc: 'reunion-quitar', datos: {}, titulo: 'Quitar el punto', sub: 'la tropa se queda junto al edificio', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
@@ -229,7 +234,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: e.colaObreros?.length ? 'Cancelar el último de la cola' : `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   const j = estado.jugadores[J];
   const hechas = []; // v 13-26: las ya compradas siguen a la vista, al final, apagadas y marcadas con ✓
-  for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo || x.tambienEn?.includes(e.tipo))) {
+  for (const [id, m] of [...Object.entries(MEJORAS), ...Object.entries(R.MEJORAS_CULTO)].filter(([, x]) => x.en === e.tipo || x.tambienEn?.includes(e.tipo))) {
     if (j.mejoras.includes(id)) { hechas.push([id, m]); continue; }
     const antes = m.requiere && !j.mejoras.includes(m.requiere) ? MEJORAS[m.requiere].nombre : null, cerrada = m.edad > edad || !!antes;
     M({ acc: 'investigar', datos: { m: id }, titulo: `${cerrada ? '🔒 ' : ''}${m.nombre}`, sub: `${antes ? `Antes: ${antes} · ` : m.edad > edad ? `${R.nombreEdad(m.edad)} · ` : ''}${R.costeTexto(R.costeDeMejora(estado, J, id))} · ${turnosTxt(m.turnos)}<br><span class="ci-mtxt">${m.texto}</span>`, motivo: R.motivoNoInvestigar(estado, e, id), icono: { tipo: 'glifo', valor: '✦' }, info: m.texto });
@@ -388,8 +393,8 @@ export function fotogramaDeUnidad({ msDesdeAccion = null, atacar = true, ...rest
 }
 // ¿Tiene tiras de animación esta figura? Las de Japón con hoja: campesinos y tropas (la figura es [nombre, rango]).
 const ANIMADAS_JAPON = new Set(['japon-campesino', 'japon-campesina', 'japon-lancero', 'japon-lancero-hierro', 'japon-arquero', 'japon-arco-largo', 'japon-monje-guerrero', 'japon-monje-sanador', 'japon-samurai', 'japon-artificiero', 'japon-jinete', 'japon-ninja']);
-export const figuraAnimada = (def) => !!def && ANIMADAS_JAPON.has(def[0]);
-export const urlTiraAldeano = (def, anim) => `arte-comic/japon/figuras/${def[0]}-${def[1]}-${anim}.png`; // japon-lancero-1-atacar.png
+export const figuraAnimada = (def) => !!def && (ANIMADAS_JAPON.has(def[0]) || TIRAS_CULTOS.has(def[0])); // Japón y las figuras de los cultos con tira
+export const urlTiraAldeano = (def, anim) => (TIRAS_CULTOS.has(def[0]) ? `arte-comic/cultos/tiras/${def[0]}-${def[1]}-${anim}.png` : `arte-comic/japon/figuras/${def[0]}-${def[1]}-${anim}.png`); // japon-lancero-1-atacar.png
 // Ancho de un fotograma de la tira (en píxeles de la imagen): la tira tiene 4 fotogramas; si el arma no cabía en 128 px, los fotogramas son más anchos y se pintan centrados igual.
 export const anchoDeFotograma = (anchoImagen) => Math.max(1, Math.round((Number(anchoImagen) || 0) / FOTOGRAMAS_ANIMACION));
 // Hacia dónde mira: +1 derecha, -1 izquierda (por lo que se movió en columnas); sin movimiento, como estaba.

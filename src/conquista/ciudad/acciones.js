@@ -15,6 +15,7 @@
 import { alcanceValido } from '../../reglas/index.js';
 import {
   ORDENES, DEFENSA_CIUDAD, GUARNICION, GRUPOS, SIGILO, SEGUNDA_BASE, EDIFICIOS, UNIDADES, ENTRENAMIENTO, ORDEN_CONSTRUIBLES, EDADES_JUGABLES, EDADES, BENDICION, DANO_AL_CAER_ATALAYA, OBRA, BANDOS, CORRAL, MEJORAS, TIEMPO_REAL, FUENTES_YACIMIENTO, EDAD_MINA_FUENTE, MERCADO, RECURSOS, NOMBRE_RECURSO, REPARACION, DESMANTELAR,
+  CULTOS, RITUAL,
 } from './datos.js';
 import {
   alcanzables, unidadPorId, edificioPorId, unidadEn, edificioEn, nodoEn, vecinos4, terrenoEn, enMapa, esAldeano, esSoldado, combatiente, esAtalaya,
@@ -27,6 +28,9 @@ import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
 import { elegirBendicion } from './bendiciones.js';
+import { elegirCulto } from './cultos.js';
+import { elegirBonif } from './bonif-civ.js';
+import { empezarRitual } from './ritual.js';
 
 const falla = (texto) => { throw new Error(texto); };
 const nombreU = (u) => UNIDADES[u.tipo].nombre;
@@ -161,6 +165,7 @@ export function motivoNoConstruir(estado, bando, tipo, sobreMuro = false) {
   const def = EDIFICIOS[tipo];
   if (!def || !ORDEN_CONSTRUIBLES.includes(tipo)) return 'Eso no se puede construir.';
   if (def.soloVivo && !estado.vivo) return 'Ese edificio solo se construye en el modo en tiempo real.';
+  if (def.culto && estado.jugadores[bando].culto !== def.culto) return 'Ese edificio es de otro culto: el tuyo no puede construirlo.'; // los edificios de cada culto
   if (edadMinimaDe(estado, tipo) > edadDe(estado, bando)) return 'Hay que avanzar de edad para poder construirlo.';
   const coste = costeDeEdificio(estado, bando, tipo, sobreMuro);
   if (!puedePagar(estado, bando, coste)) return faltaTexto(estado, bando, coste);
@@ -249,11 +254,12 @@ function moverA(estado, u, f, c) {
 }
 
 export function retirarUnidad(estado, u, sucesos) {
-  if (estado.vivo && !u.revivio && esSoldado(u) && bonoDe(estado, u.bando, 'resurreccion') && estado.edificios.some((e) => e.bando === u.bando && e.terminado && distancia(e, u) <= BENDICION.radioCiudad)) { // fase 25: Mictlantecuhtli
+  if (estado.vivo && !u.revivio && esSoldado(u) && ((bonoDe(estado, u.bando, 'resurreccion') && estado.edificios.some((e) => e.bando === u.bando && e.terminado && distancia(e, u) <= BENDICION.radioCiudad)) || UNIDADES[u.tipo]?.renace)) { // renace: los esqueletos del Pacto mexica se recomponen una vez // fase 25: Mictlantecuhtli
     u.revivio = true; u.pv = Math.max(1, Math.round(u.pvMax * BENDICION.mictlanFraccion)); u.destino = null;
     sucesos.push({ tipo: 'revive', clase: 'unidad', id: u.id, nombre: nombreU(u), bando: u.bando, fila: u.fila, columna: u.columna });
     return;
   }
+  if (UNIDADES[u.tipo]?.heroe && estado.jugadores[u.bando]) estado.jugadores[u.bando].heroesCaidos = (estado.jugadores[u.bando].heroesCaidos ?? 0) + 1; // si cae, se recupera pagando más cada vez (+25 %)
   estado.unidades = estado.unidades.filter((x) => x.id !== u.id);
   sucesos.push({ tipo: 'cae', clase: 'unidad', id: u.id, nombre: nombreU(u), bando: u.bando, fila: u.fila, columna: u.columna });
 }
@@ -305,6 +311,7 @@ function atacar(estado, u, orden) {
   const antes = { atacante: u.pv, objetivo: rival.pv };
   u.actuado = true; u.movido = true;
   if (UNIDADES[u.tipo].sigilo) u.descubierto = SIGILO.pulsosDescubierto; // fase 28: al atacar, el ninja queda a la vista
+  if (UNIDADES[u.tipo].encanta && !edificio && prev.pvObjetivoFinal > 0) rival.encantado = UNIDADES[u.tipo].encanta; // la hechicera de Circe: la poción debilita un rato
   rival.pv = prev.pvObjetivoFinal;
   if (!edificio) salpicar(estado, u, rival, antes.objetivo - rival.pv, sucesos);
   u.pv = prev.pvAtacanteFinal;
@@ -779,8 +786,14 @@ export function resolverGolpes(estado, intentos, primero) {
     if (pct > 0 && antes.objetivo - prev.pvObjetivoFinal > 0) { u.restoDano = (u.restoDano ?? 0) + (antes.objetivo - prev.pvObjetivoFinal) * pct; const extra = Math.floor(u.restoDano + 1e-9); if (extra > 0) { u.restoDano -= extra; rival.pv -= extra; } }
     if (!edificio) salpicar(estado, u, rival, antes.objetivo - prev.pvObjetivoFinal, null);
     u.pv -= antes.atacante - prev.pvAtacanteFinal;
+    if (!edificio && rival.pv <= 0 && u.pv > 0 && esSoldado(rival)) { // botín (Saqueo, Triunfo) y favor en los Pactos: matar a un soldado enemigo
+      const bt = bonoDe(estado, u.bando, 'botin'); if (bt) { const rc = recursosDe(estado, u.bando); rc.comida += bt; rc.madera += bt; }
+      const jk = estado.jugadores[u.bando]; if (jk.culto && CULTOS[jk.culto]?.via === 'pacto') jk.recursos.favor = (jk.recursos.favor ?? 0) + (CULTOS[jk.culto].favorPorBaja ?? RITUAL.favorPorBaja);
+    }
+    if (edificio && rival.pv <= 0 && u.pv > 0) { const jk = estado.jugadores[u.bando], saqueo = jk.culto ? CULTOS[jk.culto].favorPorDerribo : 0; if (saqueo) jk.recursos.favor = (jk.recursos.favor ?? 0) + saqueo; } // el saqueo: derribar un edificio da favor a quien lo pide (Japón · Pacto)
     if (!edificio && rival.pv <= 0 && u.pv > 0) { const cura = bonoDe(estado, u.bando, 'curaAlMatar'); if (cura) u.pv = Math.min(u.pvMax, u.pv + Math.max(1, Math.round(u.pvMax * cura))); } // fase 25: Victoria
     u.actuado = true; u.movido = true; u.espera = TIEMPO_REAL.cadenciaGolpe;
+    if (UNIDADES[u.tipo].encanta && !edificio && rival.pv > 0) rival.encantado = UNIDADES[u.tipo].encanta; // la hechicera de Circe: la poción debilita un rato
     if (UNIDADES[u.tipo].sigilo) u.descubierto = SIGILO.pulsosDescubierto; // fase 28: al atacar, el ninja queda a la vista
     estado.registro[rival.bando].push(`${edificio ? nombreEdificio(estado, edificio) : nombreU(rival)} ${rival.pv > 0 ? `recibió ${antes.objetivo - Math.max(0, rival.pv)} de daño de ${nombreU(u).toLowerCase()} enemigo` : 'fue derribado'}.`);
     sucesos.push({
@@ -897,14 +910,14 @@ function cancelar(estado, orden) {
     const sitio = casillaLibreCerca(estado, e);
     if (!sitio) falla('No hay sitio libre junto al edificio para que salga el obrero.');
     const it = e.cola.pop();
-    for (const [r, n] of Object.entries(costeDeEntrenar(it.tipo, it.de !== 'aldeano'))) recursosDe(estado, e.bando)[r] += n;
+    for (const [r, n] of Object.entries(costePagadoDe(it))) recursosDe(estado, e.bando)[r] += n;
     const o = crearUnidad(estado, it.de ?? 'aldeano', e.bando, sitio); o.movido = true; o.actuado = true;
     return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
   }
   if (e.entrena) { // el obrero vuelve a salir y se devuelve lo pagado
     const sitio = casillaLibreCerca(estado, e);
     if (!sitio) falla('No hay sitio libre junto al edificio para que salga el obrero.');
-    for (const [r, n] of Object.entries(costeDeEntrenar(e.entrena.tipo, e.entrena.de !== 'aldeano'))) recursosDe(estado, e.bando)[r] += n;
+    for (const [r, n] of Object.entries(costePagadoDe(e.entrena))) recursosDe(estado, e.bando)[r] += n;
     const de = e.entrena.de ?? 'aldeano';
     e.entrena = null;
     const o = crearUnidad(estado, de, e.bando, sitio); o.movido = true; o.actuado = true;
@@ -945,6 +958,12 @@ export function motivoNoInvestigar(estado, e, id) {
 // Fase 25: elegir una de las dos bendiciones que se ofrecen al llegar a la 2.ª, 3.ª o 4.ª edad.
 function bendecir(estado, orden) {
   const suceso = (() => { try { return elegirBendicion(estado, estado.bandoActivo, orden.id); } catch (e) { return falla(e.message); } })();
+  return [suceso];
+}
+
+// Los cultos: elegir uno de los tres que se ofrecen al llegar a la 2.ª edad (una sola vez).
+function elegirculto(estado, orden) {
+  const suceso = (() => { try { return elegirCulto(estado, estado.bandoActivo, orden.id); } catch (e) { return falla(e.message); } })();
   return [suceso];
 }
 
@@ -1097,6 +1116,9 @@ function aplicarOrden(estado, orden) {
     case 'comerciar': return comerciar(estado, orden); // fase 15
     case 'investigar': return investigar(estado, orden);
     case 'bendecir': return bendecir(estado, orden); // fase 25
+    case 'elegirculto': return elegirculto(estado, orden); // los cultos
+    case 'elegirbonif': { try { return [elegirBonif(estado, estado.bandoActivo, orden.id)]; } catch (e) { return falla(e.message); } } // bonificaciones de civilización
+    case 'ritual': { try { return [empezarRitual(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // el ritual de conversión del culto
     case 'esperar': { const u = propia(estado, orden.unidad); u.destino = null; u.postura = null; u.volverA = null; u.actuado = true; u.movido = true; return [{ tipo: 'esperar', unidad: u.id }]; }
     case 'terminar': return terminarTurno(estado);
     default: return falla(`No se entiende esa orden${typeof orden.tipo === 'string' ? `: ${orden.tipo}` : ''}.`);

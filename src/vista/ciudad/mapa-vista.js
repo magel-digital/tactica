@@ -20,6 +20,7 @@ import {
   FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio,
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_RECURSOS, urlFiguraCiudad } from './catalogo-dibujos.js';
+import { posturaDeManada } from './fauna-puro.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
 import { fotogramaDeUnidad, anchoDeFotograma, figuraAnimada, urlTiraAldeano, miradaDe, decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
@@ -530,7 +531,8 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const base = py(f + (enBosque ? 0.86 : 0.9));
     const col = CIUDADES[u.bando];
     // Sombra de contacto pequeña y aro fino del color de la ciudad
-    sombra(cx, base, s * 0.72, 0.6);
+    const esc = UNIDADES[u.tipo].tam ? 1 + (UNIDADES[u.tipo].tam - 1) * 0.7 : 1; // los gigantes (2×2 o 3×3) se dibujan más grandes
+    sombra(cx, base, s * 0.72 * esc, 0.6);
     ctx.strokeStyle = col.color; ctx.lineWidth = Math.max(1.5, s * 0.045); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.28, s * 0.085, 0, 0, 6.3); ctx.stroke();
     const oculto = esMia && !fantasma && UNIDADES[u.tipo].sigilo && estaEscondida(estado, u); // fase 28: tu ninja oculto, semitransparente y con un aro discontinuo
     if (oculto) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#7fe6dc'; ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.beginPath(); ctx.ellipse(cx, base, s * 0.4, s * 0.14, 0, 0, 6.3); ctx.stroke(); ctx.restore(); }
@@ -562,7 +564,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     } else {
       const fg = figura(u);
       if (fg?.m) {
-        const k = Math.min(CAJA_FIGURA.ancho * s / fg.m.ancho, CAJA_FIGURA.alto * s / fg.m.alto);
+        const k = Math.min(CAJA_FIGURA.ancho * s / fg.m.ancho, CAJA_FIGURA.alto * s / fg.m.alto) * esc;
         const an = !fantasma && !reducirMovimiento ? animacionDe(u, v, recoge || (esMia && marcas.trabajo.get(u.id) === '⚒' && !v)) : null; // fase 26 (solo Japón)
         if (an) { // la tira: fotogramas de 128 px (o más anchos si el arma no cabía), centrados igual que la figura fija
           const fw = anchoDeFotograma(an.im.width), w = fg.m.lado * k * fw / 128, h = fg.m.altoImagen * k, y = base - h + s * 0.07;
@@ -773,15 +775,17 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       else if (it.roca) pieza(dibujoDe('cantera'), px(it.c + 0.5), py(it.f + 0.92), 1);
       else if (it.sitio) rotulosSitio.push({ x: it.sitio, p: dibujarSitio(it.sitio) });
       else if (it.nodo) {
-        const n = it.nodo, cx = px(n.columna + 0.5);
-        if (n.fuente === 'venado' || n.fuente === 'guajolote') sombra(cx, py(n.fila + 0.92), s * 0.8, 0.5);
+        const n = it.nodo, esManada = n.fuente === 'venado' || n.fuente === 'guajolote';
+        const pos = esManada ? posturaDeManada(n.fuente, n.fila, n.columna, tiempo / 1000, { reducirMovimiento }) : null; // fase 41: la manada pace y pasea dentro de su casilla (solo a la vista)
+        const cx = px(n.columna + 0.5 + (pos ? pos.dx : 0)), dyM = pos ? pos.dy * s : 0;
+        if (esManada) sombra(cx, py(n.fila + 0.92) + dyM, s * 0.8, 0.5);
         const fs = fase(n.fila, n.columna);
         if (n.fuente === 'pesca') { pieza(dibujoDe('pesca'), cx, py(n.fila + 0.6), 1); remolino(cx, py(n.fila + 0.62), fs); }
         else if (['yacimiento', 'cobre', 'oro'].includes(n.fuente)) pieza(dibujoCiv(n.fuente === 'yacimiento' ? 'yacimiento' : `yacimiento-${n.fuente}`), cx, py(n.fila + 0.92), 1);
         else if (n.fuente === 'silvestre') pieza(dibujoCiv('maiz-silvestre'), cx, py(n.fila + 0.92), 1, 1, false, { balanceo: 1.2, fase: fs });
         else {
           const cuantos = Math.max(1, Math.ceil(3 * n.cantidad / n.max));
-          pieza(dibujoCiv(cuantos > 1 ? n.fuente : `${n.fuente}-pocos`, cuantos), cx, py(n.fila + 0.92), 1, 1, false, { balanceo: 0.7, fase: fs, rebote: 0.008 }); // respiran
+          pieza(dibujoCiv(cuantos > 1 ? n.fuente : `${n.fuente}-pocos`, cuantos), cx, py(n.fila + 0.92) + dyM, 1, 1, pos.mirada > 0, { balanceo: pos.caminando ? 1.6 : 0.7, fase: fs, rebote: pos.caminando ? 0.03 : 0.008 }); // respiran; al pasear van a pasitos
         }
       } else if (it.e) dibujarEdificio(it.e);
       else {

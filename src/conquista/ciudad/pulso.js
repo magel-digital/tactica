@@ -20,6 +20,9 @@ import { BANDOS, TIEMPO_REAL } from './datos.js';
 import { edificioEn, terrenoEn, actualizarVision, unidadPorId, esSoldado } from './estado.js';
 import { aplicar, pasoDeSoldados, resolverGolpes, retirarUnidad, pasoDeDefensaCiudad } from './acciones.js';
 import { pasoDeBendiciones } from './bendiciones.js';
+import { pasoDeCultos } from './cultos.js';
+import { pasoDeBonif } from './bonif-civ.js';
+import { pasoDeRitual } from './ritual.js';
 import { iniciarTurno, rebrotar } from './economia.js';
 import { decidirOrden } from './ia.js';
 
@@ -68,7 +71,7 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
   if (estado.ganador) return { pulso: v.pulso, sucesos, resumenes, movimientos: [], bajas: 0 };
   v.pulso += 1;
   v.ia = [...ia]; // v 13-23: qué bandos mueve la máquina (los demás son de un jugador: sus obreros no se van lejos solos)
-  for (const u of estado.unidades) if (u.descubierto > 0) u.descubierto -= 1; // fase 28: el sigilo del ninja que atacó vuelve poco a poco
+  for (const u of estado.unidades) { if (u.encantado > 0) u.encantado -= 1; if (u.descubierto > 0) u.descubierto -= 1; } // fase 28: el sigilo del ninja que atacó vuelve poco a poco
   const primero = primeroEnPulso(v.pulso);
   v.primeroDe = primero;
   const orden = primero === BANDOS[0] ? [...BANDOS] : [BANDOS[1], BANDOS[0]];
@@ -80,6 +83,7 @@ export function avanzarPulso(estado, { ia = [estado.bandoMaquina] } = {}) {
 
   // 1b. Fase 25: bendiciones (la máquina elige, se curan y reparan, rayo y trueno, aturdidos quietos).
   sucesos.push(...pasoDeBendiciones(estado, v.pulso, ia, retirarUnidad));
+  sucesos.push(...pasoDeCultos(estado, ia), ...pasoDeBonif(estado, ia), ...pasoDeRitual(estado, ia)); // los cultos: la máquina elige el suyo al llegar a la 2.ª edad
 
   // 2. Economía y marcha.
   for (const b of orden) { if (estado.ganador) break; estado.bandoActivo = b; resumenes[b] = iniciarTurno(estado, b); }

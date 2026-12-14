@@ -1,0 +1,28 @@
+// Medidas de los dibujos de edificios de los cultos: [ancho en casillas, proporción alto/ancho]. Lo escribe tools/preparar-arte-cultos.py; no se edita a mano.
+// Para quién: catalogo-dibujos.js. Módulo: Conquista · ciudad (pantalla). Un edificio que no sale aquí aún no tiene dibujo propio y usa uno de sustitución.
+export const MEDIDAS_CULTOS = {
+  japon_misterio_guarida: [1.15, 1.0586],
+  japon_misterio_torii: [1.15, 1.0176],
+  japon_pacto_altar: [1.15, 1.1113],
+  japon_pacto_cubil: [1.15, 1.0117],
+  japon_saber_polvorin: [1.15, 1.0059],
+  japon_saber_taller: [1.15, 1.0449],
+  mexica_misterio_circulo: [1.15, 0.9492],
+  mexica_misterio_guarida: [1.15, 0.9551],
+  mexica_pacto_fosa: [1.15, 0.7246],
+  mexica_pacto_osario: [1.15, 0.8887],
+  mexica_saber_caldera: [1.15, 1.0273],
+  mexica_saber_taller: [1.15, 0.8125],
+  nordicos_misterio_piedra: [1.15, 1.0234],
+  nordicos_misterio_sala: [1.15, 0.9766],
+  nordicos_pacto_circulo: [1.15, 0.9902],
+  nordicos_pacto_hogar: [1.15, 0.9746],
+  nordicos_saber_carbonera: [1.15, 1.0],
+  nordicos_saber_fragua: [1.15, 0.9824],
+  roma_misterio_jardin: [1.15, 1.0078],
+  roma_misterio_prado: [1.15, 0.9434],
+  roma_pacto_forja: [1.15, 0.9395],
+  roma_pacto_grieta: [1.15, 0.9961],
+  roma_saber_acueducto: [1.15, 1.1074],
+  roma_saber_fundicion: [1.15, 0.9922],
+};

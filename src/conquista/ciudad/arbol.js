@@ -30,6 +30,7 @@ function edificiosDeEdad(estado, bando, edad, edadJ) {
     const d = EDIFICIOS[tipo];
     if (!d || tipo === 'principal') continue; // el principal ya lo tienes desde el principio (su segunda base va en las reglas, no aquí)
     if (d.soloVivo && !estado.vivo) continue;
+    if (d.culto && d.culto !== estado.jugadores[bando].culto) continue; // los cultos: cada uno ve solo lo del suyo
     if (edadMinimaDe(estado, tipo) !== edad) continue;
     const coste = d.costePorEdad?.[Math.min(edad, d.costePorEdad.length) - 1] ?? d.coste;
     const hecho = edificiosDe(estado, bando, tipo).some((e) => e.terminado);
@@ -51,6 +52,7 @@ function tropasDeEdad(estado, bando, edad, edadJ, civ) {
     if (edificio === 'magia' && !EDIFICIOS.magia) continue;
     for (const f of filas) {
       if (f.civ && f.civ !== civ) continue; // las exclusivas de otra civilización no se ven
+      if (f.culto && f.culto !== estado.jugadores[bando].culto) continue; // ni las de otro culto
       const g = porUnidad.get(f.unidad) ?? { unidad: f.unidad, filas: [] };
       g.filas.push({ ...f, edificio });
       porUnidad.set(f.unidad, g);

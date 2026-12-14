@@ -11,8 +11,9 @@
 // Fase 7: versión 4 del guardado (niebla, lo explorado y los recuerdos del rival se comprueban) y clave nueva.
 
 import {
-  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, BENDICIONES, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES, IA,
+  LADOS, LADOS_ANTIGUOS, MAPA_VERTICAL, fijarMapa, BANDOS, RECURSOS, UNIDADES, EDIFICIOS, CLAVE_GUARDADO, CLAVE_GUARDADO_ANTERIOR, AVANCES_EDAD, BENDICIONES, CULTOS, EDADES_JUGABLES, MARAVILLA, MEJORAS, SITIOS, CIVILIZACIONES, IA,
 } from './datos.js';
+import { BONIF_CIV } from './bonif-datos.js';
 import { vestir } from './traje.js';
 import { construirMapaVertical } from './mapa.js';
 
@@ -70,6 +71,22 @@ export function motivoInvalido(e) {
     if (j.bendicionPendiente === undefined) j.bendicionPendiente = null;
     if (!Array.isArray(j.bendiciones) || j.bendiciones.length > 3 || j.bendiciones.some((id) => !BENDICIONES[id]) || new Set(j.bendiciones).size !== j.bendiciones.length) return 'bendiciones imposibles';
     if (j.bendicionPendiente !== null && ![2, 3, 4].includes(j.bendicionPendiente)) return 'elección de bendición imposible';
+    if (j.culto === undefined) j.culto = null; // los cultos: las partidas anteriores no lo traen; si ya estaban en la 2.ª edad o más, les toca elegir
+    if (j.cultoPendiente === undefined) j.cultoPendiente = j.culto === null && j.edad >= 2 ? 2 : null;
+    if (j.culto !== null && !(typeof j.culto === 'string' && CULTOS[j.culto] && CULTOS[j.culto].civ === (e.civs?.[b] ?? 'mexica'))) return 'culto imposible';
+    if (j.cultoPendiente !== null && (j.cultoPendiente !== 2 || j.culto !== null || j.edad < 2)) return 'elección de culto imposible';
+    if (j.bonif === undefined) j.bonif = { t1: null, t2: null }; // bonificaciones de civilización: las partidas anteriores no las traen; si ya estaban en la 2.ª edad o más, les toca elegir
+    if (j.bonifPendiente === undefined) j.bonifPendiente = j.edad >= 2 && !j.bonif.t1 ? 't1' : j.edad >= 4 && !j.bonif.t2 ? 't2' : null;
+    if (!j.bonif || typeof j.bonif !== 'object' || ['t1', 't2'].some((t) => j.bonif[t] !== null && !BONIF_CIV[e.civs?.[b] ?? 'mexica']?.[t]?.some((x) => x.id === j.bonif[t]))) return 'bonificación imposible';
+    if (j.bonifPendiente !== null && !(['t1', 't2'].includes(j.bonifPendiente) && j.bonif[j.bonifPendiente] === null)) return 'elección de bonificación imposible';
+    if (j.culto !== null && j.recursos.favor === undefined) j.recursos.favor = 0; // el favor del culto (solo existe con culto elegido)
+    if (j.recursos.favor !== undefined && !numero(j.recursos.favor, 0, 100000)) return 'favor imposible';
+    if (j.heroesCaidos === undefined) j.heroesCaidos = 0;
+    if (!entero(j.heroesCaidos, 0, 1000)) return 'héroes caídos imposibles';
+    if (j.convertido === undefined) j.convertido = false;
+    if (typeof j.convertido !== 'boolean') return 'conversión imposible';
+    if (j.ritual === undefined) j.ritual = null;
+    if (j.ritual !== null && !(j.ritual && typeof j.ritual.edificio === 'string' && numero(j.ritual.restante, 1e-9, 10000) && numero(j.ritual.total, 1, 10000) && j.culto !== null && !j.convertido)) return 'ritual imposible';
     if (j.mejoras === undefined) j.mejoras = [];
     if (!Array.isArray(j.mejoras) || j.mejoras.length > 30 || j.mejoras.some((id) => !MEJORAS[id]) || new Set(j.mejoras).size !== j.mejoras.length) return 'mejoras imposibles';
     if (j.reunion === undefined) j.reunion = null;
