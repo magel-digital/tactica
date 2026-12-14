@@ -1501,7 +1501,12 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'elige-dificultad': elige.dificultad = b.dataset.k; pintarEleccion(); break;
       case 'elige-rival': elige.rival = b.dataset.k; pintarEleccion(); break;
             case 'elige-empezar': empezarElegida(); break;
-      case 'salir': cerrarModal(); if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); } el.hidden = true; alSalir(); break;
+      case 'salir':
+        if (!b.closest('.ci-modal__bot')) { if (sel?.clase === 'edificio') await ejecutar({ tipo: 'salir', edificio: sel.id }); break; } // «Que salgan» de la Guarnición (mismo nombre de acción que el «Salir» del menú)
+        // «Salir» del menú: guarda, pone la pausa y vuelve a la portada del juego (antes escondía la pantalla y la dejaba vacía)
+        cerrarModal();
+        if (estado?.vivo && !estado.ganador) { reloj.vel = 'pausa'; guardado.guardar(estado); guardadaPortada = estado; refrescar(); } else guardadaPortada = null;
+        mostrarPortada(); alSalir(); break;
       case 'cerrar': sel = null; modo = null; construirAbierto = false; grupo = false; construirSinObrero = false; refrescar(); break;
       case 'rapido': vista.fijarVelocidad(5); b.textContent = 'Rápido'; break;
       case 'info': infoAbierta = !infoAbierta; refrescar(); break;
@@ -1554,7 +1559,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'cancelar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'cancelar', edificio: sel.id }); break;
       case 'comerciar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'comerciar', edificio: sel.id, da: b.dataset.da, recibe: b.dataset.r }); break;
       case 'armas': try { await ejecutar({ tipo: 'armas' }); pista('Tus obreros van contra el enemigo. Vuelven solos a lo suyo al acabar.', 3200); } catch { /* ejecutar ya avisa */ } actualizarArmas(); break;
-      case 'refugiar': case 'salir': if (sel?.clase === 'edificio') await ejecutar({ tipo: b.dataset.acc, edificio: sel.id }); break; // v 13-25
+      case 'refugiar': if (sel?.clase === 'edificio') await ejecutar({ tipo: b.dataset.acc, edificio: sel.id }); break; // v 13-25
       case 'trabajo': await ejecutar({ tipo: 'trabajo' }); pista('Tus obreros vuelven al trabajo.', 2400); actualizarArmas(); break;
       case 'avanzar': if (sel?.clase === 'edificio') { sel = null; await ejecutar({ tipo: 'avanzar' }); } break;
       case 'sobre-muro': if (sel?.clase === 'edificio') { const m = edificioPorId(estado, sel.id); if (m) { const orden = { tipo: 'construir', unidad: null, edificio: b.dataset.t, fila: m.fila, columna: m.columna }; sel = null; await ejecutar(orden); } } break;
