@@ -983,7 +983,11 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     const s = cam.zoom, c = Math.floor((x - W / 2) / s + cam.x), f = Math.floor((y - H / 2) / s + cam.y);
     return f >= 0 && c >= 0 && f < FILAS && c < COLUMNAS ? [f, c] : null;
   };
+  // v 13-34: si un dedo se pierde sin que llegue su «pointerup» (se abre una tarjeta encima, salta un aviso del sistema, se cambia de aplicación…),
+  // quedaba apuntado para siempre: el siguiente dedo contaba como el segundo de un pellizco, el mapa solo hacía zoom y ningún toque elegía nada.
+  const soltarTodo = () => { arrastreU = null; dedosAbajo = 0; suprimirToque = false; gestos.cancelar(); };
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary && (dedosAbajo || gestos.dedos || arrastreU)) soltarTodo(); // es el primer dedo de verdad: lo que hubiera apuntado era un resto
     if (arrastreU && !arrastreU.activo) { // un segundo dedo: es un pellizco; los dos pasan al gesto normal del mapa
       const a = arrastreU; arrastreU = null; dedosAbajo += 1;
       aplicarGestos(gestos.abajo(a.pointerId, a.cx0, a.cy0, e.timeStamp)); aplicarGestos(gestos.abajo(e.pointerId, e.clientX, e.clientY, e.timeStamp));
@@ -1031,7 +1035,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     aplicarGestos(evs);
     suprimirToque = false;
   });
-  canvas.addEventListener('pointercancel', () => { arrastreU = null; dedosAbajo = 0; suprimirToque = false; gestos.cancelar(); });
+  canvas.addEventListener('pointercancel', soltarTodo);
+  canvas.addEventListener('lostpointercapture', (e) => { if (gestos.tiene(e.pointerId) || arrastreU?.pointerId === e.pointerId) soltarTodo(); }); // se perdió el dedo sin «pointerup»
+  if (typeof window !== 'undefined') { window.addEventListener('blur', soltarTodo); document.addEventListener('visibilitychange', () => { if (document.hidden) soltarTodo(); }); }
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); aplicarGestos([{ tipo: 'pellizco', factor: factorDeRueda(e.deltaY), cx: e.clientX, cy: e.clientY, dx: 0, dy: 0 }]); }, { passive: false });
 
   let civsPedidas = '';

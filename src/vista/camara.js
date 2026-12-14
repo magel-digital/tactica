@@ -86,6 +86,7 @@ export function crearGestos({ umbral = UMBRAL_ARRASTRE, tiempoToque = TIEMPO_TOQ
     // El sistema cancela el gesto (llamada, cambio de pestaña…): se olvida todo sin tocar nada.
     cancelar() { dedos.clear(); anulado = true; arrastrando = false; ultimoPellizco = null; },
     get dedos() { return dedos.size; },
+    tiene(id) { return dedos.has(id); }, // ¿sigue este dedo apuntado? (para detectar dedos que se perdieron sin avisar)
   };
 }
 
