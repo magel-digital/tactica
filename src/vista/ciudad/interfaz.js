@@ -24,6 +24,8 @@ import {
 import { crearMapaVista } from './mapa-vista.js';
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
+import { tituloEscena, tarjetaDeDios, confirmacionDeDios, MS_CONFIRMACION } from './escena-dios-puro.js';
+import { sinRepeticionDeFalta, idDePartida, guardarGrupos, leerGrupos } from './pulido-puro.js';
 import { arbolHtml, irAEdadActual, dibujoDe } from './arbol-vista.js';
 import { novedadesDeEdad, textoMejorasNuevas, repartirEnPestanas, pestanaInicial, esUrgente, avisoDelPulso, siguienteEnLista } from './tarjetas-puro.js';
 import { crearMinimapa } from './minimapa.js';
@@ -96,6 +98,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let toquePendiente = null;       // un toque dado mientras la pantalla animaba: se guarda y se aplica al acabar (fase 8: ya no se pierden)
   let construirSinObrero = false; // el botón «Construir» de abajo: va el obrero libre más cercano al solar
   let guiaOculta = (() => { try { return almacen?.getItem('tactica-ciudad-guia-oculta') === '1'; } catch { return false; } })();
+  let idPartida = null; const guardarGruposPantalla = () => { if (idPartida) guardarGrupos(almacen, idPartida, gruposGuardados); }; // v 13-31: los grupos viven en el navegador, ligados a la partida
   const gruposGuardados = { 1: [], 2: [], 3: [] }; // v 13-30: los ids de cada grupo guardado (solo en la memoria de la pantalla: no tocan la partida ni el guardado)
   let objPrevio = null, objHecho = null, objTimer = 0; // v 13-30: para el «✓ Hecho» breve de la franja de objetivos
   let ocupado = false, confirmarFin = false, temporizadorAviso = 0, temporizadorConfirmar = 0;
@@ -314,12 +317,12 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // Fase 13: botones con icono (dibujo o signo), nombre y coste; lo que aún no se puede se ve apagado con el motivo corto; el detalle largo sale al mantener pulsado.
   const icoImg = (src) => `<img class="ci-b-ico" alt="" src="${src}" draggable="false">`;
   const glifo = (g) => (ICONO_DE_SIGNO[g] ? `<img class="ci-b-ico" alt="" width="28" height="28" src="arte-comic/icono-${ICONO_DE_SIGNO[g]}.webp" draggable="false">` : `<span class="ci-b-glifo">${g}</span>`);
-  const icoTropa = (t) => { const f = figuraDe(civDe(estado, J), t, 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo('●'); };
+  const icoTropa = (t) => { const f = figuraDe(civDe(estado, J), t, 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo(t === 'aldeano' ? '☺' : '●'); };
   const carpetaIconos = () => (CIVILIZACIONES[civDe(estado, J)].dibujos.iconos ?? CIVILIZACIONES[civDe(estado, J)].dibujos.carpeta); // (los nórdicos usan los mexicas: `iconos`)  los iconos de los avances de Japón están en su carpeta (mismos nombres)
   const icoEdificio = (tipo) => { for (const k of clavesConRespaldo({ tipo, edad: edadMinimaDe(estado, tipo), civ: civDe(estado, J) })) { const d = DIBUJOS[k]; if (d?.imagen) return icoImg(d.imagen); } return glifo('⌂'); };
   const escapar = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const motivoCorto = (m) => { const p = m.replace(/<[^>]*>/g, '').split(/[.:]/)[0].trim(); return p.length > 34 ? `${p.slice(0, 33)}…` : p; };
-  const btn = (acc, titulo, sub, motivo, datos = '', { ico = '', info = '' } = {}) =>
+  const btn = (acc, titulo, sub, motivo0, datos = '', { ico = '', info = '' } = {}, motivo = sinRepeticionDeFalta(motivo0)) =>
     `<button type="button" class="ci-btn${motivo ? ' ci-btn--no' : ''}" data-acc="${acc}" ${datos} ${motivo ? `data-motivo="${escapar(motivo)}"` : ''} ${info ? `data-info="${escapar(info)}"` : ''}>${ico}<span class="ci-b-t">${titulo}</span>${sub ? `<small>${sub}</small>` : ''}${motivo ? `<small class="ci-b-mot">${escapar(motivoCorto(motivo))}</small>` : ''}</button>`;
   const grupo2 = (t) => `<div class="ci-grupo">${t}</div>`;
   const turnosTxt = (n) => `${n} turno${n === 1 ? '' : 's'}`;
@@ -377,7 +380,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         const mismos = miembrosVivos() ? sel.miembros.map((id) => unidadPorId(estado, id)).filter((x) => x && x.tipo === u.tipo) : [u];
         const tanda = tandaDeAscenso(mismos), nombreX = UNIDADES[as.tipo].nombre;
         const n = tanda.length > 1 ? tanda.length : 1, coste = {}; for (const [r, c] of Object.entries(as.coste)) coste[r] = c * n;
-        acciones.push(btn('ascender', n > 1 ? `Ascender ${n}` : `Ascender a ${nombreX}`, n > 1 ? `a ${nombreX} · ${costeTexto(coste)}` : costeTexto(as.coste), as.motivo ?? (n === 0 ? 'No llega para ninguno.' : ''), '', { ico: icoTropa(as.tipo), info: `Cuesta menos que entrenar un ${nombreX.toLowerCase()} nuevo (${costeTexto(UNIDADES[as.tipo].coste)}). Camina hasta el edificio y entra.` }));
+        const mixto = miembrosVivos() && sel.miembros.some((id) => unidadPorId(estado, id)?.tipo !== u.tipo), apagado = !!as.motivo || tanda.length === 0; // v 13-31: con varios elegidos solo sale si son de la misma clase y se puede pagar
+        if (!(miembrosVivos() && (mixto || apagado))) acciones.push(btn('ascender', n > 1 ? `Ascender ${n}` : `Ascender a ${nombreX}`, n > 1 ? `a ${nombreX} · ${costeTexto(coste)}` : costeTexto(as.coste), as.motivo ?? (n === 0 ? 'No llega para ninguno.' : ''), '', { ico: icoTropa(as.tipo), info: `Cuesta menos que entrenar un ${nombreX.toLowerCase()} nuevo (${costeTexto(UNIDADES[as.tipo].coste)}). Camina hasta el edificio y entra.` }));
       }
     }
     const notaSigilo = def.sigilo ? `<div class="ci-nota"><b>Oculto:</b> el enemigo no lo ve hasta tenerlo a ${SIGILO.radio} casillas. Si ataca, se deja ver un rato aunque se aleje.</div>` : ''; // fase 28
@@ -683,6 +687,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     vigilarMaravilla(); vigilarCerco();
     const dp = desglosePoblacionPantalla(estado, J);
+    { const civ = civDe(estado, J), ico = q('.ci-pob .ci-ico'); if (ico.dataset.civ !== civ) { ico.dataset.civ = civ; const f = figuraDe(civ, 'aldeano', 1); ico.classList.toggle('ci-ico--fig', !!f); ico.innerHTML = f ? `<img alt="" src="${urlFiguraCiudad(f[0], f[1])}" draggable="false">` : icoPng('poblacion'); } } // v 13-31: el obrero de cada civilización, no la cara mexica
     q('[data-s="pob"]').textContent = `${dp.actual} / ${dp.maxima}`;
     q('.ci-pob').dataset.estado = claseDePoblacion(dp.actual, dp.maxima, dp.techo);
     if (!q('.ci-pobmenu').hidden) pintarPobMenu(dp);
@@ -716,7 +721,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const caja = q('.ci-ejer'), n = estado ? ejercitoDe(estado, J).length : 0;
     let guardados = 0;
     for (const g of [1, 2, 3]) {
-      if (estado) gruposGuardados[g] = vivosDelGrupo(estado, J, gruposGuardados[g]);
+      if (estado) { const antes = gruposGuardados[g].length; gruposGuardados[g] = vivosDelGrupo(estado, J, gruposGuardados[g]); if (gruposGuardados[g].length !== antes) guardarGruposPantalla(); }
       const b = caja.querySelector(`[data-g="${g}"]`), k = gruposGuardados[g].length;
       b.querySelector('small').textContent = k ? String(k) : '–'; b.dataset.vacio = k ? '0' : '1'; guardados += k;
     }
@@ -736,7 +741,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     m.hidden = !ver;
     if (!ver) return;
     const t = m.querySelector('.ci-meta__txt');
-    if (!estado.vivo) { t.textContent = siguienteObjetivo(estado, J).texto; t.dataset.hecho = '0'; return; }
+    if (!estado.vivo) { t.textContent = sinRepeticionDeFalta(siguienteObjetivo(estado, J).texto); t.dataset.hecho = '0'; return; }
     // v 13-30: cadena de objetivos por edad. Al cumplirse uno se ve «✓ Hecho» un momento y después el siguiente.
     const r = objetivosDeEdad(estado, J), ob = objetivoVivo(estado, J), k = `${r.edad}:${ob.clave}`;
     if (objPrevio && objPrevio.k !== k) {
@@ -746,14 +751,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     objPrevio = { k, edad: r.edad, clave: ob.clave, corto: ob.corto };
     const hecho = objHecho && Date.now() < objHecho.hasta ? objHecho : null;
     t.dataset.hecho = hecho ? '1' : '0';
-    t.textContent = hecho ? hecho.texto : ob.texto;
+    t.textContent = hecho ? hecho.texto : sinRepeticionDeFalta(ob.texto);
   }
   // «Objetivos de esta edad»: la lista con los cumplidos (✓) y los que faltan. Se abre al tocar la franja o desde ☰.
   function abrirObjetivos() {
     if (!estado) return;
     const r = objetivosDeEdad(estado, J);
     abrirModal(`<h2>Objetivos de esta edad</h2><p class="ci-obj__sub">${escapar(r.nombreEdad)} · ${r.hechos} de ${r.total}. Son una guía: no son obligatorios ni dan premios.</p>
-      <ul class="ci-obj">${r.lista.map((x) => `<li class="ci-obj__f${x.hecho ? ' ci-obj__f--ok' : x === r.actual ? ' ci-obj__f--ahora' : ''}"><span class="ci-obj__m" aria-hidden="true">${x.hecho ? '&#10003;' : x === r.actual ? '&#9654;' : '&#9675;'}</span><span class="ci-obj__t">${x.hecho ? `<b>${escapar(x.corto)}</b>` : escapar(x.texto)}</span></li>`).join('')}</ul>
+      <ul class="ci-obj">${r.lista.map((x) => `<li class="ci-obj__f${x.hecho ? ' ci-obj__f--ok' : x === r.actual ? ' ci-obj__f--ahora' : ''}"><span class="ci-obj__m" aria-hidden="true">${x.hecho ? '&#10003;' : x === r.actual ? '&#9654;' : '&#9675;'}</span><span class="ci-obj__t">${x.hecho ? `<b>${escapar(x.corto)}</b>` : escapar(sinRepeticionDeFalta(x.texto))}</span></li>`).join('')}</ul>
       <div class="ci-modal__bot ci-modal__bot--col">${guiaOculta ? '<button type="button" class="ci-btn" data-acc="mostrar-meta">Mostrar el objetivo arriba</button>' : ''}<button type="button" class="ci-btn ci-btn--sec" data-acc="cerrar-modal">Cerrar</button></div>`);
   }
   // Avisos de la niebla: «Enemigo a la vista» cuando algo del rival entra en tu vista (la cámara salta allí) y «Te atacan» cuando golpean algo tuyo.
@@ -1133,23 +1138,33 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const oferta = ofertaDe(estado, J);
     if (!oferta.length) return;
     bendicionElegida = null;
-    const carta = (id) => `<button type="button" class="ci-dios" data-acc="elegir-bendicion" data-id="${id}" aria-pressed="false"><img src="${srcDios(id)}" alt="" width="360" height="520" decoding="async"><b>${BENDICIONES[id].nombre}</b><span>${BENDICIONES[id].texto}</span></button>`;
-    abrirModal(`<h2>Los dioses te ofrecen su bendición</h2><p class="ci-dios__ayuda">Elige una: la otra se pierde en esta partida. Dura para siempre.</p><div class="ci-dioses">${oferta.map(carta).join('')}</div><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="confirmar-bendicion" disabled>Elige una carta</button></div>`, { cerrable: false });
+    const carta = (id) => { const t = tarjetaDeDios(id); return `<button type="button" class="ci-dios" data-acc="elegir-bendicion" data-id="${id}" aria-pressed="false"><img src="${srcDios(id)}" alt="" width="360" height="520" decoding="async"><span class="ci-dios__txt"><b>${escapar(t.nombre)}</b><em>${escapar(t.dominio)}</em><span class="ci-dios__da">Te da</span><ul>${t.efectos.map((x) => `<li>${escapar(x)}</li>`).join('')}</ul></span></button>`; };
+    abrirModal(`<h2>${escapar(tituloEscena(civDe(estado, J)))}</h2><p class="ci-dios__ayuda">Elige a uno: el otro no te acompañará en esta partida. Su bendición dura para siempre.</p><div class="ci-dioses">${oferta.map(carta).join('')}</div><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="confirmar-bendicion" disabled>Elige un dios</button></div>`, { cerrable: false });
     q('.ci-modal').classList.add('ci-modal--dioses');
     if (estado.vivo) guardado.guardar(estado); // la elección pendiente queda guardada: si se recarga ahora, se vuelve a preguntar
   }
   function elegirCarta(id) {
     bendicionElegida = id;
     for (const b of q('.ci-modal').querySelectorAll('.ci-dios')) { const si = b.dataset.id === id; b.setAttribute('aria-pressed', si ? 'true' : 'false'); b.classList.toggle('ci-dios--sel', si); }
-    const c = q('.ci-modal [data-acc="confirmar-bendicion"]'); c.disabled = false; c.textContent = `Confirmar: ${BENDICIONES[id].nombre}`;
+    const c = q('.ci-modal [data-acc="confirmar-bendicion"]'); c.disabled = false; c.textContent = `Elegir a ${BENDICIONES[id].nombre}`;
+  }
+  // v 13-31: tras elegir, un momento a pantalla («<Dios> camina contigo» y lo que da). Dura ~2 s y se salta tocando; con el reloj parado (la ventana sigue abierta).
+  let confDios = null;
+  function terminarConfirmacionDios() {
+    if (!confDios) return;
+    clearTimeout(confDios.t); confDios = null;
+    cerrarModal(); reloj.acum = 0; reloj.ultimo = performance.now(); refrescar();
   }
   function confirmarBendicion() {
     if (!bendicionElegida) return;
     const id = bendicionElegida; bendicionElegida = null;
     let hechos; try { hechos = aplicar(estado, { tipo: 'bendecir', id }); } catch (e) { pista(e.message, 3600); return; }
-    q('.ci-modal').classList.remove('ci-modal--dioses'); cerrarModal();
+    const c = confirmacionDeDios(id);
+    abrirModal(`<div class="ci-dios-conf" data-acc="saltar-dios" role="button" tabindex="0"><img src="${srcDios(id)}" alt="" width="360" height="520"><h2>${escapar(c.titulo)}</h2><ul>${c.efectos.map((x) => `<li>${escapar(x)}</li>`).join('')}</ul><small>Toca para seguir</small></div>`, { cerrable: false });
+    q('.ci-modal').classList.remove('ci-modal--dioses'); q('.ci-modal').classList.add('ci-modal--conf');
     const p0 = principal(estado, J); if (p0) { vista.texto(p0.fila, p0.columna, `¡${BENDICIONES[id].nombre} te bendice!`, '#ffe9a8'); vista.brillo(p0.fila, p0.columna); }
     guardado.guardar(estado); vista.sincronizar(estado); reloj.acum = 0; refrescar();
+    clearTimeout(confDios?.t); confDios = { t: setTimeout(terminarConfirmacionDios, MS_CONFIRMACION) };
     return hechos;
   }
   // v 13-28: tarjeta de cambio de edad. Con ella abierta el reloj no corre; al cerrarla (Seguir o tras el árbol) sale la elección de dios si hay una pendiente.
@@ -1168,7 +1183,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     m.innerHTML = `<div class="ci-modal__caja">${cerrable ? '<button type="button" class="ci-x" data-acc="cerrar-modal" aria-label="Cerrar">&times;</button>' : ''}${html}</div>`;
     m.hidden = false;
   }
-  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses', 'ci-modal--edad'); };
+  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses', 'ci-modal--edad', 'ci-modal--conf'); if (confDios) { clearTimeout(confDios.t); confDios = null; } };
   function abrirMenu() {
     abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
       <div class="ci-modal__bot ci-modal__bot--col">
@@ -1187,9 +1202,11 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // ---------------------------------------------------------------
   // Empezar, continuar, salir
   // ---------------------------------------------------------------
-  function empezar(nuevoEstado, { pausada = false } = {}) {
+  function empezar(nuevoEstado, { pausada = false, continuada = false } = {}) {
     objPrevio = null; objHecho = null; clearTimeout(objTimer); for (const g of [1, 2, 3]) gruposGuardados[g] = [];
-    estado = nuevoEstado; J = estado.bandoJugador; baseVista = -1; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
+    estado = nuevoEstado; J = estado.bandoJugador; idPartida = idDePartida(estado, J);
+    if (continuada) Object.assign(gruposGuardados, leerGrupos(almacen, idPartida, (id) => estado.unidades.some((u) => u.id === id && u.bando === J))); else guardarGruposPantalla();
+    baseVista = -1; sel = null; modo = null; construirAbierto = false; ocupado = false; confirmarFin = false;
     reloj.vel = estado.vivo && !pausada ? 'normal' : 'pausa'; reloj.acum = 0; reloj.bloqueado = false; reloj.pausaAuto = false; reloj.ultimo = performance.now(); q('.ci-alerta').hidden = true;
     if (estado.vivo) vista.fijarPulso(msDePulso('normal'));
     cerrarModal(); q('.ci-celebra').hidden = true; q('.ci-rival').hidden = true; ocultarAviso();
@@ -1259,7 +1276,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       return;
     }
     if (guardada && !guardada.ganador && !semilla && !(civ && civDe(guardada, guardada.bandoJugador) !== civElegida) && !(dificultad && (guardada.dificultad ?? 'dificil') !== difElegida)) { // con &civ=otra se empieza una partida nueva
-      estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; empezar(estado, { pausada: true });
+      estado = guardada; J = estado.bandoJugador; reloj.vel = 'pausa'; empezar(estado, { pausada: true, continuada: true });
     } else { partidaNueva(semilla); pista('El reloj corre solo (⏸ para parar). Toca a un obrero y dale tarea.', 4200); }
   }
 
@@ -1416,6 +1433,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   el.addEventListener('click', async (ev) => {
     if (sinClic) { sinClic = false; ev.preventDefault(); return; }
     if (ev.target.closest('.ci-aviso--va') && avisoVa) { avisoVa(); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, 4000); return; } // v 13-28: el aviso lleva al sitio (con varios, cada toque va al siguiente)
+    const larga = ev.target.closest('.ci-arbol__el--larga'); // v 13-31: en el árbol, un toque en la tarjeta despliega o recorta la descripción
+    if (larga) { const ab = larga.classList.toggle('ci-arbol__el--abierto'); larga.setAttribute('aria-expanded', ab ? 'true' : 'false'); return; }
     const av = ev.target.closest('.ci-aviso--plegable'); // el resumen del turno: un toque lo despliega
     if (av) { const abierto = av.classList.toggle('ci-aviso--abierto'); clearTimeout(temporizadorAviso); temporizadorAviso = setTimeout(ocultarAviso, abierto ? 9000 : 1200); return; }
     if (!ev.target.closest('.ci-pob, .ci-pobmenu')) alternarPobMenu(false); // tocar en cualquier otro sitio cierra el desplegable de población
@@ -1445,7 +1464,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         if (!ids.length) { pista(`El grupo ${g} está vacío. Elige soldados y pulsa «Guardar grupo» ${g} en su tarjeta.`, 3200); refrescar(); break; }
         elegirGrupo(ids, { ejercito: new Set(ids.map((id) => unidadPorId(estado, id).tipo)).size > 1 }); break;
       }
-      case 'guardar-grupo': { const g = Number(b.dataset.g), mv = miembrosVivos(); if (!mv) break; gruposGuardados[g] = [...mv]; pista(`Grupo ${g} guardado: ${mv.length} soldados.`, 2200); refrescar(); break; }
+      case 'guardar-grupo': { const g = Number(b.dataset.g), mv = miembrosVivos(); if (!mv) break; gruposGuardados[g] = [...mv]; guardarGruposPantalla(); pista(`Grupo ${g} guardado: ${mv.length} soldados.`, 2200); refrescar(); break; }
       case 'filtrar-grupo': {
         const mv = miembrosVivos(); if (!mv) break;
         const nuevos = filtrarGrupo(estado, mv, b.dataset.c);
@@ -1462,13 +1481,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'cerrar-modal': cerrarModal(); break;
       case 'elegir-bendicion': elegirCarta(b.dataset.id); break;
       case 'confirmar-bendicion': confirmarBendicion(); break;
+      case 'saltar-dios': terminarConfirmacionDios(); break;
       case 'ver-bendicion': pista(`${BENDICIONES[b.dataset.id].nombre}: ${BENDICIONES[b.dataset.id].texto}`, 4200); break;
       case 'ayuda-portada': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="portada">Volver</button></div>`); break;
       case 'portada': mostrarPortada(); break;
       case 'actualizar': if (estado?.vivo && !estado.ganador) guardado.guardar(estado); location.reload(); break;
       case 'arbol': abrirModal(`${arbolHtml(estado, J)}<div class="ci-modal__bot"><button type="button" class="ci-btn ci-arbol__cerrar" data-acc="cerrar-modal">Cerrar</button></div>`); irAEdadActual(q('.ci-modal')); break;
       case 'ayuda': abrirModal(`<h2>Cómo se juega</h2>${ayuda()}<div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">Entendido</button></div>`); break;
-      case 'continuar': empezar(estado, { pausada: true }); break;
+      case 'continuar': empezar(estado, { pausada: true, continuada: true }); break;
       case 'nueva': partidaNueva(); break;
       case 'nueva-vivo': partidaNueva(undefined, true); break;
       case 'vel': if (estado?.vivo && !estado.ganador) fijarVel(b.dataset.v); break; // ⏸ ▸ ▶ ▶▶

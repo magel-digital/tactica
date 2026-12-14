@@ -1,6 +1,7 @@
 // Pantalla «Árbol de la civilización»: pinta lo que devuelve `arbolDe` (reglas, sin pantalla) en una ventana de solo lectura.
 // Para quién: quien cambie cómo se ve el árbol. Módulo: Conquista · ciudad mexica (pantalla). No toca la partida.
 import { arbolDe, figuraDe } from '../../conquista/ciudad/index.js';
+import { recortarDescripcion } from './pulido-puro.js';
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -22,10 +23,10 @@ export function dibujoDe(el, civ) {
 }
 
 function elementoHtml(el, civ) {
-  const marca = MARCA[el.estado];
-  return `<li class="ci-arbol__el ci-arbol__el--${el.estado}">${dibujoDe(el, civ)}<div class="ci-arbol__txt">`
+  const marca = MARCA[el.estado], rec = recortarDescripcion(el.que);
+  return `<li class="ci-arbol__el ci-arbol__el--${el.estado}${rec.recortado ? ' ci-arbol__el--larga' : ''}"${rec.recortado ? ' aria-expanded="false"' : ''}>${dibujoDe(el, civ)}<div class="ci-arbol__txt">`
     + `<div class="ci-arbol__nom"><b>${esc(el.nombre)}</b>${marca ? ` <span class="ci-arbol__marca" aria-label="${el.estado === 'hecho' ? 'hecho' : 'bloqueado'}">${marca}</span>` : ''}<span class="ci-arbol__coste">${esc(el.coste)}</span></div>`
-    + `${el.que ? `<div class="ci-arbol__que">${esc(el.que)}</div>` : ''}`
+    + `${el.que ? (rec.recortado ? `<div class="ci-arbol__que"><span class="ci-arbol__corto">${esc(rec.corto)} <u class="ci-arbol__ver">ver más</u></span><span class="ci-arbol__todo">${esc(el.que)} <u class="ci-arbol__ver">ver menos</u></span></div>` : `<div class="ci-arbol__que">${esc(el.que)}</div>`) : ''}`
     + `${el.motivo ? `<div class="ci-arbol__motivo">${esc(el.motivo)}</div>` : ''}</div></li>`;
 }
 
