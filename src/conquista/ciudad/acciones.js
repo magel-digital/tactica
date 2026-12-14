@@ -22,7 +22,7 @@ import {
   esVisiblePara, nombreEdificio, actualizarVision, casillaExplorada, edificiosRivalesConocidos, edificioVisiblePara, edadMinimaDe, costeDeEdificio, costeDeMejora, costeDeAvance, principales, avanceDe, recibeDelMercado, bonoDe, movDe,
 } from './estado.js';
 import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
-import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, crearEnEdificio, costePagadoDe, motivoNoCrear, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
+import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEncolar, encolarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, crearEnEdificio, costePagadoDe, motivoNoCrear, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
@@ -396,6 +396,13 @@ function reclutar(estado, orden) {
   if (estado.ganador) falla('La partida ya ha terminado.');
   const e = edificioPorId(estado, orden.edificio);
   if (!e || e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
+  if (e.produccion && e.terminado) { // v 13-33: ya está creando: cada toque añade uno a la cola (se paga ya)
+    const motivoCola = motivoNoEncolar(estado, e, orden.unidad);
+    if (motivoCola) falla(motivoCola);
+    const pide = Math.min(Math.max(1, Math.floor(Number(orden.cantidad) || 1)), ORDENES.obrerosSeguidosMax);
+    for (let i = 0; i < pide && !motivoNoEncolar(estado, e, orden.unidad); i += 1) encolarReclutar(estado, e, orden.unidad); // lo que quepa y se pueda pagar
+    return [{ tipo: 'reclutar', edificio: e.id, bando: e.bando, unidad: orden.unidad, encolado: true }];
+  }
   const motivo = motivoNoReclutar(estado, e, orden.unidad);
   if (motivo) falla(motivo);
   const mas = orden.repetir ? true : Math.min(Math.max(0, Math.floor(Number(orden.cantidad) || 1) - 1), ORDENES.obrerosSeguidosMax - 1);
@@ -864,6 +871,7 @@ function desmantelar(estado, orden) {
   for (const it of e.cola ?? []) { for (const [r, n] of Object.entries(costePagadoDe(it))) rec[r] += n; if (!it.directo) sueltos.push(it.de ?? 'aldeano'); } // v 13-29: lo creado en el edificio no tiene obrero que salga
   if (e.entrena) { for (const [r, n] of Object.entries(costePagadoDe(e.entrena))) rec[r] += n; if (!e.entrena.directo) sueltos.push(e.entrena.de ?? 'aldeano'); }
   if (e.produccion) for (const [r, n] of Object.entries(UNIDADES[e.produccion.tipo].coste)) rec[r] += n;
+  for (const t of e.colaObreros ?? []) for (const [r, n] of Object.entries(UNIDADES[t].coste)) rec[r] += n; // v 13-33
   for (const [r, n] of Object.entries(devuelve)) rec[r] += n;
   const sucesos = [];
   derribarEdificio(estado, e, sucesos, { desmontar: true });
@@ -900,6 +908,12 @@ function cancelar(estado, orden) {
     const de = e.entrena.de ?? 'aldeano';
     e.entrena = null;
     const o = crearUnidad(estado, de, e.bando, sitio); o.movido = true; o.actuado = true;
+    return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
+  }
+  if (e.colaObreros?.length) { // v 13-33: se quita el último de la cola de obreros y se devuelve lo pagado; el que está en marcha es el último en cancelarse
+    const t = e.colaObreros.pop();
+    if (!e.colaObreros.length) delete e.colaObreros;
+    for (const [r, n] of Object.entries(UNIDADES[t].coste)) recursosDe(estado, e.bando)[r] += n;
     return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
   }
   if (!e.produccion && !e.repetir) falla('No hay nada que cancelar.');

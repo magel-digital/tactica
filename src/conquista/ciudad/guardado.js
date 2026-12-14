@@ -148,6 +148,7 @@ export function motivoInvalido(e) {
     if (b.cuantos === undefined) b.cuantos = 0;
     if (!entero(b.cuantos, 0, 100)) return 'cola imposible';
     if (b.produccion && !b.terminado) return 'cola en una obra sin terminar';
+    if (b.colaObreros !== undefined && !(Array.isArray(b.colaObreros) && b.colaObreros.length >= 1 && b.colaObreros.length <= 10 && b.produccion && b.colaObreros.every((t) => UNIDADES[t]?.esAldeano))) return 'cola de obreros imposible'; // v 13-33: opcional
     if (b.entrena !== null && b.entrena !== undefined && !(UNIDADES[b.entrena.tipo] && numero(b.entrena.restante, 0, 10) && b.terminado)) return 'entrenamiento imposible';
     if (b.entrena === undefined) b.entrena = null;
     if (b.investiga === undefined) b.investiga = null;

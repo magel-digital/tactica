@@ -304,6 +304,30 @@ export function motivoNoReclutar(estado, edificio, tipo) {
   return null;
 }
 
+// v 13-33: COLA DE OBREROS del edificio principal. Mientras ya está creando uno, cada toque en «Crear obrero» añade otro detrás (hasta CREAR_COLA en total, contando el que está en marcha).
+// Se paga y se reserva la población en el momento del toque (igual que la cola de los cuarteles). `edificio.colaObreros` es una lista de tipos y solo existe si se usa.
+export const enColaObreros = (edificio) => (edificio.produccion ? 1 : 0) + (edificio.colaObreros?.length ?? 0);
+export function motivoNoEncolar(estado, edificio, tipo) {
+  const def = UNIDADES[tipo];
+  const bando = edificio.bando;
+  if (!def || def.en !== edificio.tipo) return 'Ese edificio no recluta eso.';
+  if (!def.esAldeano) return 'Los soldados se entrenan: manda un obrero a la casa de guerreros.';
+  if (!edificio.terminado) return 'La obra aún no está terminada.';
+  if (!edificio.produccion) return 'No está creando nada: se encarga sin cola.';
+  if (enColaObreros(edificio) >= CREAR_COLA) return `La cola está llena (${CREAR_COLA} en total).`;
+  if (edificio.tipo === 'principal' && estado.jugadores[bando].avance) return 'El edificio principal está avanzando de edad y no recluta.';
+  if (poblacion(estado, bando) >= topePoblacion(estado, bando)) return `Población al tope (${topePoblacion(estado, bando)}): construye una Casa.`;
+  if (!puedePagar(estado, bando, def.coste)) return faltaTexto(estado, bando, def.coste);
+  return null;
+}
+// Paga ya y deja la unidad esperando detrás de la que está en marcha.
+export function encolarReclutar(estado, edificio, tipo) {
+  const motivo = motivoNoEncolar(estado, edificio, tipo);
+  if (motivo) throw new Error(motivo);
+  for (const [r, n] of Object.entries(UNIDADES[tipo].coste)) recursosDe(estado, edificio.bando)[r] -= n;
+  (edificio.colaObreros ??= []).push(tipo);
+}
+
 // ---------------------------------------------------------------
 // Entrenar: un obrero entra en el edificio, paga el coste y sale convertido tras N turnos (mientras tanto no trabaja)
 // ---------------------------------------------------------------
@@ -788,7 +812,11 @@ export function iniciarTurno(estado, bando) {
     e.produccion = null;
     lineas.push(`Ha salido ${UNIDADES[tipo].nombre.toLowerCase()}.`);
     if (esAldeano(nueva)) mandarAlPuntoDeReunion(estado, nueva, lineas);
-    if (e.repetir && e.cuantos > 0) {
+    if (e.colaObreros?.length) { // v 13-33: lo ya pagado y esperando en la cola empieza (sin cobrar otra vez)
+      const siguiente = e.colaObreros.shift();
+      if (!e.colaObreros.length) delete e.colaObreros;
+      e.produccion = { tipo: siguiente, restante: UNIDADES[siguiente].turnos };
+    } else if (e.repetir && e.cuantos > 0) {
       const motivo = motivoNoReclutar(estado, e, e.repetir);
       if (motivo) { lineas.push(`La cola de ${UNIDADES[e.repetir].nombre.toLowerCase()} se ha parado: ${motivo.charAt(0).toLowerCase()}${motivo.slice(1)}`); e.repetir = null; }
       else empezarReclutar(estado, e, e.repetir, e.cuantos - 1);

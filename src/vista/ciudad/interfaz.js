@@ -437,7 +437,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (e.terminado && mia && e.tipo === 'principal') {
       const ru = estado.jugadores[J].reunion;
       const destinoNuevos = ru ? (ru.fijada ? 'tu punto de reunión' : (NOMBRE_RECURSO[estado.nodos.find((n) => Math.abs(n.fila - ru.fila) + Math.abs(n.columna - ru.columna) <= 1)?.tipo] ?? 'el último recurso que mandaste')) : null;
-      detalle += `<div class="ci-nota">${ru ? `<b>Los obreros nuevos irán a: ${destinoNuevos}.</b> Salen ya con tarea (bandera amarilla).` : 'Manda un obrero a un recurso y los nuevos irán solos a la misma clase de recurso, o fija un punto de reunión.'}${e.repetir ? ` Quedan ${e.cuantos + 1} obreros encargados.` : ''}</div>`;
+      detalle += `<div class="ci-nota">${ru ? `<b>Los obreros nuevos irán a: ${destinoNuevos}.</b> Salen ya con tarea (bandera amarilla).` : 'Manda un obrero a un recurso y los nuevos irán solos a la misma clase de recurso, o fija un punto de reunión.'}${e.repetir ? ` Quedan ${e.cuantos + 1} obreros encargados.` : ''}${e.produccion ? ` <b>Cola: ${(e.produccion ? 1 : 0) + (e.colaObreros?.length ?? 0)} de ${CREAR_COLA}.</b> Cada toque en «Crear obrero» añade uno.` : ''}</div>`;
     }
     if (e.terminado && mia && ENTRENAMIENTO[e.tipo]) {
       const enCola = (e.entrena ? 1 : 0) + (e.cola?.length ?? 0), rr = e.reunion;
@@ -547,7 +547,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     if (e.produccion) {
       const mas = e.cuantos > 0 ? e.cuantos : 0;
-      return { clave: 'produccion', titulo: `Creando ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola: mas ? [{ titulo: `${mas} más en cola`, turnos: mas * UNIDADES[e.produccion.tipo].turnos }] : [] };
+      const cola = (e.colaObreros ?? []).map((t) => ({ titulo: UNIDADES[t].nombre, turnos: UNIDADES[t].turnos })); // v 13-33: los ya pagados, uno por línea como en los cuarteles
+      if (mas) cola.push({ titulo: `${mas} más en cola`, turnos: mas * UNIDADES[e.produccion.tipo].turnos });
+      return { clave: 'produccion', titulo: `Creando ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola };
     }
     if (e.investiga) return { clave: 'investiga', titulo: `Mejora: ${MEJORAS[e.investiga.id].nombre}`, rest: e.investiga.restante, tasa: 1, total: Math.max(1, MEJORAS[e.investiga.id].turnos), icono: '✦' };
     const av = e.tipo === 'principal' ? estado.jugadores[e.bando]?.avance : null;

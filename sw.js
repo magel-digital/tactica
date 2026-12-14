@@ -11,7 +11,7 @@
 // - IMPORTANTE: al cambiar cualquier archivo de la lista, sube VERSION (si no, el móvil sigue con lo antiguo).
 
 // Versión de la caché. Súbela (p. ej. 2026-12-10-1) cada vez que cambie algún archivo de la lista.
-const VERSION = '2026-12-13-32';
+const VERSION = '2026-12-13-33';
 const CACHE = `tactica-${VERSION}`;
 
 // Todos los archivos que hacen falta para jugar. Las pruebas comprueban que la lista está completa.

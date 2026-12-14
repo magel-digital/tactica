@@ -178,7 +178,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   const M = (a) => out.push({ grupo: 'mas', ...a });
   if (e.tipo === 'principal') {
     const pob = estado.jugadores[J];
-    const motObrero = R.motivoNoReclutar(estado, e, 'aldeano');
+    const motObrero = e.produccion ? R.motivoNoEncolar(estado, e, 'aldeano') : R.motivoNoReclutar(estado, e, 'aldeano'); // v 13-33: ya creando, cada toque añade uno a la cola
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Un obrero nuevo: recoge y construye.' });
     P({ acc: 'reclutar', datos: { u: 'aldeano', n: 3 }, titulo: 'Tres obreros', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} cada uno`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Tres obreros seguidos, uno tras otro.' });
     if (!pob.avance && pob.edad < EDADES_JUGABLES && R.principal(estado, J)?.id === e.id) { // la segunda base no sube de edad: se sube desde la primera
@@ -226,7 +226,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
     if (e.reunion) M({ acc: 'reunion-quitar', datos: {}, titulo: 'Quitar el punto', sub: 'la tropa se queda junto al edificio', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
     if (e.entrena) M({ acc: 'cancelar', datos: {}, titulo: e.cola?.length ? 'Cancelar el último de la cola' : `Cancelar ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   }
-  if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
+  if (e.produccion) M({ acc: 'cancelar', datos: {}, titulo: e.colaObreros?.length ? 'Cancelar el último de la cola' : `Cancelar ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, sub: 'se devuelve lo pagado', motivo: '', icono: { tipo: 'glifo', valor: '✕' }, info: '' });
   const j = estado.jugadores[J];
   const hechas = []; // v 13-26: las ya compradas siguen a la vista, al final, apagadas y marcadas con ✓
   for (const [id, m] of Object.entries(MEJORAS).filter(([, x]) => x.en === e.tipo || x.tambienEn?.includes(e.tipo))) {

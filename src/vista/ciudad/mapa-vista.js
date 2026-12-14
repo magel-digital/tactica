@@ -366,7 +366,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   }
   function procesoDe(e) {
     if (e.entrena) { const total = turnosDeEntrenar(e.entrena.tipo, e.entrena.de !== 'aldeano', estado, e.bando); return { frac: 1 - e.entrena.restante / Math.max(1, total), rotulo: e.cola?.length ? `+${e.cola.length}` : '' }; }
-    if (e.produccion) return { frac: 1 - e.produccion.restante / Math.max(1, UNIDADES[e.produccion.tipo].turnos), rotulo: e.cuantos > 0 ? `×${e.cuantos + 1}` : '' };
+    if (e.produccion) return { frac: 1 - e.produccion.restante / Math.max(1, UNIDADES[e.produccion.tipo].turnos), rotulo: (e.cuantos > 0 || e.colaObreros?.length) ? `×${(e.cuantos > 0 ? e.cuantos : 0) + (e.colaObreros?.length ?? 0) + 1}` : '' };
     if (e.investiga) return { frac: 1 - e.investiga.restante / Math.max(1, MEJORAS[e.investiga.id].turnos), rotulo: '✦' };
     const av = e.tipo === 'principal' ? estado.jugadores[e.bando]?.avance : null;
     if (av) return { frac: 1 - av.restante / AVANCES_EDAD[edadDe(estado, e.bando) - 1].turnos, rotulo: '↑' };
