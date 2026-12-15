@@ -91,6 +91,24 @@ export function empezarRitual(estado, bando) {
   return { tipo: 'ritual', bando, estado: 'empieza', nombre: CULTOS[j.culto].nombre, titulo: r.nombre ?? CULTOS[j.culto].nombre };
 }
 
+// Cancela el ritual en marcha a petición del jugador (orden `cancelarritual`). Corta por el mismo camino que cuando mueren los oficiantes (`j.ritual = null`, nada se transforma,
+// el culto elegido se queda y el ritual se puede volver a empezar), pero aquí SIEMPRE vuelve la gente: los oficiantes visibles (mexicas) retoman el trabajo y los obreros apartados
+// (nórdicos, Roma) salen junto al escenario. Reembolso: el `reembolso` propio del ritual sobre favor y materiales; si no tiene, la mitad de los materiales y nada de favor.
+export function cancelarRitual(estado, bando) {
+  const j = estado.jugadores[bando];
+  if (!j?.ritual) throw new Error('No hay ningún ritual en marcha que cancelar.');
+  const r = ritualDe(j.culto), esc = estado.edificios.find((e) => e.id === j.ritual.edificio && e.bando === bando) ?? null;
+  const propio = r.reembolso ?? 0, parteFavor = propio, parteMat = propio || 0.5;
+  const devuelto = {};
+  const dar = (k, n) => { const v = Math.floor(n); if (v > 0) { j.recursos[k] = (j.recursos[k] ?? 0) + v; devuelto[k] = v; } };
+  dar('favor', r.favor * parteFavor);
+  for (const [k, n] of Object.entries(r.recursos)) dar(k, n * parteMat);
+  if (j.ritual.puestos) soltarOficiantes(estado, j.ritual, false); // mexicas: dejan de oficiar y vuelven al trabajo
+  else devolverOficiantes(estado, bando, j.ritual.apartados ?? 0, esc); // nórdicos y Roma: los apartados vuelven junto al escenario (o al principal)
+  j.ritual = null;
+  return { tipo: 'ritual', bando, estado: 'cancelado', nombre: CULTOS[j.culto].nombre, devuelto };
+}
+
 // Cada pulso: avanza los rituales en marcha (se cortan si el escenario cayó) y la máquina empieza el suyo en cuanto puede. Devuelve los sucesos.
 export function pasoDeRitual(estado, ia) {
   const sucesos = [];

@@ -20,19 +20,20 @@ import {
   civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, objetivosDeEdad, objetivoVivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, MEJORAS_CULTO, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando, CULTOS, cultoPendiente, ofertaDeCultos, idCulto, bonifPendiente, ofertaDeBonif, bonifBase, BONIF_CIV, RITUAL,
   formaDe, tipoTransformado, aldeanoTransformado, nombreTransformado, puedeElegirCulto, ritualDe, motivoNoRitual,
-  arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, CREAR_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
+  arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, CREAR_COLA, enColaDe, enColaObreros, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
 import * as REGLAS from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
 const edificioTransformado = (estado, bando, tipo) => REGLAS.edificioTransformado?.(estado, bando, tipo) ?? null; // {nombre, arte} del edificio transformado; si las reglas aún no lo tienen o no hay, se usa el normal
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
-import { guiaDeRitual, tarjetaDeForma, avisoDeTransformacion, lineaDeGuia, textoDeObjetivoRitual, tipoEscenarioDe, nombreEscenarioDe, figuraDeObreroTransformado } from './guia-ritual-puro.js';
+import { guiaDeRitual, tarjetaDeForma, avisoDeTransformacion, lineaDeGuia, textoDeObjetivoRitual, tipoEscenarioDe, nombreEscenarioDe, figuraDeObreroTransformado, textoDeCancelado } from './guia-ritual-puro.js';
 import { tituloEscena, tarjetaDeDios, confirmacionDeDios, MS_CONFIRMACION } from './escena-dios-puro.js';
 import { sinRepeticionDeFalta, idDePartida, guardarGrupos, leerGrupos } from './pulido-puro.js';
 import { arbolHtml, irAEdadActual, dibujoDe } from './arbol-vista.js';
 import { novedadesDeEdad, textoMejorasNuevas, repartirEnPestanas, pestanaInicial, esUrgente, avisoDelPulso, siguienteEnLista } from './tarjetas-puro.js';
 import { crearMinimapa } from './minimapa.js';
+import { crearSonido } from './sonido.js'; // efectos sintetizados y música de fondo (solo en el navegador; ver sonido.js)
 import { DIBUJOS, clavesConRespaldo, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { urlFigura } from '../arte.js';
 // Iconos dibujados de la pantalla (arte-comic/icono-<nombre>.webp). Decorativos: el texto de al lado ya dice qué son, así que van con alt vacío y medida fija.
@@ -109,6 +110,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let ocupado = false, confirmarFin = false, temporizadorAviso = 0, temporizadorConfirmar = 0;
   // Tiempo real (fase 12): el reloj cuenta milisegundos y juega un pulso cada vez que se cumple lo que dura a la velocidad elegida.
   const leerOpc = (k) => { try { return almacen?.getItem(k) === '1'; } catch { return false; } };
+  const sonido = crearSonido({ almacen }); sonido.enlazar(el); // el sonido nunca lanza hacia el juego; sin Web Audio no hace nada
   const guardarOpc = (k, v) => { try { almacen?.setItem(k, v ? '1' : '0'); } catch { /* no se recordará */ } };
   let opcPausarMenus = leerOpc('tactica-ciudad-pausarmenus');   // «Pausar al abrir menús» (apagada por defecto)
   let opcSaltoCamara = leerOpc('tactica-ciudad-saltocamara');   // «La cámara salta al ser atacado» (apagada por defecto)
@@ -553,14 +555,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     if (e.entrena) {
       const tot = (t, de) => turnosDeEntrenar(t, de !== 'aldeano', estado, e.bando);
-      const cola = (e.cola ?? []).map((it) => ({ titulo: nombreTransformado(estado, e.bando, it.tipo), turnos: tot(it.tipo, it.de) }));
-      return { clave: 'entrena', titulo: `${e.entrena.directo ? 'Creando' : 'Entrenando'} ${nombreTransformado(estado, e.bando, e.entrena.tipo).toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
+      const cola = (e.cola ?? []).map((it, i) => ({ titulo: nombreTransformado(estado, e.bando, it.tipo), turnos: tot(it.tipo, it.de), i: i + 1, tipo: it.tipo })); // v 13-34: cada trabajo se puede cancelar (i = su número: 0 el que se hace, 1… los que esperan)
+      return { clave: 'entrena', titulo: `${e.entrena.directo ? 'Creando' : 'Entrenando'} ${nombreTransformado(estado, e.bando, e.entrena.tipo).toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola, tipo: e.entrena.tipo, trabajos: enColaDe(e) };
     }
     if (e.produccion) {
       const mas = e.cuantos > 0 ? e.cuantos : 0;
-      const cola = (e.colaObreros ?? []).map((t) => ({ titulo: nombreTransformado(estado, e.bando, t), turnos: UNIDADES[t].turnos })); // v 13-33: los ya pagados, uno por línea como en los cuarteles
+      const cola = (e.colaObreros ?? []).map((t, i) => ({ titulo: nombreTransformado(estado, e.bando, t), turnos: UNIDADES[t].turnos, i: i + 1, tipo: t })); // v 13-33: los ya pagados, uno por línea como en los cuarteles
       if (mas) cola.push({ titulo: `${mas} más en cola`, turnos: mas * UNIDADES[e.produccion.tipo].turnos });
-      return { clave: 'produccion', titulo: `Creando ${nombreTransformado(estado, e.bando, e.produccion.tipo).toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola };
+      return { clave: 'produccion', titulo: `Creando ${nombreTransformado(estado, e.bando, e.produccion.tipo).toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola, tipo: e.produccion.tipo, trabajos: enColaObreros(e), pendientes: mas };
     }
     if (e.investiga) return { clave: 'investiga', titulo: `Mejora: ${MEJORAS[e.investiga.id].nombre}`, rest: e.investiga.restante, tasa: 1, total: Math.max(1, MEJORAS[e.investiga.id].turnos), icono: '✦' };
     const av = e.tipo === 'principal' ? estado.jugadores[e.bando]?.avance : null;
@@ -575,11 +577,13 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const pausa = estado.vivo && reloj.vel === 'pausa' ? ' ⏸' : '';
     const cuenta = p.sinGente ? 'parada: sin obreros' : `quedan ${restoEnTexto(p.rest, p.tasa)}${pausa}`;
     const fr = Math.min(100, Math.max(0, 100 * (1 - restoAhora(p) / p.total)));
-    const filaCola = (p.cola ?? []).map((c, i) => `<span>${i + 2}. ${c.titulo} · ${estado.vivo ? mmss(c.turnos * TIEMPO_REAL.pulsosPorTurno * msDeVel()) : turnosTxt(c.turnos)}</span>`).join('');
+    const equis = (i, tipo, que) => (p.trabajos && i != null ? `<button type="button" class="ci-proc__x" data-acc="cancelar-trabajo" data-i="${i}" data-u="${tipo}" aria-label="Cancelar ${escapar(que.toLowerCase())}">&#10005;</button>` : ''); // v 13-34
+    const filaCola = (p.cola ?? []).map((c, i) => `<span class="ci-proc__it"><span>${i + 2}. ${c.titulo} · ${estado.vivo ? mmss(c.turnos * TIEMPO_REAL.pulsosPorTurno * msDeVel()) : turnosTxt(c.turnos)}</span>${equis(c.i, c.tipo, c.titulo)}</span>`).join('');
+    const cabCola = p.trabajos ? `<span class="ci-proc__n"><b>Cola: ${p.trabajos} de ${CREAR_COLA}</b>${p.trabajos > 1 || p.pendientes ? `<button type="button" class="ci-proc__todo" data-acc="cancelar-todo">Cancelar todo</button>` : ''}</span>` : '';
     let totalTxt = '';
     if (p.cola?.length) { const t = p.rest + p.cola.reduce((a, c) => a + c.turnos, 0); totalTxt = `<span class="ci-proc__tot">Total: <b data-cuenta-tot data-rest="${t}">${restoEnTexto(t, 1)}</b></span>`; }
-    return `<div class="ci-proc__fila"><span class="ci-proc__ico">${p.icono}</span><span class="ci-proc__t">${p.titulo}</span><b class="ci-cuenta" data-cuenta data-rest="${p.rest}" data-tasa="${p.tasa}" data-sin="${p.sinGente ? 1 : 0}">${cuenta}</b></div>
-      <div class="ci-proc__barra"><i data-barra data-rest="${p.rest}" data-tasa="${p.tasa}" data-total="${p.total}" style="width:${fr.toFixed(1)}%"></i></div>${filaCola ? `<div class="ci-proc__cola">${filaCola}${totalTxt}</div>` : ''}`;
+    return `<div class="ci-proc__fila"><span class="ci-proc__ico">${p.icono}</span><span class="ci-proc__t">${p.titulo}</span><b class="ci-cuenta" data-cuenta data-rest="${p.rest}" data-tasa="${p.tasa}" data-sin="${p.sinGente ? 1 : 0}">${cuenta}</b>${equis(0, p.tipo, p.titulo)}</div>
+      <div class="ci-proc__barra"><i data-barra data-rest="${p.rest}" data-tasa="${p.tasa}" data-total="${p.total}" style="width:${fr.toFixed(1)}%"></i></div>${filaCola || cabCola ? `<div class="ci-proc__cola">${cabCola}${filaCola}${totalTxt}</div>` : ''}`;
   }
   // Cada 100 ms: los números y barras con cuenta atrás bajan sin repintar nada más (ni la tarjeta ni el mapa se reconstruyen).
   function actualizarCuentas() {
@@ -904,7 +908,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (!miTurno()) return false;
     if (estado.vivo) { // tiempo real: la orden se acepta ya y no espera a nada; las unidades se mueven en los pulsos
       let hechos;
-      try { hechos = aplicar(estado, orden); } catch (e) { pista(e.message, 3600); refrescar(); return false; }
+      try { hechos = aplicar(estado, orden); } catch (e) { sonido.error(e.message); pista(e.message, 3600); refrescar(); return false; }
+      sonido.sucesos(hechos, estado, J, seVe); // tiempo real: aquí llegan casi todas las órdenes
       marcarOrden(orden);
       for (const s of hechos) {
         if (s.tipo === 'entrenar') vista.texto(s.fila, s.columna, `Entrena ${nombreTransformado(estado, J, s.unidadTipo).toLowerCase()}`, '#ffe9a8');
@@ -920,7 +925,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       return true;
     }
     let sucesos;
-    try { sucesos = aplicar(estado, orden); } catch (e) { pista(e.message, 3600); refrescar(); return false; }
+    try { sucesos = aplicar(estado, orden); } catch (e) { sonido.error(e.message); pista(e.message, 3600); refrescar(); return false; }
+    sonido.sucesos(sucesos, estado, J, seVe); // un único punto: lo que pasa con una orden se traduce a sonidos (sonido-puro.js, sonidoDeSuceso)
     marcarOrden(orden);
     confirmarFin = false;
     ocupado = true; refrescar();
@@ -1100,6 +1106,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     (window.__costePulsos ??= []).push(+(performance.now() - t0p).toFixed(1)); if (window.__costePulsos.length > 600) window.__costePulsos.shift();
     vista.sincronizar(estado);
     mostrarPulso(r, ms, antes);
+    sonido.pulso(r, estado, J, antes, seVe); // y lo que pasa en cada pulso
     avisoDeRitual(r.sucesos ?? []);
     if (estado.vivo.pulso % TIEMPO_REAL.guardarCada === 0 && !estado.ganador) guardado.guardar(estado); // guardado automático cada pocos pulsos
     if (comprobarFin()) return;
@@ -1116,6 +1123,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     if (estado?.vivo && !el.hidden && !estado.ganador && !reloj.bloqueado && q('.ci-modal').hidden && cultoPendiente(estado, J)) abrirCultos(); // los cultos: con la partida parada tras llegar a la 2.ª edad (o al volver a cargarla)
     else if (estado?.vivo && !el.hidden && !estado.ganador && !reloj.bloqueado && q('.ci-modal').hidden && bonifPendiente(estado, J)) abrirBonif(); // bonificaciones de civilización: una de 3 al llegar a la 2.ª y otra al llegar a la 4.ª
     else if (estado?.vivo && !el.hidden && !estado.ganador && !reloj.bloqueado && q('.ci-modal').hidden && bendicionPendiente(estado, J)) abrirBendiciones(); // fase 25: partidas viejas con una bendición pendiente
+    sonido.marcha(reloj.vel === 'pausa', !el.hidden); // la música baja con la partida en pausa y se va con la pantalla
     if (!estado?.vivo || el.hidden || estado.ganador || reloj.vel === 'pausa' || reloj.bloqueado || !q('.ci-modal').hidden || document.hidden) return;
     reloj.acum += Math.min(dt, 120000);
     const { pulsos, resto } = pulsosQueToca(reloj.acum, msDeVel());
@@ -1211,7 +1219,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   }
 
   // La guía del ritual: un panel pequeño bajo el objetivo, con los requisitos de ESE ritual en vivo (hecho/falta), un botón por paso y «Iniciar ritual» cuando todo está listo.
-  let guiaRitualOculta = almacen?.getItem('tactica-ciudad-guia-ritual-oculta') === '1', guiaRitualPlegada = almacen?.getItem('tactica-ciudad-guia-ritual-plegada') === '1', guiaHtml = '';
+  let guiaRitualOculta = almacen?.getItem('tactica-ciudad-guia-ritual-oculta') === '1', guiaRitualPlegada = almacen?.getItem('tactica-ciudad-guia-ritual-plegada') === '1', guiaHtml = '', guiaConfirmaCancelar = false; // `guiaConfirmaCancelar`: el botón «Cancelar ritual» ya se tocó y espera el sí o el no
   const barraGuia = (pct) => `<span class="ci-guia__barra" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
   function htmlGuiaRitual(g) {
     const marca = (p) => (p.hecho ? '&#10003;' : '&#9675;');
@@ -1222,7 +1230,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         <p class="ci-guia__como">${escapar(g.resumen)}</p>
         ${of ? `<p class="ci-guia__ofi${of.caidos ? ' ci-guia__ofi--mal' : ''}">Oficiantes en pie: <b>${of.vivos} de ${of.total}</b>${of.caidos ? ` · si caen ${of.corte}, se corta` : ''}</p>` : m.apartados ? `<p class="ci-guia__ofi">${m.apartados} obreros dentro del ritual.</p>` : ''}
         <p class="ci-guia__corte">&#9888; ${escapar(g.siSeCorta)}</p>
-        <button type="button" class="ci-guia__btn" data-acc="guia-ir" data-p="escenario">Ir a ${escapar(nombreEscenarioDe(g.culto))}</button>`;
+        <button type="button" class="ci-guia__btn" data-acc="guia-ir" data-p="escenario">Ir a ${escapar(nombreEscenarioDe(g.culto))}</button>
+        ${guiaConfirmaCancelar ? `<div class="ci-guia__conf" role="alertdialog" aria-label="Confirmar cancelar el ritual"><p>¿Cancelar? Perderás parte de lo gastado.</p><div><button type="button" class="ci-guia__btn ci-guia__btn--no" data-acc="guia-cancelar-no">No</button><button type="button" class="ci-guia__btn ci-guia__btn--si" data-acc="guia-cancelar-si">Sí</button></div></div>` : `<button type="button" class="ci-guia__btn ci-guia__btn--cancelar" data-acc="guia-cancelar">Cancelar ritual</button>`}`;
     } else {
       const filas = g.pasos.map((p) => {
         const num = p.clave !== 'iniciar' && p.m > 1 && !p.hecho ? `<span class="ci-guia__n">${p.n}/${p.m}</span>` : '';
@@ -1240,7 +1249,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const caja = q('.ci-guia');
     const g = estado?.vivo && !estado.ganador && !guiaRitualOculta && q('.ci-modal').hidden ? guiaDeRitual(estado, J, { msPulso: msDeVel() }) : null;
     caja.hidden = !g;
-    if (!g) { guiaHtml = ''; return; }
+    if (!g) { guiaHtml = ''; guiaConfirmaCancelar = false; return; }
+    if (!g.enMarcha) guiaConfirmaCancelar = false;
     const html = htmlGuiaRitual(g);
     if (html !== guiaHtml) { guiaHtml = html; caja.innerHTML = html; }
     caja.dataset.civ = civDe(estado, J); caja.dataset.forma = g.culto; caja.dataset.plegada = guiaRitualPlegada ? '1' : '0';
@@ -1269,9 +1279,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   function avisoDeRitual(sucesos) {
     for (const s of sucesos) {
       if (s.tipo !== 'ritual' || s.bando !== J) continue;
-      if (s.estado === 'cortado') pista('¡El ritual se ha cortado! No te has transformado.', 6000);
+      if (s.estado === 'cancelado') { guiaConfirmaCancelar = false; pista(textoDeCancelado(s.devuelto, estado.jugadores[J].culto), 6000); }
+      else if (s.estado === 'cortado') pista('¡El ritual se ha cortado! No te has transformado.', 6000);
       else if (s.estado === 'empieza') { pista(`¡${s.titulo ?? s.nombre} ha empezado! Protege el edificio.`, 4200); const e = escenarioDeBando(); if (e) vista.brillo(e.fila, e.columna); }
-      else if (s.estado === 'termina' && s.forma) abrirTransformacion(s);
+      else if (s.estado === 'termina' && s.forma) { abrirTransformacion(s); sonido.musicaPara(estado, J); } // la música pasa a la de la rama
     }
   }
   const escenarioDeBando = () => { const id = estado.jugadores[J].culto; return id ? edificiosDe(estado, J).find((e) => e.tipo === tipoEscenarioDe(id)) ?? null : null; };
@@ -1350,6 +1361,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
       <div class="ci-modal__bot ci-modal__bot--col">
         <button type="button" class="ci-btn" data-acc="cerrar-modal">Seguir jugando</button>
+        ${sonido.htmlAjustes()}
         ${estado?.vivo ? '' : `<button type="button" class="ci-btn ci-btn--sec" data-acc="ritmo">Velocidad: ${ritmo === 'normal' ? '<b>normal</b> · rápida' : 'normal · <b>rápida</b>'}</button>`}
         ${estado?.vivo ? `<button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="menus">Pausar al abrir menús: <b>${opcPausarMenus ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="camara">Saltar la cámara si te atacan: <b>${opcSaltoCamara ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="alerta">Pausar al tocar el aviso de ataque: <b>${opcPausarAlerta ? 'sí' : 'no'}</b></button>` : ''}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda">Cómo se juega</button>
@@ -1376,6 +1388,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     cerrarModal(); q('.ci-celebra').hidden = true; q('.ci-rival').hidden = true; ocultarAviso();
     vista.soltarAnimaciones(); vista.fijarEdadVista('turquesa', null); vista.fijarEdadVista('granate', null);
     refrescar();
+    sonido.musicaPara(estado, J); // al empezar o cargar la partida: la pista de la civilización (o de su rama)
     const p = principal(estado, J);
     requestAnimationFrame(() => { vista.ajustar(); if (p) vista.centrarEn(p.fila - 1, p.columna, Math.min(90, Math.max(30, vista.camara.W / 7.2))); });
     guardado.guardar(estado);
@@ -1553,6 +1566,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     else if (sitioEn(estado, f, c) && casillaExplorada(estado, J, f, c)) sel = { clase: 'sitio', fila: f, columna: c };
     else if (nodoEn(estado, f, c) || 'BAR'.includes(estado.mapa[f][c])) sel = { clase: 'nodo', fila: f, columna: c };
     else sel = null;
+    if (sel && (enc || edi)) sonido.reproducir('seleccionar'); // solo en el modo completo: es un sonido de adorno
     refrescar();
     if (sel) vista.elevar(f, c); // si la tarjeta que se abre tapa lo elegido, la cámara se recoloca sola
   }
@@ -1662,6 +1676,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'guia-mostrar': guiaRitualOculta = false; guiaRitualPlegada = false; guardarOpc('tactica-ciudad-guia-ritual-oculta', false); cerrarModal(); pintarGuiaRitual(); break;
       case 'guia-ir': await guiaIr(b.dataset.p); break;
       case 'guia-iniciar': await guiaIniciar(); break;
+      case 'guia-cancelar': guiaConfirmaCancelar = true; pintarGuiaRitual(); break;
+      case 'guia-cancelar-no': guiaConfirmaCancelar = false; pintarGuiaRitual(); break;
+      case 'guia-cancelar-si': guiaConfirmaCancelar = false; if (estado.jugadores[J].ritual) await ejecutar({ tipo: 'cancelarritual' }); else pintarGuiaRitual(); break;
       case 'abrir-formas': cerrarModal(); abrirCultos({ desdeMenu: true }); break;
       case 'elegir-bendicion': elegirCarta(b.dataset.id); break;
       case 'confirmar-bendicion': confirmarBendicion(); break;
@@ -1742,6 +1759,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         desmantelarPendiente = null; await ejecutar({ tipo: 'desmantelar', edificio: sel.id }); sel = null; refrescar();
       } break;
       case 'cancelar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'cancelar', edificio: sel.id }); break;
+      case 'cancelar-trabajo': if (sel?.clase === 'edificio' && await ejecutar({ tipo: 'cancelar', edificio: sel.id, indice: Number(b.dataset.i), unidadTipo: b.dataset.u })) pista('Cancelado: se devuelve lo pagado.', 2200); break; // v 13-34: la ✕ de cada trabajo de la cola
+      case 'cancelar-todo': if (sel?.clase === 'edificio' && await ejecutar({ tipo: 'cancelar', edificio: sel.id, todo: true })) pista('Todo cancelado: se devuelve lo pagado.', 2200); break;
       case 'comerciar': if (sel?.clase === 'edificio') await ejecutar({ tipo: 'comerciar', edificio: sel.id, da: b.dataset.da, recibe: b.dataset.r }); break;
       case 'armas': try { await ejecutar({ tipo: 'armas' }); pista('Tus obreros van contra el enemigo. Vuelven solos a lo suyo al acabar.', 3200); } catch { /* ejecutar ya avisa */ } actualizarArmas(); break;
       case 'refugiar': if (sel?.clase === 'edificio') await ejecutar({ tipo: b.dataset.acc, edificio: sel.id }); break; // v 13-25

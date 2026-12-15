@@ -11,7 +11,7 @@
 // - IMPORTANTE: al cambiar cualquier archivo de la lista, sube VERSION (si no, el móvil sigue con lo antiguo).
 
 // Versión de la caché. Súbela (p. ej. 2026-12-10-1) cada vez que cambie algún archivo de la lista.
-const VERSION = '2026-12-15-1';
+const VERSION = '2026-12-15-2';
 const CACHE = `tactica-${VERSION}`;
 
 // Todos los archivos que hacen falta para jugar. Las pruebas comprueban que la lista está completa.
@@ -50,10 +50,10 @@ const ARCHIVOS = [
   './src/conquista/ia.js',
   './src/conquista/index.js',
   './src/conquista/mapa.js',
-  './src/conquista/ciudad/acciones.js', './src/conquista/ciudad/bonif-civ.js', './src/conquista/ciudad/bonif-datos.js', './src/conquista/ciudad/ritual.js', './src/conquista/ciudad/rituales-mexica.js', './src/conquista/ciudad/mejoras-mexica.js', './src/conquista/ciudad/arbol.js', './src/conquista/ciudad/bendiciones.js', './src/conquista/ciudad/combate.js', './src/conquista/ciudad/cultos.js', './src/conquista/ciudad/cultos-transforma.js', './src/conquista/ciudad/transformacion.js', './src/conquista/ciudad/cultos-datos.js', './src/conquista/ciudad/cultos-japon.js', './src/conquista/ciudad/cultos-roma.js', './src/conquista/ciudad/datos.js', './src/conquista/ciudad/economia.js', './src/conquista/ciudad/estado.js',
+  './src/conquista/ciudad/acciones.js', './src/conquista/ciudad/bonif-civ.js', './src/conquista/ciudad/cola.js', './src/conquista/ciudad/bonif-datos.js', './src/conquista/ciudad/ritual.js', './src/conquista/ciudad/rituales-mexica.js', './src/conquista/ciudad/mejoras-mexica.js', './src/conquista/ciudad/arbol.js', './src/conquista/ciudad/bendiciones.js', './src/conquista/ciudad/combate.js', './src/conquista/ciudad/cultos.js', './src/conquista/ciudad/cultos-transforma.js', './src/conquista/ciudad/transformacion.js', './src/conquista/ciudad/cultos-datos.js', './src/conquista/ciudad/cultos-japon.js', './src/conquista/ciudad/cultos-roma.js', './src/conquista/ciudad/datos.js', './src/conquista/ciudad/economia.js', './src/conquista/ciudad/estado.js',
   './src/conquista/ciudad/grupo.js', './src/conquista/ciudad/guardado.js', './src/conquista/ciudad/guia.js', './src/conquista/ciudad/ia.js', './src/conquista/ciudad/index.js', './src/conquista/ciudad/mapa.js', './src/conquista/ciudad/muro.js', './src/conquista/ciudad/pulso.js', './src/conquista/ciudad/traje.js',
   './src/vista/conquista/arte-conquista.js', './src/vista/conquista/mapa-vista.js', './src/vista/conquista/interfaz.js', './src/vista/conquista/main-conquista.js', './src/vista/conquista/conquista.css',
-  './src/vista/ciudad/arte-ciudad.js', './src/vista/ciudad/escenario.js', './src/vista/ciudad/catalogo-dibujos.js', './src/vista/ciudad/cultos-medidas.js', './src/vista/ciudad/transformado-medidas.js', './src/vista/ciudad/cultos-tiras.js', './src/vista/ciudad/arbol-vista.js', './src/vista/ciudad/mapa-vista.js', './src/vista/ciudad/pantalla-puro.js', './src/vista/ciudad/tarjetas-puro.js', './src/vista/ciudad/escena-dios-puro.js', './src/vista/ciudad/pulido-puro.js', './src/vista/ciudad/fauna-puro.js', './src/vista/ciudad/muro-vista-puro.js', './src/vista/ciudad/interfaz.js', './src/vista/ciudad/main-ciudad.js', './src/vista/ciudad/ciudad.css', './src/vista/ciudad/temas-civ.css', './src/vista/ciudad/transformacion.css', './src/vista/ciudad/guia-ritual-puro.js',
+  './src/vista/ciudad/arte-ciudad.js', './src/vista/ciudad/escenario.js', './src/vista/ciudad/catalogo-dibujos.js', './src/vista/ciudad/cultos-medidas.js', './src/vista/ciudad/transformado-medidas.js', './src/vista/ciudad/cultos-tiras.js', './src/vista/ciudad/arbol-vista.js', './src/vista/ciudad/mapa-vista.js', './src/vista/ciudad/pantalla-puro.js', './src/vista/ciudad/tarjetas-puro.js', './src/vista/ciudad/escena-dios-puro.js', './src/vista/ciudad/pulido-puro.js', './src/vista/ciudad/fauna-puro.js', './src/vista/ciudad/muro-vista-puro.js', './src/vista/ciudad/sonido.js', './src/vista/ciudad/sonido-puro.js', './src/vista/ciudad/sonido-sintesis.js', './src/vista/ciudad/musica-datos.js', './src/vista/ciudad/interfaz.js', './src/vista/ciudad/main-ciudad.js', './src/vista/ciudad/ciudad.css', './src/vista/ciudad/temas-civ.css', './src/vista/ciudad/transformacion.css', './src/vista/ciudad/guia-ritual-puro.js',
   './src/reglas/index.js',
   './src/reglas/combate.js',
   './src/reglas/azar.js',
@@ -235,11 +235,26 @@ self.addEventListener('activate', (evento) => {
   );
 });
 
+// Música de fondo (assets/musica/, 7 MB en total): NO se precarga. Cada mp3 se guarda en esta caché la primera vez que suena (el reproductor lo pide entero, sin rangos)
+// y a partir de ahí suena sin red. El nombre no lleva versión y no empieza por «tactica-» a propósito: así no se descarga de nuevo con cada versión del juego.
+const CACHE_MUSICA = 'musica-de-tactica';
+
 // Peticiones: primero la caché de esta versión (sin mirar la parte ?… de la dirección), si no, la red.
 self.addEventListener('fetch', (evento) => {
   const peticion = evento.request;
   if (peticion.method !== 'GET') return;
-  if (new URL(peticion.url).origin !== self.location.origin) return;
+  const direccion = new URL(peticion.url);
+  if (direccion.origin !== self.location.origin) return;
+  if (direccion.pathname.includes('/assets/musica/') && !peticion.headers.has('range')) {
+    evento.respondWith(caches.open(CACHE_MUSICA).then(async (c) => {
+      const guardado = await c.match(peticion, { ignoreSearch: true });
+      if (guardado) return guardado;
+      const r = await fetch(peticion);
+      if (r.ok && r.status === 200) c.put(peticion, r.clone()).catch(() => {});
+      return r;
+    }));
+    return;
+  }
   evento.respondWith(
     caches.open(CACHE).then(async (c) => {
       const guardado = await c.match(peticion, { ignoreSearch: true });

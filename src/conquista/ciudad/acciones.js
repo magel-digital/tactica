@@ -25,12 +25,13 @@ import {
 import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivoValido, mapaDeBatalla, defensorDeBatalla } from './combate.js';
 import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEncolar, encolarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, crearEnEdificio, costePagadoDe, motivoNoCrear, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
+import { cancelarTrabajos } from './cola.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
 import { elegirBendicion } from './bendiciones.js';
 import { elegirCulto, seguirComun } from './cultos.js';
 import { elegirBonif } from './bonif-civ.js';
-import { empezarRitual } from './ritual.js';
+import { empezarRitual, cancelarRitual } from './ritual.js';
 
 const falla = (texto) => { throw new Error(texto); };
 const nombreU = (u) => UNIDADES[u.tipo].nombre;
@@ -896,6 +897,11 @@ function desmantelar(estado, orden) {
 function cancelar(estado, orden) {
   const e = edificioPorId(estado, orden.edificio);
   if (!e || e.bando !== estado.bandoActivo) falla('Ese edificio no es tuyo.');
+  if (orden.todo === true || orden.indice !== undefined) { // v 13-34: cancelar un trabajo concreto (0 = el que se hace ahora, 1… = los que esperan) o todos; sin esto, el último de la cola como siempre
+    if (orden.ia) falla('La máquina no cancela trabajos.');
+    cancelarTrabajos(estado, e, orden.todo === true ? null : [orden.indice], typeof orden.unidadTipo === 'string' ? orden.unidadTipo : null);
+    return [{ tipo: 'cancelar', edificio: e.id, bando: e.bando }];
+  }
   if (e.cola?.length && e.cola.at(-1).directo) { // v 13-29: lo creado en el edificio: se devuelve todo lo pagado y no sale nadie
     const it = e.cola.pop();
     for (const [r, n] of Object.entries(costePagadoDe(it))) recursosDe(estado, e.bando)[r] += n;
@@ -1120,6 +1126,7 @@ function aplicarOrden(estado, orden) {
     case 'seguircomun': { try { return [seguirComun(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // los cultos: cerrar la oferta sin elegir
     case 'elegirbonif': { try { return [elegirBonif(estado, estado.bandoActivo, orden.id)]; } catch (e) { return falla(e.message); } } // bonificaciones de civilización
     case 'ritual': { try { return [empezarRitual(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // el ritual de conversión del culto
+    case 'cancelarritual': { if (orden.ia) return falla('La máquina no cancela rituales.'); try { return [cancelarRitual(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // cortar a mano el ritual en marcha (la máquina no la usa)
     case 'esperar': { const u = propia(estado, orden.unidad); u.destino = null; u.postura = null; u.volverA = null; u.actuado = true; u.movido = true; return [{ tipo: 'esperar', unidad: u.id }]; }
     case 'terminar': return terminarTurno(estado);
     default: return falla(`No se entiende esa orden${typeof orden.tipo === 'string' ? `: ${orden.tipo}` : ''}.`);

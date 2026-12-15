@@ -188,6 +188,15 @@
 .ci-proc__barra i { display: block; height: 100%; background: #f0c250; }
 .ci-proc__cola { font-size: 0.72rem; color: #d8c8a6; display: flex; flex-direction: column; gap: 1px; font-variant-numeric: tabular-nums; }
 .ci-proc__tot { color: #ffe08a; }
+/* v 13-34: ✕ para cancelar cada trabajo de la cola y «Cancelar todo» (dedo cómodo: 36 px) */
+.ci-proc__fila .ci-cuenta { margin-left: auto; }
+.ci-proc__x { flex: none; width: 36px; height: 36px; margin: -6px -4px -6px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1rem; font-weight: 800; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.ci-proc__x:active { background: rgba(255,255,255,0.18); }
+.ci-proc__it { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; }
+.ci-proc__it .ci-proc__x { margin: -6px -4px; }
+.ci-proc__n { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; }
+.ci-proc__todo { min-height: 36px; margin: -6px 0; padding: 0 12px; border: 1px solid currentColor; border-radius: 99px; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.ci-proc__todo:active { background: rgba(255,255,255,0.18); }
 .ci-procesos { position: absolute; left: max(6px, env(safe-area-inset-left)); top: calc(var(--barra, 86px) + 62px); z-index: 3; display: flex; gap: 5px; flex-wrap: wrap; max-width: calc(100% - 12px); }
 .ci-procesos[hidden] { display: none; }
 .ci-pastilla { min-height: 32px; padding: 0 10px; border-radius: 99px; background: rgba(30,18,12,0.92); border: 1px solid #f0c250; color: #ffe9a8; display: flex; gap: 6px; align-items: center; font-size: 0.76rem; cursor: pointer; }

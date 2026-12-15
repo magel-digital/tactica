@@ -46,6 +46,12 @@
 .ci-guia__f--fin { justify-content: stretch; }
 .ci-guia__ini { width: 100%; min-height: 36px; border-radius: 10px; border: 2px solid #f0c45a; background: #8a5a14; color: #fff3c8; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
 .ci-guia__ini:disabled { opacity: 0.45; border-color: rgba(214,170,100,0.35); background: rgba(255,255,255,0.06); cursor: default; }
+.ci-guia__btn--cancelar { display: block; width: 100%; margin-top: 8px; min-height: 36px; border-color: rgba(240,169,138,0.7); background: transparent; color: #f0a98a; font-weight: 600; }
+.ci-guia__conf { margin-top: 8px; padding: 8px; border-radius: 10px; border: 1px solid #f0a98a; background: rgba(120,40,20,0.35); }
+.ci-guia__conf p { margin: 0 0 6px; color: #ffd9c8; font-size: 0.78rem; font-weight: 700; }
+.ci-guia__conf div { display: flex; gap: 8px; }
+.ci-guia__conf .ci-guia__btn { flex: 1; min-height: 40px; font-size: 0.85rem; }
+.ci-guia__btn--si { border-color: #f0a98a; background: #8a2a14; color: #fff3c8; }
 .ci-guia__corte { margin: 6px 0 0; color: #f0a98a; font-size: 0.7rem; }
 .ci-guia__prog { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .ci-guia__prog b { font-size: 1.1rem; color: #ffe08a; }

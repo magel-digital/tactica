@@ -135,7 +135,7 @@ const ARRANQUE = {
 // Una zona para expandirse, medida desde su centro (llano despejado de 9 × 9): madera, piedra, dos yacimientos, una manada y maíz silvestre.
 const ZONA = {
   bosque: [[-3, -3], [-3, -2], [-3, -1], [-2, -3], [-2, -2], [-4, -2]],
-  cantera: [[3, 2], [3, 3], [2, 3]],
+  cantera: [[3, 2], [3, 3], [2, 3], [-4, 3], [-4, 4], [-3, 4]],
   yacimientos: [[-1, 3], [1, 3]],
   manadas: [[3, -2, 'venado', 120]],
   silvestre: [[0, -3]],

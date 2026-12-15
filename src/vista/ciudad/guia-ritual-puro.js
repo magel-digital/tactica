@@ -169,6 +169,12 @@ export function lineaDeGuia(guia) {
   return `${guia.nombre}: ${guia.hechos} de ${guia.total}${falta ? ` · ${minuscula(falta.texto)}` : ''}`;
 }
 
+// El mensaje tras cancelar a mano: qué se ha devuelto (`devuelto` viene del suceso `cancelado`) y que se puede volver a empezar. El favor se llama como el recurso del culto (vapor, runas…).
+export function textoDeCancelado(devuelto = {}, culto = null) {
+  const partes = Object.entries(devuelto).map(([k, n]) => `${n} de ${k === 'favor' ? (CULTOS[culto]?.recurso ?? 'favor') : nombreRec(k)}`);
+  return `Ritual cancelado. ${partes.length ? `Recuperas ${partes.join(' y ')}.` : 'No recuperas nada.'} Puedes empezarlo de nuevo cuando quieras.`;
+}
+
 // El aviso grande del final: «¡Te has transformado en X!» y lo que ha cambiado.
 export function avisoDeTransformacion(id, transformadas = 0) {
   const c = CULTOS[id], t = tarjetaDeForma(id);

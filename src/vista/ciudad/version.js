@@ -2,7 +2,7 @@
 // Para quién: quien juega (dice qué versión tiene) y quien mantiene el juego. Módulo: vista · ciudad. No toca la partida.
 // IMPORTANTE: VERSION debe ser igual a la de sw.js (una prueba lo comprueba).
 
-export const VERSION = '2026-12-15-1';
+export const VERSION = '2026-12-15-2';
 
 // «v 13-26»: día y número de la versión, corto para leerlo en una esquina.
 export const textoVersion = (v = VERSION) => { const p = String(v).split('-'); return `v ${p.slice(-2).join('-')}`; };
