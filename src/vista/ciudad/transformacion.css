@@ -1,0 +1,66 @@
+/* La transformación de la civilización: cuadro «Elige tu forma», panel de la guía del ritual, aviso final y barras de la ficha de unidad.
+   Para quién: interfaz.js. No toca ciudad.css ni temas-civ.css; se carga después de ellos (main-ciudad.js). Colores por civilización con [data-civ]. */
+
+/* Reglas que faltaban para clases que ya usaba el marcado */
+.ci-culto { min-height: 0; text-align: left; }
+.ci-culto__txt { display: block; font-size: 0.8rem; line-height: 1.3; color: #e3d3b3; }
+.ci-ejer__i { font-size: 1rem; line-height: 1; }
+.ci-obj__t { flex: 1; min-width: 0; }
+.ci-pastilla__t { white-space: nowrap; }
+.ci-pob__t { white-space: nowrap; }
+
+/* Cuadro «Elige tu forma» */
+.ci-forma ul { margin: 0 0 4px; padding-left: 16px; font-size: 0.78rem; line-height: 1.3; color: #e8dcc0; }
+.ci-forma ul b, .ci-forma .ci-forma__rito i { font: inherit; font-weight: 700; letter-spacing: 0; text-transform: none; color: #ffe08a; }
+.ci-forma__rito { display: block; font-size: 0.76rem; line-height: 1.3; color: #d8c9a4; }
+.ci-forma__rito i { color: #f0c45a; font-style: normal; font-weight: 700; }
+
+/* Ficha de unidad: una barra por estadística */
+.ci-stats .ci-stat { display: flex; flex-direction: column; gap: 2px; min-width: 64px; }
+.ci-stat__barra { display: block; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.ci-stat__barra i { display: block; height: 100%; border-radius: 3px; background: #c9b27a; }
+.ci-stat[data-k="vida"] .ci-stat__barra i { background: #7fcf6e; }
+.ci-stat[data-k="fuerza"] .ci-stat__barra i { background: #e0794f; }
+.ci-stat[data-k="defensa"] .ci-stat__barra i { background: #6ea6d9; }
+.ci-stat[data-k="mueve"] .ci-stat__barra i { background: #e0c34f; }
+
+/* Guía del ritual (panel pequeño bajo el objetivo) */
+.ci-guia { position: absolute; left: 6px; top: calc(var(--barra, 86px) + 30px); z-index: 3; width: min(318px, calc(100% - 12px)); max-height: 52vh; overflow: auto; border-radius: 12px; background: rgba(30,18,12,0.88); border: 1px solid rgba(214,170,100,0.5); color: #f0e3c4; font-size: 0.74rem; line-height: 1.3; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+.ci-guia[hidden] { display: none; }
+.ci-guia__cab { display: flex; align-items: center; gap: 6px; padding: 5px 4px 5px 10px; cursor: pointer; }
+.ci-guia__cab b { flex: 1; min-width: 0; color: #ffe08a; font-size: 0.8rem; }
+.ci-guia__cab > span { color: #c8b896; font-weight: 700; }
+.ci-guia__x { width: 26px; height: 22px; border: 0; background: transparent; color: #c8b896; font-size: 1.1rem; cursor: pointer; }
+.ci-guia__cuerpo { padding: 0 10px 8px; }
+.ci-guia__como { margin: 0 0 6px; color: #e3d3b3; }
+.ci-guia__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ci-guia__f { display: flex; align-items: flex-start; gap: 6px; }
+.ci-guia__m { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #c8b896; text-align: center; font-size: 0.7rem; line-height: 14px; color: #c8b896; }
+.ci-guia__f--ok .ci-guia__m { background: #5dae52; border-color: #5dae52; color: #10240d; font-weight: 700; }
+.ci-guia__f--ok .ci-guia__t { opacity: 0.7; text-decoration: line-through; text-decoration-color: rgba(240,227,196,0.4); }
+.ci-guia__t { flex: 1; min-width: 0; }
+.ci-guia__t small { display: block; color: #bfae8a; font-size: 0.68rem; }
+.ci-guia__n { color: #f0c45a; font-weight: 700; }
+.ci-guia__btn { flex: none; align-self: center; min-height: 28px; padding: 2px 8px; border-radius: 8px; border: 1px solid #f0c45a; background: rgba(240,196,90,0.18); color: #ffe9a8; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+.ci-guia__btn--suave { border-color: rgba(214,170,100,0.5); background: transparent; font-weight: 400; }
+.ci-guia__f--fin { justify-content: stretch; }
+.ci-guia__ini { width: 100%; min-height: 36px; border-radius: 10px; border: 2px solid #f0c45a; background: #8a5a14; color: #fff3c8; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+.ci-guia__ini:disabled { opacity: 0.45; border-color: rgba(214,170,100,0.35); background: rgba(255,255,255,0.06); cursor: default; }
+.ci-guia__corte { margin: 6px 0 0; color: #f0a98a; font-size: 0.7rem; }
+.ci-guia__prog { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ci-guia__prog b { font-size: 1.1rem; color: #ffe08a; }
+.ci-guia__barra { flex: 1; height: 14px; border-radius: 8px; background: rgba(255,255,255,0.14); overflow: hidden; border: 1px solid rgba(214,170,100,0.5); }
+.ci-guia__barra i { display: block; height: 100%; background: linear-gradient(90deg, #c98a2a, #ffd36a); transition: width 0.4s linear; }
+.ci-guia__ofi { margin: 0 0 4px; }
+.ci-guia__ofi--mal { color: #ff9d85; }
+.ci-guia[data-civ="japon"] { border-color: rgba(230,120,140,0.6); }
+.ci-guia[data-civ="nordicos"] { border-color: rgba(140,190,230,0.6); }
+.ci-guia[data-civ="roma"] { border-color: rgba(220,90,70,0.6); }
+
+/* Aviso final «¡Te has transformado en X!» */
+.ci-modal--transf .ci-modal__caja { text-align: center; border-color: #f0c45a; box-shadow: 0 0 30px rgba(240,196,90,0.55); }
+.ci-modal--transf h2 { font-size: 1.5rem; padding-right: 0; }
+.ci-transf__lema { color: #f0c45a; font-style: italic; }
+.ci-transf__img { display: block; margin: 4px auto 8px; width: 96px; height: 96px; object-fit: contain; }
+.ci-transf__lista { list-style: none; margin: 0 0 10px; padding: 0; text-align: left; font-size: 0.86rem; line-height: 1.35; display: flex; flex-direction: column; gap: 5px; }
+.ci-transf__lista b { color: inherit; font-weight: 800; }

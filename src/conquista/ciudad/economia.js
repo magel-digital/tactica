@@ -18,6 +18,7 @@ import {
 } from './estado.js';
 
 import { planDeMejoraMuro } from './muro.js';
+import { tipoTransformado } from './transformacion.js';
 
 const sumar = (a, b) => { for (const r of RECURSOS) a[r] = (a[r] ?? 0) + (b[r] ?? 0); return a; };
 
@@ -805,7 +806,7 @@ export function iniciarTurno(estado, bando) {
       }
       lineas.push(`Tu pueblo entra en la ${EDADES[jugador.edad - 1]}.`);
       if (jugador.edad === 2 || jugador.edad === 4) jugador.bonifPendiente = jugador.edad === 2 ? 't1' : 't2'; // las bonificaciones de civilización: una de 3 al llegar a la 2.ª y otra al llegar a la 4.ª
-      if (jugador.edad === 2 && !jugador.culto) jugador.cultoPendiente = 2; // los cultos sustituyen a las bendiciones: al llegar a la 2.ª edad toca elegir culto (una sola vez)
+      if (jugador.edad === 3 && !jugador.culto) jugador.cultoPendiente = 3; // los cultos sustituyen a las bendiciones: al llegar a la 3.ª edad se ofrece transformarse en uno de los tres cultos o seguir con la civilización común (una sola oferta; elegir más tarde sigue valiendo)
     }
   }
 
@@ -838,7 +839,7 @@ export function iniciarTurno(estado, bando) {
     if (e.entrena.restante > 1e-9) continue;
     const sitio = casillaLibreCerca(estado, e);
     if (!sitio) { e.entrena.restante = 0; lineas.push(`No hay sitio libre junto a ${EDIFICIOS[e.tipo].etiqueta.toLowerCase()} para que salga ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}.`); continue; }
-    const tipo = e.entrena.tipo, directo = !!e.entrena.directo;
+    const tipo = tipoTransformado(estado, bando, e.entrena.tipo), directo = !!e.entrena.directo; // tras el ritual, lo que se entrena en los edificios de siempre sale ya transformado
     const salida = crearUnidad(estado, tipo, bando, sitio);
     if (directo) mandarSoldadoAReunion(estado, salida, e.reunion); // v 13-29: la tropa creada en el edificio va a su punto de reunión
     e.entrena = e.cola?.shift() ?? null; // el siguiente de la cola empieza

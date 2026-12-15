@@ -21,6 +21,7 @@
 
 import { CIVILIZACIONES, CULTOS, idCulto } from '../../conquista/ciudad/datos.js';
 import { MEDIDAS_CULTOS } from './cultos-medidas.js';
+import { MEDIDAS_TRANSFORMADO } from './transformado-medidas.js';
 import { urlFigura } from '../arte.js';
 
 export const VISTA_DIBUJOS = 'frontal alta';
@@ -382,6 +383,18 @@ const MEDIDAS_ROMA = {
 for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_ROMA)) {
   DIBUJOS[`roma/${k}`] = { imagen: `arte-comic/roma/${k}.webp`, ancho, ancla: [0.5, ['ganso', 'ganso-pocos', 'trigo-silvestre'].includes(k) ? 0.94 : k === 'yacimiento-hierro' ? 0.92 : 0.97], proporcion, provisional: false, civ: 'roma', pedido: `Roma: ${k}.` };
 }
+// Muros que se ven igual en horizontal que en vertical (tools/preparar-arte-muros.py): para cada civilización y edad, `muro-<civ>-lado-N` (la rodaja central del tramo, para los tramos en vertical)
+// y `muro-<civ>-pilar-N` (el pilar o torreón de las esquinas y uniones). Medidas [ancho en casillas, alto/ancho] de cada recorte.
+const MEDIDAS_MUROS = {
+  mexica: { 'pilar-1': [0.3078, 2.5127], 'lado-1': [0.3797, 1.5226], 'pilar-2': [0.35, 1.875], 'lado-2': [0.3797, 1.2922], 'pilar-3': [0.3125, 1.77], 'lado-3': [0.3797, 1.0905], 'pilar-4': [0.3422, 1.8311], 'lado-4': [0.3797, 1.2346] },
+  japon: { 'pilar-1': [0.1766, 2.9381], 'lado-1': [0.3797, 1.0247], 'pilar-2': [0.2422, 2.2903], 'lado-2': [0.3797, 1.0947], 'pilar-3': [0.3563, 1.7018], 'lado-3': [0.3797, 1.1934], 'pilar-4': [0.4766, 1.4984], 'lado-4': [0.3797, 1.4074] },
+  nordicos: { 'pilar-1': [0.3063, 1.8673], 'lado-1': [0.3797, 1.1276], 'pilar-2': [0.2406, 2.6234], 'lado-2': [0.3797, 1.2469], 'pilar-3': [0.5, 1.375], 'lado-3': [0.3797, 1.5226], 'pilar-4': [0.4328, 1.9242], 'lado-4': [0.3797, 1.642] },
+  roma: { 'pilar-1': [0.3031, 2.5103], 'lado-1': [0.3797, 1.4979], 'pilar-2': [0.5, 1.6187], 'lado-2': [0.3797, 1.6626], 'pilar-3': [0.4625, 1.6723], 'lado-3': [0.3797, 1.5226], 'pilar-4': [0.3859, 2.1012], 'lado-4': [0.3797, 1.5967] },
+};
+for (const [civ, tabla] of Object.entries(MEDIDAS_MUROS)) {
+  const pre = civ === 'mexica' ? '' : `${civ}/`;
+  for (const [k, [ancho, proporcion]] of Object.entries(tabla)) DIBUJOS[`muro-${civ}-${k}`] = { imagen: `arte-comic/${pre}muro-${k}.webp`, ancho, ancla: [0.5, 0.97], proporcion, provisional: false, ...(civ === 'mexica' ? {} : { civ }), pedido: `${civ}: muro, ${k}.` };
+}
 // Los cultos: cada edificio de culto tiene su dibujo (edades desde la suya hasta la 4.ª) con la clave `[civ/]<id del edificio>-<edad>`. Si aún no tiene dibujo propio
 // (`MEDIDAS_CULTOS` no lo trae), usa el de su papel (guerreros o templo) de la civilización: así ningún edificio de culto queda invisible.
 for (const [id, c] of Object.entries(CULTOS)) {
@@ -395,6 +408,13 @@ for (const [id, c] of Object.entries(CULTOS)) {
     }
   }
 }
+// La ciudad transformada (docs/TRANSFORMACION.md): clave `transformado/<culto>/<tipo>` (principal, casa, milpa, guerreros, atalaya, granero, lenera y obrero), imagen arte-comic/transformado/<culto>/<tipo>.webp,
+// preparada con tools/preparar-arte-transformado.py. Llevan `culto` (no `civ`): `arte-ciudad.js` no las pide todas al empezar, solo las del culto de la partida (`pedirTransformado`).
+for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_TRANSFORMADO)) {
+  const [culto, tipo] = k.split('/');
+  DIBUJOS[`transformado/${k}`] = { imagen: `arte-comic/transformado/${k}.webp`, ancho, ancla: [0.5, tipo === 'obrero' ? 1 : 0.97], proporcion, provisional: false, culto, pedido: `${CULTOS[culto]?.nombre ?? culto}: ${tipo} transformado.` };
+}
+export const claveTransformado = (culto, tipo) => `transformado/${culto}/${tipo}`;
 // Ruta de la figura de una unidad: las mexicas están en assets/figuras (precargadas); las japonesas, en arte-comic/japon/figuras (solo se piden si juega Japón).
 export const urlFiguraCiudad = (tipo, rango = 1) => (tipo.startsWith('culto-') ? `arte-comic/cultos/figuras/${tipo}-${rango}.png` : tipo.startsWith('japon-') ? `arte-comic/japon/figuras/${tipo}-${rango}.png` : tipo.startsWith('roma-') ? `arte-comic/roma/figuras/${tipo}-${rango}.png` : tipo.startsWith('nordicos-') ? `arte-comic/nordicos/figuras/${tipo}-${rango}.png` : urlFigura(tipo, rango));
 // Qué dibujo japonés sustituye a uno mexicano de recurso del mapa (los que no están aquí —bosque, cantera, pesca, venados, cobre, oro— se comparten).

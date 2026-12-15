@@ -15,6 +15,7 @@ import {
 } from './datos.js';
 import { BONIF_CIV } from './bonif-datos.js';
 import { vestir } from './traje.js';
+import { transformarCivilizacion } from './transformacion.js';
 import { construirMapaVertical } from './mapa.js';
 
 export const FORMATO = 3;
@@ -57,6 +58,7 @@ export function motivoInvalido(e) {
   }
   if (!entero(e.semilla, 0, 4294967295) || !entero(e.contador, 1, 1e7)) return 'contadores imposibles';
   if (!e.jugadores || typeof e.jugadores !== 'object') return 'faltan los jugadores';
+  const formaMigrada = [];
   for (const b of BANDOS) {
     const j = e.jugadores[b];
     if (!j || !Number.isInteger(j.edad) || j.edad < 1 || j.edad > EDADES_JUGABLES) return 'edad imposible';
@@ -72,9 +74,10 @@ export function motivoInvalido(e) {
     if (!Array.isArray(j.bendiciones) || j.bendiciones.length > 3 || j.bendiciones.some((id) => !BENDICIONES[id]) || new Set(j.bendiciones).size !== j.bendiciones.length) return 'bendiciones imposibles';
     if (j.bendicionPendiente !== null && ![2, 3, 4].includes(j.bendicionPendiente)) return 'elección de bendición imposible';
     if (j.culto === undefined) j.culto = null; // los cultos: las partidas anteriores no lo traen; si ya estaban en la 2.ª edad o más, les toca elegir
-    if (j.cultoPendiente === undefined) j.cultoPendiente = j.culto === null && j.edad >= 2 ? 2 : null;
+    if (j.cultoPendiente === 2) j.cultoPendiente = j.culto === null && j.edad >= 3 ? 3 : null; // el culto se elige desde la 3.ª edad (antes, en la 2.ª): la oferta vieja de la 2.ª se retira y se ofrecerá al llegar a la 3.ª
+    if (j.cultoPendiente === undefined) j.cultoPendiente = j.culto === null && j.edad >= 3 ? 3 : null;
     if (j.culto !== null && !(typeof j.culto === 'string' && CULTOS[j.culto] && CULTOS[j.culto].civ === (e.civs?.[b] ?? 'mexica'))) return 'culto imposible';
-    if (j.cultoPendiente !== null && (j.cultoPendiente !== 2 || j.culto !== null || j.edad < 2)) return 'elección de culto imposible';
+    if (j.cultoPendiente !== null && (j.cultoPendiente !== 3 || j.culto !== null || j.edad < 3)) return 'elección de culto imposible';
     if (j.bonif === undefined) j.bonif = { t1: null, t2: null }; // bonificaciones de civilización: las partidas anteriores no las traen; si ya estaban en la 2.ª edad o más, les toca elegir
     if (j.bonifPendiente === undefined) j.bonifPendiente = j.edad >= 2 && !j.bonif.t1 ? 't1' : j.edad >= 4 && !j.bonif.t2 ? 't2' : null;
     if (!j.bonif || typeof j.bonif !== 'object' || ['t1', 't2'].some((t) => j.bonif[t] !== null && !BONIF_CIV[e.civs?.[b] ?? 'mexica']?.[t]?.some((x) => x.id === j.bonif[t]))) return 'bonificación imposible';
@@ -85,6 +88,8 @@ export function motivoInvalido(e) {
     if (!entero(j.heroesCaidos, 0, 1000)) return 'héroes caídos imposibles';
     if (j.convertido === undefined) j.convertido = false;
     if (typeof j.convertido !== 'boolean') return 'conversión imposible';
+    if (j.forma === undefined) { j.forma = j.convertido && j.culto ? j.culto : null; if (j.forma) formaMigrada.push(b); } // la forma de la civilización (transformacion.js): las partidas de antes del cambio ya convertidas la reciben, y sus soldados se transforman al final de la lectura
+    if (j.forma !== null && !(j.forma === j.culto && j.convertido === true)) return 'forma imposible';
     if (j.ritual === undefined) j.ritual = null;
     if (j.ritual !== null && !(j.ritual && typeof j.ritual.edificio === 'string' && numero(j.ritual.restante, 1e-9, 10000) && numero(j.ritual.total, 1, 10000) && j.culto !== null && !j.convertido)) return 'ritual imposible';
     if (j.mejoras === undefined) j.mejoras = [];
@@ -180,6 +185,7 @@ export function motivoInvalido(e) {
   }
   for (const b of BANDOS) if (!e.edificios.some((x) => x.bando === b && x.tipo === 'principal') && !e.ganador) return 'falta un edificio principal';
   for (const u of e.unidades) if (u.obra !== null && !e.edificios.some((x) => x.id === u.obra)) return 'unidad con obra que no existe';
+  for (const b of formaMigrada) transformarCivilizacion(e, b); // partida vieja ya convertida: sus soldados corrientes pasan a la versión del culto
   return null;
 }
 

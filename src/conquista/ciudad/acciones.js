@@ -28,7 +28,7 @@ import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
 import { repartirDestinos } from './grupo.js';
 import { elegirBendicion } from './bendiciones.js';
-import { elegirCulto } from './cultos.js';
+import { elegirCulto, seguirComun } from './cultos.js';
 import { elegirBonif } from './bonif-civ.js';
 import { empezarRitual } from './ritual.js';
 
@@ -961,7 +961,7 @@ function bendecir(estado, orden) {
   return [suceso];
 }
 
-// Los cultos: elegir uno de los tres que se ofrecen al llegar a la 2.ª edad (una sola vez).
+// Los cultos: elegir uno de los tres que se ofrecen desde la 3.ª edad (una sola vez), o dejar la oferta y seguir con la civilización común (se puede elegir más tarde).
 function elegirculto(estado, orden) {
   const suceso = (() => { try { return elegirCulto(estado, estado.bandoActivo, orden.id); } catch (e) { return falla(e.message); } })();
   return [suceso];
@@ -1117,6 +1117,7 @@ function aplicarOrden(estado, orden) {
     case 'investigar': return investigar(estado, orden);
     case 'bendecir': return bendecir(estado, orden); // fase 25
     case 'elegirculto': return elegirculto(estado, orden); // los cultos
+    case 'seguircomun': { try { return [seguirComun(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // los cultos: cerrar la oferta sin elegir
     case 'elegirbonif': { try { return [elegirBonif(estado, estado.bandoActivo, orden.id)]; } catch (e) { return falla(e.message); } } // bonificaciones de civilización
     case 'ritual': { try { return [empezarRitual(estado, estado.bandoActivo)]; } catch (e) { return falla(e.message); } } // el ritual de conversión del culto
     case 'esperar': { const u = propia(estado, orden.unidad); u.destino = null; u.postura = null; u.volverA = null; u.actuado = true; u.movido = true; return [{ tipo: 'esperar', unidad: u.id }]; }

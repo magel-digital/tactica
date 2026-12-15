@@ -327,12 +327,24 @@ export async function cargarArte(civs = ['mexica']) {
   const tareas = [];
   if (!cargado) { cargado = true; for (const [nombre, ruta] of Object.entries(TEXTURAS)) tareas.push(cargarImagen(ruta).then((im) => { texturas[nombre] = im; })); }
   for (const [clave, d] of Object.entries(DIBUJOS)) {
-    if (!d.imagen || pedidos.has(clave) || (d.civ && !civs.includes(d.civ))) continue;
+    if (!d.imagen || pedidos.has(clave) || d.culto || (d.civ && !civs.includes(d.civ))) continue; // los dibujos de culto (`culto`) se piden aparte, al transformarse la civilización
     pedidos.add(clave);
     tareas.push(cargarImagen(d.imagen).then((im) => { if (im) recortes[clave] = im; }));
   }
   await Promise.all(tareas);
 }
+// Pide (una vez) los dibujos de la civilización transformada en ese culto (catálogo: claves `transformado/<culto>/…`). Devuelve una promesa.
+export function pedirTransformado(culto) {
+  const tareas = [];
+  for (const [clave, d] of Object.entries(DIBUJOS)) {
+    if (d.culto !== culto || !d.imagen || pedidos.has(clave)) continue;
+    pedidos.add(clave);
+    tareas.push(cargarImagen(d.imagen).then((im) => { if (im) recortes[clave] = im; }));
+  }
+  return Promise.all(tareas);
+}
+// ¿Ya cargó el dibujo de esa clave? (para no pintar el provisional de código mientras llega la imagen)
+export const dibujoCargado = (clave) => !!recortes[clave];
 export const textura = (nombre) => texturas[nombre] ?? null;
 // Imagen del obrero: se alternan obrero y obrera según el número de la unidad (u12 → obrera, u13 → obrero…). Si aún no cargó, null (se dibuja el provisional de código).
 export const imagenObrero = (id) => recortes[(parseInt(String(id).replace(/\D/g, ''), 10) || 0) % 2 ? 'aldeano' : 'aldeana'] ?? null;

@@ -514,7 +514,7 @@ function decidirAldeano(estado, bando, u) {
   const necesidad = {
     comida: Math.max(0, (ahorroMar ? 300 : 140) - rec.comida) - 30 * trabajando.comida - 28 * milpas,
     madera: Math.max(0, (ahorroMar ? 430 : 180) - rec.madera) - 30 * trabajando.madera,
-    piedra: Math.max(0, (ahorroMar ? 420 : hayAvance ? 70 : 40) - rec.piedra) - 40 * trabajando.piedra,
+    piedra: Math.max(0, (ahorroMar ? 420 : hayAvance || (edad === 2 && !edificiosDe(estado, bando, 'atalaya').length) ? 70 : 40) - rec.piedra) - 40 * trabajando.piedra, // en la 2.ª edad sin atalaya apunta a 70: la atalaya pide 50 de piedra y con el tope de 40 nunca la levantaba (y sin ella no sube a la 3.ª edad)
     mineral: hayMina ? Math.max(0, (ahorroMar ? 260 : 160) - rec.mineral) - 25 * trabajando.mineral : -1e9,
   };
   if (estado.vivo && aldeanosDe(estado, bando).length < objetivoBaseAldeanos(estado, bando)) necesidad.comida += IA.sesgoComida; // fase 14: mientras le falten obreros, la comida va antes (cada obrero cuesta comida y en tiempo real la comida llega más despacio)

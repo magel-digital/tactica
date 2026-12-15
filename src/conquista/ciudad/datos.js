@@ -283,7 +283,12 @@ export const MARAVILLA = { turnos: 8 };
 // Fase 16: la torre sobre un tramo propio terminado ya tiene cimiento: cuesta y tarda el 60 %. Y el muro (y la puerta) no mejoran solos al subir de edad: se encarga la mejora
 // nivel a nivel (hasta el de la edad actual). `coste[n]` y `turnos[n]` son lo que cuesta/tarda llegar AL nivel n desde el anterior.
 export const TORRE_SOBRE_MURO = { coste: 0.6, trabajo: 0.6 };
-export const MURO_MEJORA = { coste: [null, null, { madera: 8, piedra: 6 }, { madera: 10, piedra: 12 }, { madera: 12, piedra: 22 }], turnos: [0, 0, 1, 1.5, 2] };
+// Lo que cuesta levantar un tramo nuevo, por edad (1.ª madera, luego con piedra). Mejorar un tramo existente cuesta el 65 % de la diferencia con el tramo del nivel siguiente:
+// menos que levantarlo de cero, pero siempre hay que pagarlo (no sube solo al cambiar de edad).
+export const MURO_PIEZA = [{ madera: 12 }, { madera: 12, piedra: 8 }, { madera: 14, piedra: 16 }, { madera: 16, piedra: 24 }];
+export const MURO_MEJORA_PARTE = 0.65;
+const costeSubidaMuro = (n) => Object.fromEntries(['madera', 'piedra'].map((r) => [r, Math.round(((MURO_PIEZA[n - 1][r] ?? 0) - (MURO_PIEZA[n - 2][r] ?? 0)) * MURO_MEJORA_PARTE)]).filter(([, v]) => v > 0));
+export const MURO_MEJORA = { coste: [null, null, costeSubidaMuro(2), costeSubidaMuro(3), costeSubidaMuro(4)], turnos: [0, 0, 1, 1.5, 2] };
 export const GRUPOS = { maxUnidades: 40, radioReparto: 7, esperaPulsos: 6 }; // esperaPulsos (v 13-30): cuántos pulsos espera hueco un soldado rodeado por los de su grupo antes de rendirse
 export const MURO = { maxTramos: 40, obrerosMax: 2 };
 export const VISION = { unidad: 4, edificio: 3, atalaya: 7 };
@@ -327,7 +332,7 @@ export const EDIFICIOS = {
     cuenta: 'Aquí se crean cazadores con cerbatana (disparan y cazan a pleno rendimiento).' },
   dardos:     { nombre: ['Casa de dardos', 'Casa de dardos', 'Casa de dardos de piedra', 'Gran casa de dardos'], etiqueta: 'Casa de dardos', coste: { madera: 40, piedra: 20 }, trabajo: 3, edad: 2, pv: [30, 44, 58, 75], def: [1, 2, 3, 4],
     cuenta: 'Solo desde la Edad de la Obsidiana. Aquí se crean lanzadores de dardos, y un cazador puede ascender a lanzador más barato.' },
-  empalizada: { nombre: ['Empalizada de estacas', 'Muro de adobe y piedra', 'Muralla de piedra', 'Muralla estucada'], etiqueta: 'Empalizada', coste: { madera: 12 }, trabajo: 1, edad: 1, pv: [25, 38, 60, 78], def: [3, 4, 6, 8], bloquea: true,
+  empalizada: { nombre: ['Empalizada de estacas', 'Muro de adobe y piedra', 'Muralla de piedra', 'Muralla estucada'], etiqueta: 'Empalizada', coste: { madera: 12 }, costePorEdad: MURO_PIEZA, trabajo: 1, edad: 1, pv: [25, 38, 60, 78], def: [3, 4, 6, 8], bloquea: true,
     cuenta: 'Cierra el paso a todos, también a los tuyos: para salir hace falta una Puerta. Hay que derribarla para pasar.' },
   // Fase 16: la Puerta va en una casilla libre o sobre un tramo tuyo de empalizada terminado (lo sustituye). Tus unidades la cruzan; las enemigas, no: tienen que derribarla.
   puerta:     { nombre: ['Portón de estacas', 'Puerta de adobe y madera', 'Puerta de piedra labrada', 'Gran puerta estucada'], etiqueta: 'Puerta', coste: { madera: 20 }, costePorEdad: [{ madera: 20 }, { madera: 20, piedra: 10 }, { madera: 25, piedra: 20 }, { madera: 30, piedra: 30 }], trabajo: 2, edad: 1, pv: [22, 34, 54, 70], def: [2, 3, 5, 7], bloquea: true,

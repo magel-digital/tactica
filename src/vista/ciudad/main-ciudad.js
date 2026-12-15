@@ -17,6 +17,8 @@ function cargarEstilos() {
     enlace.href = new URL('./ciudad.css', import.meta.url).href;
     enlace.addEventListener('load', ok, { once: true }); enlace.addEventListener('error', ok, { once: true });
     document.head.append(enlace);
+    const temas = document.createElement('link'); temas.id = 'ci-temas'; temas.rel = 'stylesheet'; temas.href = new URL('./temas-civ.css', import.meta.url).href; document.head.append(temas); // temas por civilización (data-civ)
+    const transf = document.createElement('link'); transf.id = 'ci-transformacion'; transf.rel = 'stylesheet'; transf.href = new URL('./transformacion.css', import.meta.url).href; document.head.append(transf); // la transformación: forma, guía del ritual y barras de la ficha
   });
 }
 

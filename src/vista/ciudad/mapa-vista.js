@@ -17,13 +17,16 @@
 import { crearGestos, factorDeRueda } from '../camara.js';
 import { cargarImagen, urlFigura, medirFigura, CAJA_FIGURA } from '../arte.js';
 import {
-  FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio,
+  FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio, formaDe, edificioTransformado
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_RECURSOS, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { posturaDeManada } from './fauna-puro.js';
+import { figuraDeObreroTransformado } from './guia-ritual-puro.js';
+import { rellenosDeMuro, formaDeMuro, esTramoDeMuro } from './muro-vista-puro.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
 import { fotogramaDeUnidad, anchoDeFotograma, figuraAnimada, urlTiraAldeano, miradaDe, decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
-import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS } from './arte-ciudad.js';
+import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS, pedirTransformado, dibujoCargado } from './arte-ciudad.js';
+import { claveTransformado } from './catalogo-dibujos.js';
 
 const TS = 112;              // tamaño de una casilla en la capa del suelo (píxeles)
 const ZOOM_MAX = 120;
@@ -343,7 +346,15 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // ---------------------------------------------------------------
   // Objetos de la escena (se ordenan de arriba abajo para que se tapen bien)
   // ---------------------------------------------------------------
+  const transfPedidos = new Set(); // cultos cuyos dibujos de ciudad transformada ya se han pedido
   function dibujoEdificio(e) {
+    // Civilización transformada (docs/TRANSFORMACION.md): si ese tipo de edificio tiene versión del culto y su imagen ya cargó, se dibuja esa; si no, el de siempre.
+    const forma = !e.recuerdo && e.terminado ? formaDe(estado, e.bando) : null;
+    if (forma) {
+      if (!transfPedidos.has(forma)) { transfPedidos.add(forma); pedirTransformado(forma).then(() => pedir()); }
+      const k = claveTransformado(forma, e.tipo);
+      if (edificioTransformado(estado, e.bando, e.tipo)?.arte && dibujoCargado(k)) return dibujoDe(k);
+    }
     const edad = (e.tipo === 'empalizada' || e.tipo === 'puerta') && e.nivel ? e.nivel : e.recuerdo ? (e.edad ?? 1) : transformados.has(e.id) ? edadDe(estado, e.bando) : edadDeDibujo(e.bando); // un recuerdo se dibuja como se vio
     const civ = civDe(estado, e.bando);
     const claves = clavesConRespaldo({ tipo: e.tipo, edad, chinampa: esChinampa(estado, e) && edad >= 2, terminado: e.terminado, civ });
@@ -431,6 +442,26 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     }
     ctx.restore();
   }
+  // Muros: la fachada en horizontal, la rodaja estrecha en vertical y un pilar o torreón en esquinas, T y cruces (ver muro-vista-puro.js). Si la civilización o la edad no tienen
+  // esas piezas, queda el parche de antes: la fachada repetida a media casilla.
+  const edadDeTramo = (e) => (e.nivel ? e.nivel : e.recuerdo ? (e.edad ?? 1) : transformados.has(e.id) ? edadDe(estado, e.bando) : edadDeDibujo(e.bando));
+  function dibujoMuro(pieza, civ, edad) {
+    for (const c of civ === 'mexica' ? ['mexica'] : [civ, 'mexica']) for (let ed = edad; ed >= 1; ed -= 1) { const d = dibujoDe(`muro-${c}-${pieza}-${ed}`); if (d) return d; }
+    return null;
+  }
+  function dibujarMuro(e, d, cx, base, s, grande) {
+    const civ = civDe(estado, e.bando), edad = edadDeTramo(e);
+    const lado = dibujoMuro('lado', civ, edad), pilar = dibujoMuro('pilar', civ, edad);
+    if (!d || !lado || !pilar) { for (const dy of rellenosDeMuro(estado.edificios, e)) pieza(d, cx, base + dy * s, grande); pieza(d, cx, base, grande); return; }
+    const f = formaDeMuro(estado.edificios, e, lado.alto);
+    if (f.frente) {
+      if (f.recorte) { ctx.save(); ctx.beginPath(); if (f.recorte === 'derecha') ctx.rect(cx - s * 0.03, base - s * 4, s * 2, s * 5); else ctx.rect(cx - s * 2 + s * 0.03, base - s * 4, s * 2, s * 5); ctx.clip(); }
+      pieza(d, cx, base, grande);
+      if (f.recorte) ctx.restore();
+    } else pieza(lado, cx, base, 1);
+    for (const dy of f.ladoAbajo) pieza(lado, cx, base + dy * s, 1); // la rodaja se repite hacia abajo hasta tocar el tramo de abajo
+    if (f.pilar) pieza(pilar, cx, base, 1);
+  }
   function dibujarEdificio(e) {
     const s = cam.zoom;
     const cx = px(e.columna + 0.5);
@@ -460,7 +491,8 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     } else {
       const campo = e.tipo === 'milpa';
       if (d && e.tipo !== 'empalizada' && e.tipo !== 'puerta') sombra(cx, base - s * 0.02, d.ancho * s * grande * (campo ? 0.95 : 0.85), 0.55); // sombra de contacto bajo el edificio
-      pieza(d, cx, base, grande, 1, false, campo ? { balanceo: 0.6, fase: fase(e.fila, e.columna) } : null); // los campos se mecen un poco
+      if (esTramoDeMuro(e)) dibujarMuro(e, d, cx, base, s, grande);
+      else pieza(d, cx, base, grande, 1, false, campo ? { balanceo: 0.6, fase: fase(e.fila, e.columna) } : null); // los campos se mecen un poco
       if (e.tipo === 'corral') guajolotesDeCorral(e, cx, base, d);
       if (marcas.sinTrabajo?.has(e.id) && s >= 28) etiqueta('sin trabajar', cx, base - s * 0.42, '#f2c98a'); // fase 16: el campo sin obrero no da nada
       const guardado = e.tipo === 'corral' ? marcas.corrales?.get(e.id) : null;
@@ -482,8 +514,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     if (d) rectEdificios.push({ x0: cx - d.ancho * s * grande / 2, x1: cx + d.ancho * s * grande / 2, y0: base - d.alto * s * grande, y1: base, o: e.fila + 0.9, f: e.fila, c: e.columna }); // para ver quién queda tapado y para acertar el toque
   }
 
+  const defDe = (u) => (esAldeano(u) && figuraDeObreroTransformado(estado, u.bando)) || figuraDe(civDe(estado, u.bando), u.tipo, u.id); // el obrero de una civilización transformada tiene su propio dibujo
   function figura(u) {
-    const def = figuraDe(civDe(estado, u.bando), u.tipo, u.id);
+    const def = defDe(u);
     if (!def) return null;
     const url = urlFiguraCiudad(def[0], def[1]);
     if (!figuras.has(url)) { figuras.set(url, null); cargarImagen(url).then((im) => { figuras.set(url, im); if (im) medidas.set(url, medirFigura(im)); pedir(); }); }
@@ -505,7 +538,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   }
   // Fases 26 y 27: la tira (andar, trabajar o atacar) de un aldeano o una tropa de Japón. Se pide la primera vez que hace falta (solo si juega Japón); sin cargar, devuelve null y se pinta la figura fija.
   function animacionDe(u, v, trabajando) {
-    const def = figuraDe(civDe(estado, u.bando), u.tipo, u.id);
+    const def = defDe(u);
     if (!figuraAnimada(def)) return null;
     let fa = fases.get(u.id);
     const ac = acciones.get(u.id);
@@ -552,7 +585,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     };
     const dxu = sacudidaEn(u.fila, u.columna, tiempo);
     if (dxu) { ctx.save(); ctx.translate(dxu, 0); }
-    if (esAldeano(u) && !figuraDe(civDe(estado, u.bando), 'aldeano', u.id)) {
+    if (esAldeano(u) && !figuraDeObreroTransformado(estado, u.bando) && !figuraDe(civDe(estado, u.bando), 'aldeano', u.id)) {
       const im = imagenObrero(u.id);
       if (im) { // obrero u obrera de perfil: su cuerpo mide lo mismo que el de los guerreros (0,79 casillas de pies a coronilla)
         const k = (s * 0.79) / im.height;

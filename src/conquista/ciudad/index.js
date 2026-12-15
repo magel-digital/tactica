@@ -23,4 +23,5 @@ export * from './bendiciones.js';
 export * from './cultos.js'
 export * from './bonif-civ.js'
 export * from './ritual.js'
+export * from './transformacion.js'
 export { BONIF_CIV, bonifPorId, EDAD_DEL_TRAMO } from './bonif-datos.js';

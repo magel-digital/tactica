@@ -4,6 +4,7 @@
 // Para quién: acciones.js (la orden `ritual`), pulso.js (avanza el ritual y la máquina lo empieza sola), la pantalla (botón y barra) y las pruebas.
 // Módulo: Conquista · ciudad (reglas puras, sin pantalla). Lo visual (cambio de suelo, animación de 4-6 s, sonido) llega en la fase 2.
 import { BANDOS, CULTOS, RITUAL, EDIFICIOS, UNIDADES, NOMBRE_RECURSO } from './datos.js';
+import { transformarCivilizacion } from './transformacion.js';
 import { edificiosDe, edadDe, unidadesDe, esAldeano, crearUnidad, casillaLibreCerca, distancia, principal } from './estado.js';
 
 // Lo que pide y da el ritual de un culto: el suyo propio (`CULTOS[id].ritual`, ver rituales-mexica.js) sobre los valores de siempre (favor y duración iguales para todos).
@@ -113,9 +114,11 @@ export function pasoDeRitual(estado, ia) {
     if (j.ritual.restante <= 0) {
       if (j.ritual.puestos) soltarOficiantes(estado, j.ritual, !r.vuelven); // mexicas: vuelven al trabajo o, en el Pacto, desaparecen
       else if (r.vuelven) devolverOficiantes(estado, b, j.ritual.apartados ?? 0, esc);
-      const vida = CULTOS[j.culto].conversion?.vidaPct ?? 0; // los soldados que ya hay se transforman con la ciudad (los nuevos nacen ya con la vida extra)
-      if (vida) for (const u of estado.unidades.filter((x) => x.bando === b && !UNIDADES[x.tipo]?.esAldeano)) { const nuevo = Math.round(u.pvMax * (1 + vida)); u.pv += nuevo - u.pvMax; u.pvMax = nuevo; }
-      j.ritual = null; j.convertido = true; sucesos.push({ tipo: 'ritual', bando: b, estado: 'termina', nombre: CULTOS[j.culto].nombre });
+      j.ritual = null; j.convertido = true;
+      const tr = transformarCivilizacion(estado, b); // los soldados corrientes pasan a su versión del culto y la civilización queda con su forma (transformacion.js)
+      const vida = CULTOS[j.culto].conversion?.vidaPct ?? 0; // los demás soldados (héroe, gigante…) también ganan la vida extra (los transformados ya salen con ella; los nuevos nacen con ella)
+      if (vida) for (const u of estado.unidades.filter((x) => x.bando === b && !UNIDADES[x.tipo]?.esAldeano && !tr.ids.includes(x.id))) { const nuevo = Math.round(u.pvMax * (1 + vida)); u.pv += nuevo - u.pvMax; u.pvMax = nuevo; }
+      sucesos.push({ tipo: 'ritual', bando: b, estado: 'termina', nombre: CULTOS[j.culto].nombre, forma: j.forma, transformadas: tr.unidades });
     }
   }
   return sucesos;

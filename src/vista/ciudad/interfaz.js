@@ -19,11 +19,15 @@ import {
   avanzarPulso, pulsosQueToca, msDePulso, segundosDeTurnos, TIEMPO_REAL, enemigosEnCiudad, enCiudad,
   civDe, figuraDe, vestir, ascensoDe, aldeanoLibre, distancia, motivoNoReparar, devolucionDeDesmantelar, REPARACION, principales, CIVILIZACIONES, topePoblacion, edadMinimaDe, costeDeEdificio, trabajoDeEdificio, edificioDeEntrega, techoPoblacion, datosAtalaya, aceptaEntrega, nombreEdificio, nombreEdad, edadDe, principal, statsEfectivos, edificiosDe, unidadesDe, ingresosDetalle, siguienteObjetivo, objetivosDeEdad, objetivoVivo, motivoNoInvestigar, cuantoRinde, sitioEn, casillaExplorada, sitioDisputado,
   CURA, SIGILO, MEJORAS, MEJORAS_CULTO, SITIOS, VOCAB, EDADES, BENDICIONES, bendicionPendiente, ofertaDe, bendicionesDeBando, CULTOS, cultoPendiente, ofertaDeCultos, idCulto, bonifPendiente, ofertaDeBonif, bonifBase, BONIF_CIV, RITUAL,
+  formaDe, tipoTransformado, aldeanoTransformado, nombreTransformado, puedeElegirCulto, ritualDe, motivoNoRitual,
   arbolDe, RECURSOS, NOMBRE_RECURSO, EDIFICIOS, UNIDADES, ENTRENAMIENTO, CREAR_COLA, ORDEN_CONSTRUIBLES, TROPA_POR_EDAD, AVANCES_EDAD, CIUDADES, EDADES_JUGABLES, PRODUCCION,
 } from '../../conquista/ciudad/index.js';
+import * as REGLAS from '../../conquista/ciudad/index.js';
 import { crearMapaVista } from './mapa-vista.js';
+const edificioTransformado = (estado, bando, tipo) => REGLAS.edificioTransformado?.(estado, bando, tipo) ?? null; // {nombre, arte} del edificio transformado; si las reglas aún no lo tienen o no hay, se usa el normal
 import { accionesDeEdificio, usoDeEdificio, lineaQueDa, desglosePoblacionPantalla, claseDePoblacion, lineasDePoblacion, contarToques, alcanceDeSeleccion, tituloDeGrupo, seleccionTrasGesto } from './pantalla-puro.js';
 import { textoVersion } from './version.js';
+import { guiaDeRitual, tarjetaDeForma, avisoDeTransformacion, lineaDeGuia, textoDeObjetivoRitual, tipoEscenarioDe, nombreEscenarioDe, figuraDeObreroTransformado } from './guia-ritual-puro.js';
 import { tituloEscena, tarjetaDeDios, confirmacionDeDios, MS_CONFIRMACION } from './escena-dios-puro.js';
 import { sinRepeticionDeFalta, idDePartida, guardarGrupos, leerGrupos } from './pulido-puro.js';
 import { arbolHtml, irAEdadActual, dibujoDe } from './arbol-vista.js';
@@ -71,6 +75,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     </div>
     <div class="ci-pobmenu" hidden></div>
     <div class="ci-meta" hidden><span class="ci-meta__txt" data-acc="objetivos" role="button" tabindex="0"></span><button type="button" class="ci-meta__x" data-acc="ocultar-meta" aria-label="Ocultar el objetivo">&times;</button></div>
+    <div class="ci-guia" hidden></div>
     <div class="ci-aviso" role="status" hidden></div>
     <div class="ci-procesos" hidden></div>
     <div class="ci-pausa" role="status" hidden>En pausa · toca ▶ para seguir</div>
@@ -167,7 +172,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const p = pendientesDe(estado, J), lista = soloObreros ? [...p.aldeanosLibres] : [...p.aldeanosLibres, ...p.tropa];
     const u2 = siguienteEnLista(lista, sel?.id);
     if (!u2) return false;
-    sel = { clase: 'unidad', id: u2.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(u2.fila, u2.columna);
+    sel = { clase: 'unidad', id: u2.id }; modo = null; construirAbierto = false; refrescar(); // sin mover la cámara: suele estar ya donde quiere mandarlo (v 14-38)
     return true;
   }
   // v 13-28: qué hace un aviso al tocarlo. `clase` sale de `claseDeAviso`; `antes`: lo que había antes del pulso, para saber qué es nuevo. Devuelve una función o null si no hay a dónde ir.
@@ -317,7 +322,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   // Fase 13: botones con icono (dibujo o signo), nombre y coste; lo que aún no se puede se ve apagado con el motivo corto; el detalle largo sale al mantener pulsado.
   const icoImg = (src) => `<img class="ci-b-ico" alt="" src="${src}" draggable="false">`;
   const glifo = (g) => (ICONO_DE_SIGNO[g] ? `<img class="ci-b-ico" alt="" width="28" height="28" src="arte-comic/icono-${ICONO_DE_SIGNO[g]}.webp" draggable="false">` : `<span class="ci-b-glifo">${g}</span>`);
-  const icoTropa = (t) => { const f = figuraDe(civDe(estado, J), t, 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo(t === 'aldeano' ? '☺' : '●'); };
+  // Una estadística de la ficha de unidad con su barra: <span.ci-stat[data-k]> <b> valor </b> <span.ci-stat__barra><i style=width:%></i></span> </span>
+  const barraStat = (k, nombre, valor, pct) => `<span class="ci-stat" data-k="${k}">${nombre} <b>${valor}</b><span class="ci-stat__barra" aria-hidden="true"><i style="width:${Math.max(4, Math.min(100, Math.round(pct)))}%"></i></span></span>`;
+  const icoTropa = (t) => { const f = (t === 'aldeano' && figuraDeObreroTransformado(estado, J)) || figuraDe(civDe(estado, J), tipoTransformado(estado, J, t), 1); return f ? icoImg(urlFiguraCiudad(f[0], f[1])) : glifo(t === 'aldeano' ? '☺' : '●'); };
   const carpetaIconos = () => (CIVILIZACIONES[civDe(estado, J)].dibujos.iconos ?? CIVILIZACIONES[civDe(estado, J)].dibujos.carpeta); // (los nórdicos usan los mexicas: `iconos`)  los iconos de los avances de Japón están en su carpeta (mismos nombres)
   const icoEdificio = (tipo) => { for (const k of clavesConRespaldo({ tipo, edad: edadMinimaDe(estado, tipo), civ: civDe(estado, J) })) { const d = DIBUJOS[k]; if (d?.imagen) return icoImg(d.imagen); } return glifo('⌂'); };
   const escapar = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -367,6 +374,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
           }
         }
         if (obrasParaAyudar(estado, u).length) acciones.push(btn('ayudar', 'Ayudar en una obra', '', '', '', { ico: glifo('⚒'), info: 'Toca después la obra a la que quieres ayudar.' }));
+        const libres = pendientesDe(estado, J).aldeanosLibres; // v 14-38: mandar a todos los ociosos a la vez a un sitio
+        if (libres.length > 1 && libres.some((x) => x.id === u.id)) acciones.push(btn('ociosos', `Mandar a los ${libres.length} ociosos`, '', '', `data-on="${modo?.tipo === 'ociosos' ? 1 : 0}"`, { ico: glifo('☺'), info: 'Toca después el sitio al que quieres mandarlos: un árbol, una cantera, un campo o una casilla.' }));
       } else {
         const n = soldadosCercanos(estado, u).length;
         acciones.push(btn('amover', 'Atacar y avanzar', '', '', `data-on="${modo?.tipo === 'amover' ? 1 : 0}"`, { ico: glifo('⚔'), info: 'Camina hacia la casilla que toques y pelea con lo que encuentre por el camino.' }));
@@ -393,9 +402,9 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       ${CLASES_GRUPO.some(([k]) => resG.clases[k] > 0 && resG.clases[k] < resG.n) ? `<div class="ci-gfila">${CLASES_GRUPO.filter(([k]) => resG.clases[k] > 0 && resG.clases[k] < resG.n).map(([k, t]) => `<button type="button" class="ci-gchip" data-acc="filtrar-grupo" data-c="${k}">${t} (${resG.clases[k]})</button>`).join('')}</div>` : ''}
       <div class="ci-gfila"><span>Guardar grupo</span>${[1, 2, 3].map((g) => `<button type="button" class="ci-gchip ci-gchip--num${gruposGuardados[g].length ? ' ci-gchip--lleno' : ''}" data-acc="guardar-grupo" data-g="${g}" aria-label="Guardar como grupo ${g}">${g}</button>`).join('')}</div>`;
     return {
-      titulo: mv ? tituloDeGrupo({ ejercito: !!sel.ejercito || resG.tipos.length > 1, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) !== 'mexica' ? 'Campesina' : 'Obrera') : def.nombre,
+      titulo: mv ? tituloDeGrupo({ ejercito: !!sel.ejercito || resG.tipos.length > 1, nombre: def.nombre, n: sel.miembros.length }) : esAldeano(u) && aldeanoTransformado(estado, u.bando) ? aldeanoTransformado(estado, u.bando).nombre : esAldeano(u) && !((parseInt(u.id.replace(/\D/g, ''), 10) || 0) % 2) ? (civDe(estado, u.bando) !== 'mexica' ? 'Campesina' : 'Obrera') : nombreTransformado(estado, u.bando, u.tipo),
       sub: miembrosVivos() ? `${CIUDADES[u.bando].nombre} · toca o arrastra a una casilla para moverlos juntos` : `${CIUDADES[u.bando].nombre}`,
-      texto: textoGrupo || `<div class="ci-stats"><span>Vida <b>${u.pv}/${u.pvMax}</b></span><span>Fuerza <b>${st.fue}</b></span><span>Defensa <b>${st.def}</b></span><span>Mueve <b>${st.mov}</b></span>${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
+      texto: textoGrupo || `<div class="ci-stats">${barraStat('vida', 'Vida', `${u.pv}/${u.pvMax}`, u.pv / Math.max(1, u.pvMax) * 100)}${barraStat('fuerza', 'Fuerza', st.fue, st.fue / 16 * 100)}${barraStat('defensa', 'Defensa', st.def, st.def / 8 * 100)}${barraStat('mueve', 'Mueve', st.mov, st.mov / 7 * 100)}${st.alcance > 1 ? `<span>Alcance <b>${st.alcanceMin > 1 ? `${st.alcanceMin}-${st.alcance}` : st.alcance}</b></span>` : ''}</div><div>${estadoTxt} ${esc}</div>`,
       detalle: notas,
       acciones,
     };
@@ -421,7 +430,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
   let desmantelarPendiente = null; // id del edificio cuyo «Desmantelar» espera el segundo toque
   function tarjetaEdificio(e) {
     if (desmantelarPendiente && desmantelarPendiente !== e.id) desmantelarPendiente = null;
-    const mia = e.bando === J, nombre = nombreEdificio(estado, e), def = EDIFICIOS[e.tipo];
+    const mia = e.bando === J, nombre = edificioTransformado(estado, e.bando, e.tipo)?.nombre ?? CULTOS[formaDe(estado, e.bando)]?.transforma?.edificios?.[e.tipo] ?? nombreEdificio(estado, e), def = EDIFICIOS[e.tipo];
     const acts = accionesDeEdificio(estado, J, e, { activo: miTurno(), confirmaDesmantelar: desmantelarPendiente });
     // v 13-28: con más de 6 botones se reparten en pestañas (Crear · Mejoras · Defensa); los botones son los mismos, solo cambian de sitio.
     const rep = repartirEnPestanas(acts);
@@ -544,14 +553,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     if (e.entrena) {
       const tot = (t, de) => turnosDeEntrenar(t, de !== 'aldeano', estado, e.bando);
-      const cola = (e.cola ?? []).map((it) => ({ titulo: UNIDADES[it.tipo].nombre, turnos: tot(it.tipo, it.de) }));
-      return { clave: 'entrena', titulo: `${e.entrena.directo ? 'Creando' : 'Entrenando'} ${UNIDADES[e.entrena.tipo].nombre.toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
+      const cola = (e.cola ?? []).map((it) => ({ titulo: nombreTransformado(estado, e.bando, it.tipo), turnos: tot(it.tipo, it.de) }));
+      return { clave: 'entrena', titulo: `${e.entrena.directo ? 'Creando' : 'Entrenando'} ${nombreTransformado(estado, e.bando, e.entrena.tipo).toLowerCase()}`, rest: e.entrena.restante, tasa: 1, total: Math.max(1, tot(e.entrena.tipo, e.entrena.de)), icono: '⚔', cola };
     }
     if (e.produccion) {
       const mas = e.cuantos > 0 ? e.cuantos : 0;
-      const cola = (e.colaObreros ?? []).map((t) => ({ titulo: UNIDADES[t].nombre, turnos: UNIDADES[t].turnos })); // v 13-33: los ya pagados, uno por línea como en los cuarteles
+      const cola = (e.colaObreros ?? []).map((t) => ({ titulo: nombreTransformado(estado, e.bando, t), turnos: UNIDADES[t].turnos })); // v 13-33: los ya pagados, uno por línea como en los cuarteles
       if (mas) cola.push({ titulo: `${mas} más en cola`, turnos: mas * UNIDADES[e.produccion.tipo].turnos });
-      return { clave: 'produccion', titulo: `Creando ${UNIDADES[e.produccion.tipo].nombre.toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola };
+      return { clave: 'produccion', titulo: `Creando ${nombreTransformado(estado, e.bando, e.produccion.tipo).toLowerCase()}`, rest: e.produccion.restante, tasa: 1, total: Math.max(1, UNIDADES[e.produccion.tipo].turnos), icono: '☺', cola };
     }
     if (e.investiga) return { clave: 'investiga', titulo: `Mejora: ${MEJORAS[e.investiga.id].nombre}`, rest: e.investiga.restante, tasa: 1, total: Math.max(1, MEJORAS[e.investiga.id].turnos), icono: '✦' };
     const av = e.tipo === 'principal' ? estado.jugadores[e.bando]?.avance : null;
@@ -633,7 +642,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const nueva = hoja.hidden || clave !== hojaClave;
     if (!nueva && dedoEnHoja) return; // con un dedo sobre la tarjeta no se toca nada de ella: así el botón que se pulsa no desaparece a mitad del toque (se pone al día al soltar)
     const nBotones = t.acciones.length;
-    const plegada = hojaPlegada || ['construir', 'entrenar', 'reunion', 'ayudar', 'amover'].includes(modo?.tipo); // eligiendo un destino la tarjeta se queda en una tira para no tapar el mapa
+    const plegada = hojaPlegada || ['construir', 'entrenar', 'reunion', 'ayudar', 'amover', 'ociosos'].includes(modo?.tipo); // eligiendo un destino la tarjeta se queda en una tira para no tapar el mapa
     const html = `<div class="ci-hoja__cab"><b>${t.titulo}</b><span>${t.sub}</span>${t.vida ? `<span class="ci-vida">♥ ${t.vida}</span>` : ''}${t.detalle ? `<button type="button" class="ci-i" data-acc="info" aria-label="Más información" aria-pressed="${infoAbierta ? 'true' : 'false'}">i</button>` : ''}<button type="button" class="ci-plegar" data-acc="plegar" aria-label="${plegada ? 'Desplegar la tarjeta' : 'Plegar la tarjeta'}">${plegada ? '&#9652;' : '&#9662;'}</button><button type="button" class="ci-x" data-acc="cerrar" aria-label="Cerrar">&times;</button></div>
       <div class="ci-proc" ${proc ? '' : 'hidden'}>${proc ? htmlProceso(proc) : ''}</div>${barraDeMuro()}${t.pestanas ? `<div class="ci-pest" role="tablist">${t.pestanas.map((p) => `<button type="button" role="tab" class="ci-pest__b${p.id === t.pestanaActiva ? ' ci-pest__b--on' : ''}" aria-selected="${p.id === t.pestanaActiva ? 'true' : 'false'}" data-acc="pestana" data-p="${p.id}"${p.urgente ? ' data-urgente="1"' : ''}>${p.nombre}</button>`).join('')}</div>` : ''}
       <div class="ci-hoja__cuerpo"><div class="ci-hoja__txt">${t.texto}</div><div class="ci-det" ${infoAbierta && t.detalle ? '' : 'hidden'}>${t.detalle}</div><div class="ci-hoja__acc${t.columnas ? '' : (nBotones >= 9 ? ' ci-hoja__acc--4' : '')}"${t.columnas ? ` style="--cols:${t.columnas}"` : ''}>${t.acciones.join('')}</div>${t.mas.length ? `<div class="ci-hoja__mas">${t.mas.join('')}</div>` : ''}</div>`;
@@ -693,9 +702,10 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     }
     vigilarMaravilla(); vigilarCerco();
     const dp = desglosePoblacionPantalla(estado, J);
-    { const civ = civDe(estado, J), ico = q('.ci-pob .ci-ico'); if (ico.dataset.civ !== civ) { ico.dataset.civ = civ; const f = figuraDe(civ, 'aldeano', 1); ico.classList.toggle('ci-ico--fig', !!f); ico.innerHTML = f ? `<img alt="" src="${urlFiguraCiudad(f[0], f[1])}" draggable="false">` : icoPng('poblacion'); } } // v 13-31: el obrero de cada civilización, no la cara mexica
+    { const civ = civDe(estado, J), ico = q('.ci-pob .ci-ico'); if (el.dataset.civ !== civ) el.dataset.civ = civ; /* tema de menús: temas-civ.css */ if (ico.dataset.civ !== civ) { ico.dataset.civ = civ; const f = figuraDe(civ, 'aldeano', 1); ico.classList.toggle('ci-ico--fig', !!f); ico.innerHTML = f ? `<img alt="" src="${urlFiguraCiudad(f[0], f[1])}" draggable="false">` : icoPng('poblacion'); } } // v 13-31: el obrero de cada civilización, no la cara mexica
     q('[data-s="pob"]').textContent = `${dp.actual} / ${dp.maxima}`;
     q('.ci-pob').dataset.estado = claseDePoblacion(dp.actual, dp.maxima, dp.techo);
+    el.dataset.forma = formaDe(estado, J) ?? ''; // la forma (culto) en que se ha transformado la civilización: la leen transformacion.css y el mapa
     if (!q('.ci-pobmenu').hidden) pintarPobMenu(dp);
     const p = pendientesDe(estado, J);
     const n = p.aldeanosLibres.length + p.tropa.length;
@@ -719,6 +729,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     el.dataset.fase = estado.ganador ? 'fin' : (vivo || (estado.bandoActivo === J && !ocupado) ? 'turno' : 'maquina');
     el.dataset.reloj = vivo ? reloj.vel : '';
     pintarObjetivo();
+    pintarGuiaRitual();
     pintarEjercito();
     guardarEnPantalla();
   }
@@ -757,7 +768,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     objPrevio = { k, edad: r.edad, clave: ob.clave, corto: ob.corto };
     const hecho = objHecho && Date.now() < objHecho.hasta ? objHecho : null;
     t.dataset.hecho = hecho ? '1' : '0';
-    t.textContent = hecho ? hecho.texto : sinRepeticionDeFalta(ob.texto);
+    const ritual = !hecho && (ob.clave === 'libre' || estado.jugadores[J].ritual) ? textoDeObjetivoRitual(estado, J) : null; // el objetivo no se contradice con el ritual: si ya no queda nada de la edad, o el ritual está en marcha, habla de él
+    t.textContent = hecho ? hecho.texto : ritual ?? sinRepeticionDeFalta(ob.texto);
   }
   // «Objetivos de esta edad»: la lista con los cumplidos (✓) y los que faltan. Se abre al tocar la franja o desde ☰.
   function abrirObjetivos() {
@@ -815,11 +827,11 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         await vista.esperar(150);
       } else if (s.tipo === 'crear') {
         if (!seVe(s.fila, s.columna)) continue;
-        vista.texto(s.fila, s.columna, `Crea ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        vista.texto(s.fila, s.columna, `Crea ${nombreTransformado(estado, J, s.unidadTipo).toLowerCase()}`, '#ffe9a8');
         await vista.esperar(110);
       } else if (s.tipo === 'entrenar') {
         if (!seVe(s.fila, s.columna)) continue;
-        vista.texto(s.fila, s.columna, `Entrena ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        vista.texto(s.fila, s.columna, `Entrena ${nombreTransformado(estado, J, s.unidadTipo).toLowerCase()}`, '#ffe9a8');
         await vista.esperar(110);
       } else if (s.tipo === 'investigar') {
         if (s.bando !== J && !seVe(s.fila, s.columna)) continue;
@@ -895,10 +907,11 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       try { hechos = aplicar(estado, orden); } catch (e) { pista(e.message, 3600); refrescar(); return false; }
       marcarOrden(orden);
       for (const s of hechos) {
-        if (s.tipo === 'entrenar') vista.texto(s.fila, s.columna, `Entrena ${UNIDADES[s.unidadTipo].nombre.toLowerCase()}`, '#ffe9a8');
+        if (s.tipo === 'entrenar') vista.texto(s.fila, s.columna, `Entrena ${nombreTransformado(estado, J, s.unidadTipo).toLowerCase()}`, '#ffe9a8');
         else if (s.tipo === 'desmantela') vista.texto(s.fila, s.columna, `Desmantelado${costeTexto(s.devuelve ?? {}) ? `: +${costeTexto(s.devuelve)}` : ''}`, '#ffe9a8');
         else if (s.tipo === 'investigar') { vista.texto(s.fila, s.columna, `Mejora: ${MEJORAS[s.mejora].nombre}`, '#ffe9a8'); vista.brillo(s.fila, s.columna); }
       }
+      avisoDeRitual(hechos);
       alTerminar?.();
       guardado.guardar(estado);
       if (comprobarFin()) return true;
@@ -1087,6 +1100,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     (window.__costePulsos ??= []).push(+(performance.now() - t0p).toFixed(1)); if (window.__costePulsos.length > 600) window.__costePulsos.shift();
     vista.sincronizar(estado);
     mostrarPulso(r, ms, antes);
+    avisoDeRitual(r.sucesos ?? []);
     if (estado.vivo.pulso % TIEMPO_REAL.guardarCada === 0 && !estado.ganador) guardado.guardar(estado); // guardado automático cada pocos pulsos
     if (comprobarFin()) return;
     refrescar();
@@ -1156,27 +1170,28 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     for (const b of q('.ci-modal').querySelectorAll('.ci-dios')) { const si = b.dataset.id === id; b.setAttribute('aria-pressed', si ? 'true' : 'false'); b.classList.toggle('ci-dios--sel', si); }
     const c = q('.ci-modal [data-acc="confirmar-bendicion"]'); c.disabled = false; c.textContent = `Elegir a ${BENDICIONES[id].nombre}`;
   }
-  // Los cultos: al llegar a la 2.ª edad se elige uno de tres (Saber, Misterio o Pacto). Tarjetas de texto: lo que da cada edad y lo que desbloquea.
+  // La transformación: al entrar en la 3.ª edad se ofrece una de las tres formas de la civilización (o seguir como estás y decidir más tarde). Elegida la forma, la guía lleva paso a paso
+  // el ritual de ese culto y, solo al acabarlo, toda la civilización se transforma. Cuentas y textos en guia-ritual-puro.js; las cifras salen de las reglas.
   let cultoElegido = null;
   const VIA_TEXTO = { saber: 'Saber', misterio: 'Misterio', pacto: 'Pacto' };
-  function abrirCultos() {
+  function abrirCultos({ desdeMenu = false } = {}) {
     const oferta = ofertaDeCultos(estado, J);
     if (!oferta.length) return;
     cultoElegido = null;
     const carta = (id) => {
-      const c = CULTOS[id];
-      const da = [2, 3, 4].map((e) => `<li><b>${EDADES[e - 1]}:</b> ${escapar(c.bonoTexto[e])}</li>`).join('');
-      const abre = [`${c.edificios[0].nombre}`, `${c.edificios[1].nombre} (3.ª edad)`, ...c.soldados.map((s) => `${s.nombre} (${s.edad}.ª edad)`), `Héroe: ${c.heroe.nombre}`, `Criatura: ${c.criatura.nombre}`].map((x) => `<li>${escapar(x)}</li>`).join('');
-      return `<button type="button" class="ci-dios ci-culto" data-acc="elegir-culto" data-id="${id}" aria-pressed="false"><span class="ci-dios__txt"><b>${escapar(c.nombre)}</b><em>${VIA_TEXTO[c.via]} · ${escapar(c.lema)}</em><span class="ci-culto__txt">${escapar(c.texto)}</span><span class="ci-dios__da">Te da</span><ul>${da}</ul><span class="ci-dios__da">Desbloquea</span><ul>${abre}</ul></span></button>`;
+      const t = tarjetaDeForma(id);
+      const cambia = t.cambia.map((x) => `<li><b>${escapar(x.etiqueta)}:</b> ${escapar(x.texto)}</li>`).join('');
+      return `<button type="button" class="ci-dios ci-culto ci-forma" data-acc="elegir-culto" data-id="${id}" aria-pressed="false"><span class="ci-dios__txt"><b>${escapar(t.nombre)}</b><em>${VIA_TEXTO[t.via]} · ${escapar(t.lema)} · ${escapar(t.recurso)}</em><span class="ci-culto__txt">${escapar(t.texto)}</span><span class="ci-dios__da">Qué cambia</span><ul>${cambia}</ul><span class="ci-dios__da">Su ritual: ${escapar(t.ritual.nombre)}</span><span class="ci-forma__rito">${escapar(t.ritual.resumen)} <i>Cuesta ${escapar(t.ritual.coste)}.</i> ${escapar(t.ritual.comoSeHace)}</span></span></button>`;
     };
-    abrirModal(`<h2>Elige tu culto</h2><p class="ci-dios__ayuda">Elige uno: los otros dos no estarán en esta partida. Dura para siempre.</p><div class="ci-dioses">${oferta.map(carta).join('')}</div><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="confirmar-culto" disabled>Elige un culto</button></div>`, { cerrable: false });
+    const cerrable = desdeMenu || !cultoPendiente(estado, J);
+    abrirModal(`<h2>Elige tu forma</h2><p class="ci-dios__ayuda">Tu civilización puede transformarse. Elige una de las tres formas: tendrás que completar su ritual, y solo entonces cambian tus obreros, soldados y ciudad. Las otras dos formas no estarán en esta partida. También puedes seguir como estás y decidir más tarde (☰).</p><div class="ci-dioses">${oferta.map(carta).join('')}</div><div class="ci-modal__bot ci-modal__bot--col"><button type="button" class="ci-btn" data-acc="confirmar-culto" disabled>Elige una forma</button><button type="button" class="ci-btn ci-btn--sec" data-acc="seguir-comun">Seguir como estoy (decidir más tarde)</button></div>`, { cerrable });
     q('.ci-modal').classList.add('ci-modal--dioses');
     if (estado.vivo) guardado.guardar(estado); // la elección pendiente queda guardada: si se recarga ahora, se vuelve a preguntar
   }
   function elegirCultoCarta(id) {
     cultoElegido = id;
     for (const b of q('.ci-modal').querySelectorAll('.ci-culto')) { const si = b.dataset.id === id; b.setAttribute('aria-pressed', si ? 'true' : 'false'); b.classList.toggle('ci-dios--sel', si); }
-    const c = q('.ci-modal [data-acc="confirmar-culto"]'); c.disabled = false; c.textContent = `Elegir: ${CULTOS[id].nombre}`;
+    const c = q('.ci-modal [data-acc="confirmar-culto"]'); c.disabled = false; c.textContent = `Transformarme en ${CULTOS[id].nombre}`;
   }
   function confirmarCulto() {
     if (!cultoElegido) return;
@@ -1184,8 +1199,89 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     try { aplicar(estado, { tipo: 'elegirculto', id }); } catch (e) { pista(e.message, 3600); return; }
     cerrarModal(); q('.ci-modal').classList.remove('ci-modal--dioses');
     const p0 = principal(estado, J); if (p0) { vista.texto(p0.fila, p0.columna, `¡${CULTOS[id].nombre}!`, '#ffe9a8'); vista.brillo(p0.fila, p0.columna); }
-    pista(`${CULTOS[id].nombre}: ${CULTOS[id].lema}.`, 4200);
+    guiaRitualOculta = false; guiaRitualPlegada = false; guardarOpc('tactica-ciudad-guia-ritual-oculta', false); guardarOpc('tactica-ciudad-guia-ritual-plegada', false);
+    pista(`${CULTOS[id].nombre}: sigue la guía para completar su ritual y transformarte.`, 5200);
     guardado.guardar(estado); vista.sincronizar(estado); reloj.acum = 0; reloj.ultimo = performance.now(); refrescar();
+  }
+  function seguirComunCuadro() { // «Seguir como estoy»: si había oferta pendiente se apaga; el cuadro se puede volver a abrir desde ☰ mientras no se elija
+    if (cultoPendiente(estado, J)) { try { aplicar(estado, { tipo: 'seguircomun' }); } catch (e) { pista(e.message, 3000); } }
+    cerrarModal(); q('.ci-modal').classList.remove('ci-modal--dioses');
+    pista('Sigues como estás. Puedes elegir tu forma más tarde desde ☰.', 4200);
+    guardado.guardar(estado); reloj.acum = 0; reloj.ultimo = performance.now(); refrescar();
+  }
+
+  // La guía del ritual: un panel pequeño bajo el objetivo, con los requisitos de ESE ritual en vivo (hecho/falta), un botón por paso y «Iniciar ritual» cuando todo está listo.
+  let guiaRitualOculta = almacen?.getItem('tactica-ciudad-guia-ritual-oculta') === '1', guiaRitualPlegada = almacen?.getItem('tactica-ciudad-guia-ritual-plegada') === '1', guiaHtml = '';
+  const barraGuia = (pct) => `<span class="ci-guia__barra" aria-hidden="true"><i style="width:${pct}%"></i></span>`;
+  function htmlGuiaRitual(g) {
+    const marca = (p) => (p.hecho ? '&#10003;' : '&#9675;');
+    let cuerpo;
+    if (g.enMarcha) {
+      const m = g.enMarcha, of = m.oficiantes;
+      cuerpo = `<div class="ci-guia__prog">${barraGuia(m.pct)}<b>${m.segundos} s</b></div>
+        <p class="ci-guia__como">${escapar(g.resumen)}</p>
+        ${of ? `<p class="ci-guia__ofi${of.caidos ? ' ci-guia__ofi--mal' : ''}">Oficiantes en pie: <b>${of.vivos} de ${of.total}</b>${of.caidos ? ` · si caen ${of.corte}, se corta` : ''}</p>` : m.apartados ? `<p class="ci-guia__ofi">${m.apartados} obreros dentro del ritual.</p>` : ''}
+        <p class="ci-guia__corte">&#9888; ${escapar(g.siSeCorta)}</p>
+        <button type="button" class="ci-guia__btn" data-acc="guia-ir" data-p="escenario">Ir a ${escapar(nombreEscenarioDe(g.culto))}</button>`;
+    } else {
+      const filas = g.pasos.map((p) => {
+        const num = p.clave !== 'iniciar' && p.m > 1 && !p.hecho ? `<span class="ci-guia__n">${p.n}/${p.m}</span>` : '';
+        const boton = p.accion && !p.hecho && p.clave !== 'iniciar' ? `<button type="button" class="ci-guia__btn" data-acc="guia-ir" data-p="${p.clave}">${escapar(p.etiqueta)}</button>`
+          : p.clave === 'escenario' && p.hecho ? `<button type="button" class="ci-guia__btn ci-guia__btn--suave" data-acc="guia-ir" data-p="escenario">Llevarme allí</button>` : '';
+        if (p.clave === 'iniciar') return `<li class="ci-guia__f ci-guia__f--fin"><button type="button" class="ci-guia__ini" data-acc="guia-iniciar" ${g.listo ? '' : 'disabled'}>${g.listo ? 'Iniciar ritual' : 'Iniciar ritual (faltan pasos)'}</button></li>`;
+        return `<li class="ci-guia__f${p.hecho ? ' ci-guia__f--ok' : ''}"><span class="ci-guia__m" aria-hidden="true">${marca(p)}</span><span class="ci-guia__t"><b>${escapar(p.texto)}</b> ${num}${p.detalle && !p.hecho ? `<small>${escapar(p.detalle)}</small>` : ''}</span>${boton}</li>`;
+      }).join('');
+      cuerpo = `<p class="ci-guia__como">${escapar(g.comoSeHace)}</p><ul class="ci-guia__lista">${filas}</ul><p class="ci-guia__corte">&#9888; ${escapar(g.siSeCorta)}</p>`;
+    }
+    const resumen = g.enMarcha ? `${g.enMarcha.segundos} s` : g.listo ? '¡listo!' : `${g.hechos} de ${g.total}`;
+    return `<div class="ci-guia__cab" data-acc="guia-plegar" role="button" tabindex="0" aria-expanded="${guiaRitualPlegada ? 'false' : 'true'}"><b>&#10022; ${escapar(g.nombre)}</b><span>${resumen}</span><button type="button" class="ci-guia__x" data-acc="guia-ocultar" aria-label="Ocultar la guía del ritual">&times;</button></div>${guiaRitualPlegada ? '' : `<div class="ci-guia__cuerpo">${cuerpo}</div>`}`;
+  }
+  function pintarGuiaRitual() {
+    const caja = q('.ci-guia');
+    const g = estado?.vivo && !estado.ganador && !guiaRitualOculta && q('.ci-modal').hidden ? guiaDeRitual(estado, J, { msPulso: msDeVel() }) : null;
+    caja.hidden = !g;
+    if (!g) { guiaHtml = ''; return; }
+    const html = htmlGuiaRitual(g);
+    if (html !== guiaHtml) { guiaHtml = html; caja.innerHTML = html; }
+    caja.dataset.civ = civDe(estado, J); caja.dataset.forma = g.culto; caja.dataset.plegada = guiaRitualPlegada ? '1' : '0';
+  }
+  // Un edificio de ese tipo: la cámara va a él y se elige; si aún no existe, abre el modo construir con ese edificio ya elegido (el obrero libre más cercano irá a levantarlo).
+  function guiaIrOConstruir(tipo) {
+    const e = edificiosDe(estado, J).filter((x) => x.tipo === tipo).sort((a, b) => (b.terminado ? 1 : 0) - (a.terminado ? 1 : 0))[0];
+    if (e) { sel = { clase: 'edificio', id: e.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(e.fila, e.columna); return; }
+    const mot = motivoNoConstruir(estado, J, tipo);
+    if (mot) { pista(mot, 4200); return; }
+    const p = pendientesDe(estado, J).aldeanosLibres[0] ?? unidadesDe(estado, J).find((x) => esAldeano(x) && !x.actuado && !x.movido && !x.obra);
+    if (!p) { pista('No hay ningún obrero libre para construir.', 3000); return; }
+    sel = { clase: 'unidad', id: p.id }; construirSinObrero = true; construirAbierto = false; modo = { tipo: 'construir', edificio: tipo, inicio: null, fin: null };
+    refrescar(); vista.elevar(p.fila, p.columna);
+    pista(`Toca una casilla verde para levantar ${EDIFICIOS[tipo].etiqueta}.`, 4200);
+  }
+  async function guiaIr(clave) {
+    const g = guiaDeRitual(estado, J); if (!g) return;
+    const paso = g.pasos.find((x) => x.clave === clave) ?? (clave === 'escenario' ? { accion: 'ir', tipo: tipoEscenarioDe(g.culto), clave } : null);
+    if (!paso) { const e = estado.edificios.find((x) => x.id === estado.jugadores[J].ritual?.edificio); if (e) guiaIrOConstruir(e.tipo); return; }
+    if (paso.accion === 'construir' || paso.accion === 'ir-tipo' || (paso.accion === 'ir' && paso.tipo)) { guiaIrOConstruir(paso.tipo); return; }
+    if (paso.accion === 'obreros' || paso.accion === 'ir') { const p0 = principal(estado, J); if (p0) { sel = { clase: 'edificio', id: p0.id }; modo = null; construirAbierto = false; refrescar(); vista.centrarEn(p0.fila, p0.columna); } }
+  }
+  async function guiaIniciar() { const mot = motivoNoRitual(estado, J); if (mot) { pista(mot, 3600); return; } sel = null; modo = null; await ejecutar({ tipo: 'ritual' }); }
+  // Lo que pasa con el ritual en cada pulso: aviso al empezar, al cortarse y el aviso grande al acabar («¡Te has transformado en X!»).
+  function avisoDeRitual(sucesos) {
+    for (const s of sucesos) {
+      if (s.tipo !== 'ritual' || s.bando !== J) continue;
+      if (s.estado === 'cortado') pista('¡El ritual se ha cortado! No te has transformado.', 6000);
+      else if (s.estado === 'empieza') { pista(`¡${s.titulo ?? s.nombre} ha empezado! Protege el edificio.`, 4200); const e = escenarioDeBando(); if (e) vista.brillo(e.fila, e.columna); }
+      else if (s.estado === 'termina' && s.forma) abrirTransformacion(s);
+    }
+  }
+  const escenarioDeBando = () => { const id = estado.jugadores[J].culto; return id ? edificiosDe(estado, J).find((e) => e.tipo === tipoEscenarioDe(id)) ?? null : null; };
+  function abrirTransformacion(s) {
+    const a = avisoDeTransformacion(s.forma, s.transformadas ?? 0), ald = aldeanoTransformado(estado, J);
+    const img = ald?.arte ? `<img class="ci-transf__img" alt="" width="96" height="96" src="arte-comic/cultos/figuras/culto-obrero_${idCulto(s.forma)}-1.png" draggable="false" onerror="this.remove()">` : '';
+    abrirModal(`<div class="ci-transf" data-forma="${s.forma}"><h2>${escapar(a.titulo)}</h2><p class="ci-transf__lema">${escapar(a.sub)}</p>${img}<ul class="ci-transf__lista">${a.lineas.map((l) => `<li><b>${escapar(l.etiqueta)}:</b> ${escapar(l.texto)}</li>`).join('')}</ul></div><div class="ci-modal__bot"><button type="button" class="ci-btn" data-acc="cerrar-modal">¡Adelante!</button></div>`, { cerrable: false });
+    q('.ci-modal').classList.add('ci-modal--transf');
+    const p0 = principal(estado, J); if (p0) { vista.texto(p0.fila, p0.columna, `¡${CULTOS[s.forma].nombre}!`, '#ffe9a8'); vista.brillo(p0.fila, p0.columna); }
+    guardado.guardar(estado);
   }
   // Bonificaciones de civilización: tarjetas con icono. Tramo 1 (2.ª edad) y tramo 2 (4.ª edad): una de tres, para siempre.
   let bonifElegida = null;
@@ -1249,7 +1345,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     m.innerHTML = `<div class="ci-modal__caja">${cerrable ? '<button type="button" class="ci-x" data-acc="cerrar-modal" aria-label="Cerrar">&times;</button>' : ''}${html}</div>`;
     m.hidden = false;
   }
-  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses', 'ci-modal--edad', 'ci-modal--conf'); if (confDios) { clearTimeout(confDios.t); confDios = null; } };
+  const cerrarModal = () => { q('.ci-modal').hidden = true; q('.ci-modal').innerHTML = ''; q('.ci-modal').classList.remove('ci-modal--dioses', 'ci-modal--edad', 'ci-modal--conf', 'ci-modal--transf'); if (confDios) { clearTimeout(confDios.t); confDios = null; } };
   function abrirMenu() {
     abrirModal(`<h2>${nombreCiv(estado ? civDe(estado, J) : civElegida)}</h2>
       <div class="ci-modal__bot ci-modal__bot--col">
@@ -1258,6 +1354,8 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
         ${estado?.vivo ? `<button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="menus">Pausar al abrir menús: <b>${opcPausarMenus ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="camara">Saltar la cámara si te atacan: <b>${opcSaltoCamara ? 'sí' : 'no'}</b></button><button type="button" class="ci-btn ci-btn--sec" data-acc="opcion" data-k="alerta">Pausar al tocar el aviso de ataque: <b>${opcPausarAlerta ? 'sí' : 'no'}</b></button>` : ''}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="ayuda">Cómo se juega</button>
         ${estado ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="arbol">Árbol de la civilización</button>' : ''}
+        ${estado && puedeElegirCulto(estado, J) ? '<button type="button" class="ci-btn" data-acc="abrir-formas">Elegir mi forma (transformación)</button>' : ''}
+        ${estado?.vivo && guiaDeRitual(estado, J) && guiaRitualOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="guia-mostrar">Ver la guía del ritual</button>' : ''}
         ${estado?.vivo ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="objetivos">Objetivos</button>' : (guiaOculta ? '<button type="button" class="ci-btn ci-btn--sec" data-acc="mostrar-meta">Ver el siguiente objetivo</button>' : '')}
         <button type="button" class="ci-btn ci-btn--sec" data-acc="nueva-confirmar">Partida nueva</button>
         <button type="button" class="ci-btn ci-btn--sec" data-acc="rendirse-confirmar">Rendirme</button>
@@ -1359,6 +1457,14 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
     const u = seleccionada();
     const enc = (idUnidad ? unidadPorId(estado, idUnidad) : null) ?? unidadEn(estado, f, c), edi = edificioEn(estado, f, c); // si el toque acertó a una figura en movimiento, vale ella aunque ya haya dado otro paso
     if (enc && idUnidad && (enc.fila !== f || enc.columna !== c)) { f = enc.fila; c = enc.columna; }
+    if (modo?.tipo === 'ociosos') { // v 14-38: todos los aldeanos sin tarea van al sitio tocado (reparte casillas libres junto a él, como un grupo)
+      const ids = pendientesDe(estado, J).aldeanosLibres.map((x) => x.id);
+      if (ids.length && !edi && (['.', 'B'].includes(estado.mapa[f][c]) || nodoEn(estado, f, c))) {
+        const ir = { tipo: 'ir', unidad: ids[0], fila: f, columna: c };
+        sel = null; modo = null; ejecutar(ids.length > 1 ? { tipo: 'grupo', unidades: ids, orden: ir } : ir); return;
+      }
+      modo = null; refrescar(); pista('No se puede mandar allí. Elige un árbol, una cantera, un campo o una casilla libre.', 2800); return;
+    }
     if (!modo && enc && enc.bando === J && esSoldado(enc)) { // fase 24: doble toque (o triple) = todos los soldados, de cualquier tipo (nunca obreros)
       ultimoToque = contarToques(ultimoToque, { id: enc.id, t: performance.now(), x: 0, y: 0 });
       const alcance = alcanceDeSeleccion(ultimoToque.n, true);
@@ -1550,6 +1656,13 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       case 'confirmar-bonif': confirmarBonif(); break;
       case 'ritual': if (sel?.clase === 'edificio') { sel = null; await ejecutar({ tipo: 'ritual' }); } break;
       case 'confirmar-culto': confirmarCulto(); break;
+      case 'seguir-comun': seguirComunCuadro(); break;
+      case 'guia-plegar': guiaRitualPlegada = !guiaRitualPlegada; guardarOpc('tactica-ciudad-guia-ritual-plegada', guiaRitualPlegada); pintarGuiaRitual(); break;
+      case 'guia-ocultar': guiaRitualOculta = true; guardarOpc('tactica-ciudad-guia-ritual-oculta', true); pintarGuiaRitual(); pista('Guía del ritual oculta. Se vuelve a ver desde ☰.', 2600); break;
+      case 'guia-mostrar': guiaRitualOculta = false; guiaRitualPlegada = false; guardarOpc('tactica-ciudad-guia-ritual-oculta', false); cerrarModal(); pintarGuiaRitual(); break;
+      case 'guia-ir': await guiaIr(b.dataset.p); break;
+      case 'guia-iniciar': await guiaIniciar(); break;
+      case 'abrir-formas': cerrarModal(); abrirCultos({ desdeMenu: true }); break;
       case 'elegir-bendicion': elegirCarta(b.dataset.id); break;
       case 'confirmar-bendicion': confirmarBendicion(); break;
       case 'saltar-dios': terminarConfirmacionDios(); break;
@@ -1605,6 +1718,7 @@ export function crearInterfaz(raiz, { almacen, velocidad = 1, reducirMovimiento 
       }
       case 'muro-no': modo = null; construirSinObrero = false; refrescar(); pista('Muro cancelado.', 1800); break;
       case 'ayudar': modo = { tipo: 'ayudar' }; refrescar(); pista('Toca la obra a la que quieres ayudar.', 3200); break;
+      case 'ociosos': modo = { tipo: 'ociosos' }; refrescar(); pista('Toca el sitio al que mandar a todos los ociosos.', 3200); break;
       case 'quieto': if (u) { sel = null; await ejecutar({ tipo: 'esperar', unidad: u.id }); } break;
       case 'deshacer': if (u) await ejecutar({ tipo: 'deshacer', unidad: u.id }); break;
       case 'entrenar': if (sel?.clase === 'edificio') { modo = { tipo: 'entrenar', edificio: sel.id, unidadTipo: b.dataset.u }; refrescar(); asegurarObjetivos(); pista(`Toca el obrero${UNIDADES[b.dataset.u].reentrena ? ' o el soldado' : ''} que entrará (están marcados).`, 3600); } break;

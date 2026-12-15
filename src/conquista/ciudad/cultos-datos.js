@@ -12,6 +12,7 @@ import { aplicarJapon } from './cultos-japon.js';
 // `tipo` de cada soldado: ver ARQUETIPOS (las cifras base y lo que lo hace distinto). `mas`: ajustes sueltos a esas cifras.
 
 import { RITUALES_MEXICA } from './rituales-mexica.js';
+import { TRANSFORMA } from './cultos-transforma.js';
 import { vestirRoma } from './cultos-roma.js';
 import { HABILIDADES_MEXICA } from './mejoras-mexica.js';
 
@@ -295,5 +296,6 @@ const TAM_DE_LA_VIA = { saber: 3, misterio: 3, pacto: 2 }; // casillas de lado d
 export const ESTILO_DE_LA_VIA = { saber: { coste: 1.2, pv: 1.1, turnos: 1.15 }, misterio: { coste: 1, pv: 1, turnos: 1 }, pacto: { coste: 0.8, pv: 0.9, turnos: 0.85 } };
 const RITUALES = { ...RITUALES_MEXICA }; // ritual propio de cada culto (coste, oficiantes, duración, conversión); el que no tiene usa el de la vía
 for (const [id, c] of Object.entries(CULTOS)) { for (const s of c.soldados) { const h = HABILIDADES_MEXICA[`${id}:${s.clave}`]; if (h) s.habilidad = h; } c.estilo = ESTILO_DE_LA_VIA[c.via]; c.recurso = RECURSO_DEL_CULTO[id]; c.ritual = RITUALES[id] ?? c.ritual ?? null; c.conversion = RITUALES[id]?.conversion ?? c.conversion ?? CONVERSION_DE_LA_VIA[c.via]; c.tamGigante = TAM_DE_LA_VIA[c.via]; }
+for (const [id, c] of Object.entries(CULTOS)) c.transforma = TRANSFORMA[id]; // lo que pasa a ser cada soldado y el obrero al acabar el ritual (ver transformacion.js)
 aplicarJapon(CULTOS, COSTES_CULTO); // lo propio de Japón: ritual, conversión y uso del recurso (cultos-japon.js); va después del bucle de arriba para que mande su conversión
 vestirRoma(CULTOS, COSTES_CULTO); // lo propio de Roma (ritual, conversión y gasto del recurso del culto): cultos-roma.js

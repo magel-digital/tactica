@@ -1,0 +1,247 @@
+/* Tema de los menús por civilización. Para quién: quien juega. Módulo: Conquista · ciudad (pantalla).
+   Se activa con data-civ="mexica|japon|nordicos|roma" en la raíz .ci (lo pone interfaz.js al pintar). Solo CSS: colores, bordes,
+   degradados y tipografía de títulos, sin filtros ni imágenes, para no cargar el móvil. Guía de forma y color: docs/arte-cultos/interfaz/.
+   Sin data-civ (menú de elegir civilización) se ve el aspecto base de ciudad.css. */
+
+/* ---- Variables por civilización ---- */
+.ci[data-civ="mexica"] {
+  --t-barra: linear-gradient(rgba(7,40,42,0.94), rgba(10,52,50,0.7) 75%, rgba(10,52,50,0));
+  --t-chip: linear-gradient(#0f5a55, #0a3f3d); --t-chip-b: #d9b34c; --t-chip-t: #f4f1d2;
+  --t-panel: linear-gradient(#0d4a47, #082f30); --t-panel-b: #d9b34c; --t-panel-t: #f4f1d2; --t-panel-s: #bfe3d3;
+  --t-tit: #ffd86b; --t-tit-fuente: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  --t-btn: linear-gradient(#1fa597, #0d7468); --t-btn-b: #e7c768; --t-btn-t: #fffbe6;
+  --t-sec: linear-gradient(#0e4a46, #0a3534); --t-carta: rgba(2,28,28,0.45); --t-carta-b: rgba(43,181,166,0.55);
+  --t-pie: linear-gradient(#0b3d3c, #062425); --t-pie-b: #d9b34c; --t-modal: rgba(2,22,22,0.7);
+  --t-radio: 10px; --t-sombra: 0 6px 18px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(43,181,166,0.35);
+  --t-greca: repeating-linear-gradient(90deg, #2bb5a6 0 8px, #d9b34c 8px 12px, #2bb5a6 12px 20px, transparent 20px 24px);
+}
+.ci[data-civ="japon"] {
+  --t-barra: linear-gradient(rgba(20,6,10,0.95), rgba(34,8,14,0.72) 75%, rgba(34,8,14,0));
+  --t-chip: linear-gradient(#2b0d14, #17070b); --t-chip-b: #d6303a; --t-chip-t: #fbeed3;
+  --t-panel: linear-gradient(#2a0f15, #170709); --t-panel-b: #d6303a; --t-panel-t: #fbeed3; --t-panel-s: #e9d3b0;
+  --t-tit: #f4d9a0; --t-tit-fuente: 'Yu Mincho', 'Hiragino Mincho ProN', Georgia, 'Times New Roman', serif;
+  --t-btn: linear-gradient(#d6303a, #9c1620); --t-btn-b: #f2c98a; --t-btn-t: #fff4de;
+  --t-sec: linear-gradient(#3a141b, #230b10); --t-carta: linear-gradient(#f1dfb4, #e0c88f); --t-carta-b: #8c5a2b;
+  --t-pie: linear-gradient(#2a0c12, #14060a); --t-pie-b: #d6303a; --t-modal: rgba(12,4,6,0.72);
+  --t-radio: 6px; --t-sombra: 0 6px 18px rgba(0,0,0,0.55), inset 0 0 0 2px rgba(244,160,176,0.22);
+  --t-greca: repeating-linear-gradient(90deg, #d6303a 0 14px, #f4a0b0 14px 18px, #d6303a 18px 32px, transparent 32px 36px);
+}
+.ci[data-civ="nordicos"] {
+  --t-barra: linear-gradient(rgba(12,16,24,0.95), rgba(22,28,40,0.72) 75%, rgba(22,28,40,0));
+  --t-chip: linear-gradient(#2a3342, #181e2a); --t-chip-b: #6b788d; --t-chip-t: #e8f1fa;
+  --t-panel: linear-gradient(#262e3c, #151a24); --t-panel-b: #6b788d; --t-panel-t: #e8f1fa; --t-panel-s: #b9c9da;
+  --t-tit: #cfeaff; --t-tit-fuente: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --t-btn: linear-gradient(#3b8fd0, #1f5d96); --t-btn-b: #a9dcff; --t-btn-t: #f4fbff;
+  --t-sec: linear-gradient(#303a4b, #1b212d); --t-carta: rgba(8,12,20,0.55); --t-carta-b: #57647a;
+  --t-pie: linear-gradient(#1d2430, #0e121a); --t-pie-b: #6b788d; --t-modal: rgba(6,9,14,0.72);
+  --t-radio: 4px; --t-sombra: 0 6px 18px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(120,140,165,0.3);
+  --t-greca: repeating-linear-gradient(90deg, #6b788d 0 10px, #8fd3ff 10px 13px, #6b788d 13px 23px, transparent 23px 28px);
+}
+.ci[data-civ="roma"] {
+  --t-barra: linear-gradient(rgba(244,238,220,0.97), rgba(236,226,198,0.82) 75%, rgba(236,226,198,0));
+  --t-chip: linear-gradient(#fbf6e6, #ebe0c2); --t-chip-b: #b8893a; --t-chip-t: #3a2412;
+  --t-panel: linear-gradient(#f7f1de, #e8dcba); --t-panel-b: #b8893a; --t-panel-t: #3a2412; --t-panel-s: #6a4a2c;
+  --t-tit: #8f1d20; --t-tit-fuente: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --t-btn: linear-gradient(#b42a2d, #7f1619); --t-btn-b: #d9a94e; --t-btn-t: #fff6e2;
+  --t-sec: linear-gradient(#f6efd8, #e3d5ae); --t-carta: linear-gradient(#fffaf0, #efe4c6); --t-carta-b: #c7a05a;
+  --t-pie: linear-gradient(#f4ecd2, #e2d3a8); --t-pie-b: #b8893a; --t-modal: rgba(30,20,10,0.55);
+  --t-radio: 10px; --t-sombra: 0 6px 18px rgba(60,40,10,0.4), inset 0 0 0 2px rgba(184,137,58,0.35);
+  --t-greca: repeating-linear-gradient(90deg, #b8893a 0 6px, #6f8a3a 6px 10px, #b8893a 10px 16px, transparent 16px 20px);
+}
+
+/* ---- Reglas comunes, alimentadas por las variables ---- */
+.ci[data-civ] .ci-barra { background: var(--t-barra); }
+.ci[data-civ] .ci-chip { background: var(--t-chip); border: 1.5px solid var(--t-chip-b); color: var(--t-chip-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-chip .ci-mas { color: var(--t-panel-s); }
+.ci[data-civ] .ci-redondo, .ci[data-civ] .ci-pob { background: var(--t-chip); border: 2px solid var(--t-chip-b); color: var(--t-chip-t); }
+.ci[data-civ] .ci-sub { color: var(--t-panel-s); text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+.ci[data-civ="roma"] .ci-sub { color: #3a2412; text-shadow: 0 1px 2px rgba(255,248,230,0.9); }
+.ci[data-civ] .ci-pie { background: var(--t-pie); border-top: 3px double var(--t-pie-b); box-shadow: 0 -4px 14px rgba(0,0,0,0.35); }
+.ci[data-civ] .ci-construir-global { background: var(--t-btn); border: 2px solid var(--t-btn-b); color: var(--t-btn-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-libres, .ci[data-civ] .ci-casa { background: var(--t-sec); border: 2px solid var(--t-chip-b); color: var(--t-chip-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-terminar { background: var(--t-btn); border: 2px solid var(--t-btn-b); color: var(--t-btn-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-insignia { background: rgba(0,0,0,0.55); color: #fff; }
+
+/* Tarjetas (edificio, unidad) y cuadros modales */
+.ci[data-civ] .ci-hoja, .ci[data-civ] .ci-modal__caja { background: var(--t-panel); border: 3px double var(--t-panel-b); color: var(--t-panel-t); border-radius: var(--t-radio); box-shadow: var(--t-sombra); }
+.ci[data-civ] .ci-modal { background: var(--t-modal); }
+.ci[data-civ] .ci-modal__caja h2, .ci[data-civ] .ci-hoja__cab b { color: var(--t-tit); font-family: var(--t-tit-fuente); letter-spacing: 0.02em; }
+.ci[data-civ] .ci-modal__caja h2 { text-shadow: 0 1px 0 rgba(0,0,0,0.35); border-bottom: 5px solid transparent; border-image: var(--t-greca) 1; padding-bottom: 4px; }
+.ci[data-civ="roma"] .ci-modal__caja h2 { text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+.ci[data-civ] .ci-hoja__cab span, .ci[data-civ] .ci-stats, .ci[data-civ] .ci-hoja__txt, .ci[data-civ] .ci-modal__caja p, .ci[data-civ] .ci-nota { color: var(--t-panel-s); }
+.ci[data-civ] .ci-stats b, .ci[data-civ] .ci-hoja__txt b, .ci[data-civ] .ci-modal__caja p b { color: var(--t-panel-t); }
+.ci[data-civ] .ci-arbol__el, .ci[data-civ] .ci-dios, .ci[data-civ] .ci-proc, .ci[data-civ] .ci-pastilla { background: var(--t-carta); border: 1px solid var(--t-carta-b); border-radius: var(--t-radio); }
+.ci[data-civ="japon"] .ci-arbol__el, .ci[data-civ="japon"] .ci-arbol__el * , .ci[data-civ="japon"] .ci-dios, .ci[data-civ="japon"] .ci-dios * { color: #3a2412; }
+.ci[data-civ="roma"] .ci-arbol__el, .ci[data-civ="roma"] .ci-arbol__el *, .ci[data-civ="roma"] .ci-dios, .ci[data-civ="roma"] .ci-dios * { color: #3a2412; }
+.ci[data-civ] .ci-pest__b { border-color: var(--t-chip-b); color: var(--t-panel-s); background: var(--t-sec); }
+.ci[data-civ] .ci-pest__b--on { background: var(--t-btn); color: var(--t-btn-t); border-color: var(--t-btn-b); }
+
+/* Botones de acción: color propio de la civilización; el bloqueado sigue apagado por ci-btn--no */
+.ci[data-civ] .ci-btn { background: var(--t-btn); border: 2px solid var(--t-btn-b); color: var(--t-btn-t); border-radius: var(--t-radio); text-shadow: 0 1px 1px rgba(0,0,0,0.4); }
+.ci[data-civ] .ci-btn small, .ci[data-civ] .ci-btn .ci-mtxt { color: var(--t-btn-t); opacity: 0.88; }
+.ci[data-civ] .ci-btn--sec { background: var(--t-sec); border-color: var(--t-chip-b); color: var(--t-chip-t); }
+.ci[data-civ] .ci-btn--sec small { color: var(--t-panel-s); }
+.ci[data-civ="japon"] .ci-btn--sec, .ci[data-civ="roma"] .ci-btn--sec { color: #3a2412; text-shadow: none; }
+.ci[data-civ="japon"] .ci-btn--sec small { color: #6a4a2c; }
+.ci[data-civ] .ci-btn:disabled, .ci[data-civ] .ci-btn--no { filter: none; opacity: 0.55; }
+.ci[data-civ] .ci-x { color: var(--t-tit); }
+.ci[data-civ] .ci-modal__caja > .ci-x { background: var(--t-btn); border: 2px solid var(--t-btn-b); color: var(--t-btn-t); border-radius: 50%; }
+.ci[data-civ] .ci-btn--no { background: var(--t-sec); border-color: var(--t-carta-b); color: var(--t-panel-s); }
+.ci[data-civ] .ci-btn--no small { color: var(--t-panel-s); }
+.ci[data-civ] .ci-reloj { background: var(--t-chip); border: 2px solid var(--t-chip-b); }
+.ci[data-civ] .ci-reloj button { color: var(--t-chip-t); }
+.ci[data-civ] .ci-reloj button.ci-reloj--on { background: var(--t-btn); color: var(--t-btn-t); border-color: var(--t-btn-b); }
+
+/* Textos sueltos que en ciudad.css llevan color claro fijo: se pasan al color del tema (legible sobre mármol y pergamino) */
+.ci[data-civ] .ci-i, .ci[data-civ] .ci-plegar, .ci[data-civ] .ci-grupo, .ci[data-civ] .ci-uso, .ci[data-civ] .ci-arbol__intro { color: var(--t-panel-s); }
+.ci[data-civ] .ci-i { border-color: var(--t-panel-b); }
+.ci[data-civ] .ci-uso, .ci[data-civ] .ci-arbol__edad h3 { color: var(--t-panel-t); }
+.ci[data-civ] .ci-arbol__edad h3 small, .ci[data-civ] .ci-proc__tot { color: var(--t-tit); }
+.ci[data-civ] .ci-arbol__edad { border-color: var(--t-carta-b); }
+.ci[data-civ] .ci-b-mot { color: #ffb9a3; }
+.ci[data-civ="roma"] .ci-b-mot { color: #8f1d20; }
+.ci[data-civ="roma"] .ci-btn--no .ci-b-mot { color: #8f1d20; }
+.ci[data-civ="roma"] .ci-proc, .ci[data-civ="roma"] .ci-proc * { color: #3a2412; }
+.ci[data-civ="japon"] .ci-btn--sec:not(.ci-btn--no) { background: var(--t-carta); border-color: var(--t-carta-b); } /* tiras de pergamino sobre el lacado */
+
+/* =====================================================================================================================
+   Segunda tanda: árbol de mejoras, ficha de unidad, ritual en curso, cuadro de edad, tarjetas de elegir civilización,
+   minimapa, avisos, objetivo, población y pie. Solo degradados, bordes y sombras suaves (sin filtros, ligero en móvil).
+   ===================================================================================================================== */
+.ci[data-civ="mexica"] {
+  --t-flot: linear-gradient(#0e4f4b, #07302f); --t-flot-b: #d9b34c; --t-flot-t: #f4f1d2;
+  --t-pista: #04201f; --t-relleno: linear-gradient(90deg, #1fa597, #7fd6a0 55%, #e7c768);
+  --t-carta-t: #f4f1d2; --t-carta-a: #ffd86b; --t-sticky: #082f30; --t-ok: #7fe0a0;
+  --t-flor: none; --t-marco: rgba(217,179,76,0.55);
+}
+.ci[data-civ="japon"] {
+  --t-flot: linear-gradient(#34121a, #1a080c); --t-flot-b: #d6303a; --t-flot-t: #fbeed3;
+  --t-pista: #14060a; --t-relleno: linear-gradient(90deg, #9c1620, #d6303a 60%, #f4a0b0);
+  --t-carta-t: #3a2412; --t-carta-a: #9c1620; --t-sticky: #170709; --t-ok: #3d6b1f;
+  --t-flor: radial-gradient(circle at 14px 13px, rgba(244,160,176,0.7) 0 3px, transparent 4px), radial-gradient(circle at 24px 20px, rgba(244,160,176,0.45) 0 2px, transparent 3px), radial-gradient(circle at calc(100% - 14px) calc(100% - 13px), rgba(244,160,176,0.6) 0 3px, transparent 4px);
+  --t-marco: rgba(242,201,138,0.45);
+}
+.ci[data-civ="nordicos"] {
+  --t-flot: linear-gradient(#2c3646, #171d29); --t-flot-b: #6b788d; --t-flot-t: #e8f1fa;
+  --t-pista: #0b0f16; --t-relleno: linear-gradient(90deg, #1f5d96, #3b8fd0 55%, #a9dcff);
+  --t-carta-t: #e8f1fa; --t-carta-a: #8fd3ff; --t-sticky: #151a24; --t-ok: #8fe0a8;
+  --t-flor: none; --t-marco: rgba(143,211,255,0.35);
+}
+.ci[data-civ="roma"] {
+  --t-flot: linear-gradient(#fbf6e6, #ebe0c2); --t-flot-b: #b8893a; --t-flot-t: #3a2412;
+  --t-pista: #cdbd93; --t-relleno: linear-gradient(90deg, #7f1619, #b42a2d 60%, #d9a94e);
+  --t-carta-t: #3a2412; --t-carta-a: #8f1d20; --t-sticky: #e8dcba; --t-ok: #3d6b1f;
+  --t-flor: none; --t-marco: rgba(184,137,58,0.7);
+}
+
+/* Marco interior de cada panel (un segundo filete, como en las láminas) y adorno propio */
+.ci[data-civ] .ci-hoja, .ci[data-civ] .ci-modal__caja { outline: 1px solid var(--t-marco); outline-offset: -7px; }
+.ci[data-civ="nordicos"] .ci-hoja, .ci[data-civ="nordicos"] .ci-modal__caja { outline-style: dashed; box-shadow: var(--t-sombra), inset 0 0 22px rgba(143,211,255,0.1); }
+.ci[data-civ="japon"] .ci-hoja, .ci[data-civ="japon"] .ci-modal__caja { background: var(--t-flor), var(--t-panel); }
+.ci[data-civ="roma"] .ci-modal__caja, .ci[data-civ="roma"] .ci-hoja { border-style: double; }
+
+/* ---- Ficha de unidad / tarjeta del edificio ---- */
+.ci[data-civ] .ci-hoja__cab::after { content: ''; order: 10; flex: 1 0 100%; height: 4px; margin-top: 3px; background: var(--t-greca); opacity: 0.75; border-radius: 2px; }
+.ci[data-civ] .ci-hoja[data-plegada="1"] .ci-hoja__cab::after { display: none; }
+.ci[data-civ] .ci-vida { color: #ffb9a3; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,140,120,0.55); border-radius: 99px; padding: 0 5px; }
+.ci[data-civ="roma"] .ci-vida { color: #8f1d20; background: rgba(143,29,32,0.08); border-color: rgba(143,29,32,0.5); }
+.ci[data-civ="japon"] .ci-tag { background: #9c1620; border-color: #f2c98a; color: #fff4de; }
+.ci[data-civ="nordicos"] .ci-tag { background: #1f5d96; border-color: #a9dcff; color: #f4fbff; }
+.ci[data-civ="roma"] .ci-tag { background: #7f1619; border-color: #d9a94e; color: #fff6e2; }
+.ci[data-civ] .ci-da { background: var(--t-btn); border-color: var(--t-btn-b); color: var(--t-btn-t); }
+.ci[data-civ] .ci-det, .ci[data-civ] .ci-muro__t, .ci[data-civ] .ci-gcomp { color: var(--t-panel-s); }
+.ci[data-civ] .ci-gfila { color: var(--t-panel-s); }
+.ci[data-civ] .ci-gchip { background: var(--t-sec); border-color: var(--t-chip-b); color: var(--t-chip-t); border-radius: var(--t-radio); }
+.ci[data-civ="japon"] .ci-gchip, .ci[data-civ="roma"] .ci-gchip { color: #3a2412; }
+.ci[data-civ] .ci-gchip--lleno { border-color: var(--t-btn-b); box-shadow: 0 0 0 1px var(--t-btn-b); }
+.ci[data-civ="mexica"] .ci-pest__b, .ci[data-civ="nordicos"] .ci-pest__b { color: var(--t-chip-t); }
+.ci[data-civ] .ci-pest__b { border-radius: var(--t-radio) var(--t-radio) 3px 3px; }
+.ci[data-civ] .ci-hoja__cuerpo::-webkit-scrollbar-thumb { background: var(--t-panel-b); }
+
+/* ---- Ritual en curso / obra en curso: barra, cuenta atrás, cola y pastillas ---- */
+.ci[data-civ] .ci-proc { border: 1.5px solid var(--t-carta-b); box-shadow: inset 0 0 0 1px var(--t-marco); }
+.ci[data-civ] .ci-proc, .ci[data-civ] .ci-proc * { color: var(--t-carta-t); }
+.ci[data-civ] .ci-proc__t { color: var(--t-carta-a); font-family: var(--t-tit-fuente); letter-spacing: 0.02em; }
+.ci[data-civ] .ci-cuenta, .ci[data-civ] .ci-proc__tot, .ci[data-civ] .ci-proc__tot b { color: var(--t-carta-a); }
+.ci[data-civ] .ci-proc__barra { height: 10px; border-radius: 99px; background: var(--t-pista); border: 1px solid var(--t-chip-b); box-shadow: inset 0 1px 3px rgba(0,0,0,0.5); }
+.ci[data-civ] .ci-proc__barra i { background: var(--t-relleno); border-radius: 99px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); }
+.ci[data-civ] .ci-proc__cola { color: var(--t-carta-t); opacity: 0.9; }
+.ci[data-civ] .ci-pastilla { background: var(--t-flot); border-color: var(--t-flot-b); color: var(--t-flot-t); box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+.ci[data-civ] .ci-pastilla b, .ci[data-civ] .ci-pastilla * { color: inherit; }
+
+/* ---- Árbol de la civilización (cuadro de mejoras) ---- */
+.ci[data-civ] .ci-arbol__edad { background: var(--t-carta); border: 1.5px solid var(--t-carta-b); border-radius: var(--t-radio); box-shadow: inset 0 0 0 1px var(--t-marco); }
+.ci[data-civ] .ci-arbol__edad > h3 { padding-bottom: 3px; margin-bottom: 6px; border-bottom: 4px solid transparent; border-image: var(--t-greca) 1; font-family: var(--t-tit-fuente); color: var(--t-carta-a); }
+.ci[data-civ] .ci-arbol__edad > h3 small { color: var(--t-carta-t); opacity: 0.85; }
+.ci[data-civ] .ci-arbol__edad--actual { border: 2px solid var(--t-btn-b); box-shadow: 0 0 12px var(--t-marco), inset 0 0 0 1px var(--t-marco); }
+.ci[data-civ] .ci-arbol__grupo { color: var(--t-carta-a); }
+.ci[data-civ] .ci-arbol__el { background: rgba(0,0,0,0.2); border: 1px solid var(--t-carta-b); border-left-width: 3px; border-radius: var(--t-radio); }
+.ci[data-civ="japon"] .ci-arbol__el, .ci[data-civ="roma"] .ci-arbol__el { background: rgba(255,255,255,0.45); }
+.ci[data-civ] .ci-arbol__el--hecho { border-left-color: var(--t-ok); }
+.ci[data-civ] .ci-arbol__marca { color: var(--t-ok); }
+.ci[data-civ] .ci-arbol__el--bloqueado { opacity: 0.6; filter: none; }
+.ci[data-civ] .ci-arbol__nom b, .ci[data-civ] .ci-arbol__nom { color: var(--t-carta-t); font-family: var(--t-tit-fuente); }
+.ci[data-civ] .ci-arbol__que, .ci[data-civ] .ci-arbol__coste, .ci[data-civ] .ci-arbol__nota { color: var(--t-carta-t); opacity: 0.92; }
+.ci[data-civ] .ci-arbol__motivo, .ci[data-civ] .ci-arbol__ver { color: var(--t-carta-a); }
+.ci[data-civ] .ci-arbol__ico { border-radius: 8px; background: rgba(0,0,0,0.12); border: 1px solid var(--t-carta-b); padding: 1px; }
+.ci[data-civ] .ci-arbol + .ci-modal__bot { background: var(--t-sticky); border-top: 3px double var(--t-panel-b); }
+
+/* ---- Cuadro de edad (subir de edad) y objetivos ---- */
+.ci[data-civ] .ci-modal--edad .ci-modal__caja { border-color: var(--t-panel-b); box-shadow: 0 0 26px var(--t-marco), var(--t-sombra); }
+.ci[data-civ] .ci-edad > small, .ci[data-civ] .ci-edad__mas { color: var(--t-panel-s); }
+.ci[data-civ] .ci-edad__t { color: var(--t-tit); font-family: var(--t-tit-fuente); text-shadow: 0 2px 0 rgba(0,0,0,0.4); border: 0; border-image: none; }
+.ci[data-civ="roma"] .ci-edad__t { text-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+.ci[data-civ] .ci-edad__frase { color: var(--t-panel-t); }
+.ci[data-civ] .ci-edad__ahora { color: var(--t-tit); font-family: var(--t-tit-fuente); }
+.ci[data-civ] .ci-edad__lista li { background: var(--t-carta); border: 1px solid var(--t-carta-b); border-radius: var(--t-radio); color: var(--t-carta-t); }
+.ci[data-civ] .ci-obj__sub { color: var(--t-panel-s); }
+.ci[data-civ] .ci-obj__f { background: var(--t-carta); border: 1px solid var(--t-carta-b); border-radius: var(--t-radio); color: var(--t-carta-t); }
+.ci[data-civ] .ci-obj__f--ok { color: var(--t-ok); }
+.ci[data-civ] .ci-obj__f--ahora { border-color: var(--t-btn-b); box-shadow: 0 0 0 1px var(--t-btn-b); color: var(--t-carta-a); }
+.ci[data-civ] .ci-celebra__cinta { background: var(--t-panel); border-color: var(--t-panel-b); border-radius: var(--t-radio); box-shadow: 0 6px 24px rgba(0,0,0,0.55), inset 0 0 0 2px var(--t-marco); }
+.ci[data-civ] .ci-celebra__cinta small { color: var(--t-panel-s); }
+.ci[data-civ] .ci-celebra__cinta b { color: var(--t-tit); font-family: var(--t-tit-fuente); text-shadow: 0 2px 0 rgba(0,0,0,0.4); }
+.ci[data-civ="roma"] .ci-celebra__cinta b { text-shadow: 0 1px 0 rgba(255,255,255,0.7); }
+.ci[data-civ] .ci-dios__ayuda, .ci[data-civ] .ci-bonif__base, .ci[data-civ] .ci-version { color: var(--t-panel-s); }
+.ci[data-civ] .ci-dios-conf small, .ci[data-civ] .ci-dios-conf ul { color: var(--t-panel-s); }
+.ci[data-civ] .ci-bend { border-color: var(--t-chip-b); }
+.ci[data-civ] .ci-chip--favor .ci-ico { color: var(--t-tit); }
+
+/* ---- Tarjetas de elegir civilización y rival (el cuadro de partida nueva no tiene data-civ: una variante por cada una) ---- */
+.ci-modal .ci-btn[data-k="mexica"] { background: linear-gradient(#1fa597, #0d6b60); border: 2px solid #d9b34c; color: #fffbe6; box-shadow: inset 0 0 0 2px rgba(43,181,166,0.45); }
+.ci-modal .ci-btn[data-k="japon"] { background: linear-gradient(#a81a24, #5e0c14); border: 2px solid #f2c98a; color: #fff4de; font-family: 'Yu Mincho', 'Hiragino Mincho ProN', Georgia, serif; box-shadow: inset 0 0 0 2px rgba(244,160,176,0.3); }
+.ci-modal .ci-btn[data-k="nordicos"] { background: linear-gradient(#3a4558, #1b212d); border: 2px solid #8fd3ff; color: #e8f1fa; font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif; border-radius: 6px; box-shadow: inset 0 0 0 2px rgba(143,211,255,0.2); }
+.ci-modal .ci-btn[data-k="roma"] { background: linear-gradient(#fbf6e6, #e6d9b4); border: 2px solid #b8893a; color: #7f1619; font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif; box-shadow: inset 0 0 0 2px rgba(184,137,58,0.35); text-shadow: none; }
+.ci-modal .ci-btn[data-k="mexica"] small, .ci-modal .ci-btn[data-k="japon"] small, .ci-modal .ci-btn[data-k="nordicos"] small, .ci-modal .ci-btn[data-k="roma"] small { color: inherit; }
+.ci-modal .ci-btn[data-k="mexica"].ci-btn--on, .ci-modal .ci-btn[data-k="japon"].ci-btn--on, .ci-modal .ci-btn[data-k="nordicos"].ci-btn--on, .ci-modal .ci-btn[data-k="roma"].ci-btn--on { outline: 3px solid #ffe27a; outline-offset: 1px; box-shadow: 0 0 12px rgba(255,226,122,0.55); }
+.ci-modal .ci-btn[data-k]:not(.ci-btn--on) { opacity: 0.82; }
+
+/* ---- Minimapa ---- */
+.ci[data-civ] .ci-mini { border-color: var(--t-chip-b); border-radius: min(var(--t-radio), 8px); box-shadow: 0 2px 8px rgba(0,0,0,0.55), 0 0 0 2px rgba(0,0,0,0.35), 0 0 0 3px var(--t-marco); }
+
+/* ---- Avisos, objetivo, pausa, población, pie ---- */
+.ci[data-civ] .ci-aviso, .ci[data-civ] .ci-meta, .ci[data-civ] .ci-rival, .ci[data-civ] .ci-version-nueva { background: var(--t-flot); border: 1.5px solid var(--t-flot-b); color: var(--t-flot-t); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+.ci[data-civ] .ci-aviso__mas { color: var(--t-flot-t); opacity: 0.9; }
+.ci[data-civ] .ci-aviso--va .ci-aviso__linea::after { color: var(--t-carta-a); }
+.ci[data-civ="mexica"] .ci-aviso--va .ci-aviso__linea::after, .ci[data-civ="nordicos"] .ci-aviso--va .ci-aviso__linea::after { color: var(--t-tit); }
+.ci[data-civ] .ci-meta__txt::before { color: var(--t-tit); }
+.ci[data-civ="roma"] .ci-meta__txt::before { color: #8f1d20; }
+.ci[data-civ] .ci-meta__txt[data-hecho="1"]::before { color: var(--t-ok); }
+.ci[data-civ] .ci-meta__x { color: var(--t-flot-t); }
+.ci[data-civ] .ci-rival button { border-color: var(--t-flot-b); color: var(--t-flot-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-pausa { background: var(--t-btn); color: var(--t-btn-t); border: 1.5px solid var(--t-btn-b); }
+.ci[data-civ]:is([data-pausa="1"]) .ci-escenario { outline-color: var(--t-btn-b); }
+.ci[data-civ][data-pausa="1"] .ci-reloj { outline-color: var(--t-btn-b); }
+.ci[data-civ] .ci-pobmenu { background: var(--t-panel); border: 2px double var(--t-panel-b); color: var(--t-panel-t); border-radius: var(--t-radio); box-shadow: var(--t-sombra); }
+.ci[data-civ] .ci-pobmenu__f { color: var(--t-panel-s); }
+.ci[data-civ] .ci-pobmenu__f b, .ci[data-civ] .ci-pobmenu__max { color: var(--t-panel-t); }
+.ci[data-civ] .ci-pobmenu__max { border-top-color: var(--t-panel-b); }
+.ci[data-civ] .ci-pobmenu__c { color: var(--t-tit); }
+.ci[data-civ] .ci-pob { border-radius: var(--t-radio); box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
+.ci[data-civ] .ci-pob[data-estado="justo"] { background: linear-gradient(#b27a10, #7d520a); border-color: #ffd36a; color: #fff1c4; }
+.ci[data-civ] .ci-pob[data-estado="lleno"] { background: linear-gradient(#a8281c, #6e1810); border-color: #ff8d7a; color: #ffe3dc; }
+.ci[data-civ] .ci-ejer__ej { background: var(--t-flot); border-color: var(--t-flot-b); color: var(--t-flot-t) !important; border-radius: var(--t-radio); }
+.ci[data-civ] .ci-ejer__ej b { background: var(--t-btn); color: var(--t-btn-t); }
+.ci[data-civ] .ci-ejer__g { background: var(--t-chip); border-color: var(--t-chip-b); color: var(--t-chip-t); border-radius: var(--t-radio); }
+.ci[data-civ] .ci-ejer__g small { color: var(--t-panel-s); }
+.ci[data-civ] .ci-pie { border-top-style: double; }
