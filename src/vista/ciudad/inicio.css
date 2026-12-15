@@ -1,0 +1,74 @@
+/* Pantalla de inicio (portada) de la ciudad. Para quién: quien abre el juego en el móvil (vertical primero; aguanta 320x568 y horizontal).
+   Módulo: vista · ciudad. Se pinta dentro de .ci-modal (ver inicio.js); mientras está, se esconden la barra, los botones y el HUD del juego
+   con visibility (no con display: si no, el mapa se quedaría sin medida y «Continuar» lo dibujaría mal). */
+.ci:has(.ci-inicio) > :not(.ci-modal) { visibility: hidden !important; }
+.ci-modal:has(.ci-inicio) { padding: 0; background: #0b0705; align-items: stretch; z-index: 60; }
+.ci-modal:has(.ci-inicio) .ci-modal__caja { max-width: none; max-height: none; height: 100%; padding: 0; border: 0 !important; outline: 0 !important; border-radius: 0 !important; background: #0b0705 !important; box-shadow: none !important; overflow: hidden; touch-action: manipulation; }
+.ci[data-civ] .ci-modal:has(.ci-inicio) { background: #0b0705; } /* los temas por civilización (temas-civ.css) no pintan la portada */
+
+.ci-inicio { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; color: #fff6e2; --t-txt: #fff6e2; --t-sombra: #000; }
+.ini-fondos, .ini-fondo, .ini-velo { position: absolute; inset: 0; }
+.ini-fondo { background-size: cover; background-position: center 30%; opacity: 0; transition: opacity 1.3s ease-in-out; transform-origin: 50% 40%; animation: ini-kb 14s ease-in-out infinite alternate; will-change: opacity, transform; }
+.ini-fondo--visible { opacity: 1; }
+@keyframes ini-kb { from { transform: scale(1.03) translate3d(0, 0, 0); } to { transform: scale(1.12) translate3d(-1.2%, -1.5%, 0); } }
+.ini-velo { background: linear-gradient(to top, rgba(8,5,3,0.92) 0%, rgba(8,5,3,0.78) 30%, rgba(8,5,3,0.25) 55%, rgba(8,5,3,0) 70%), linear-gradient(to bottom, rgba(8,5,3,0.45) 0%, rgba(8,5,3,0) 26%); pointer-events: none; }
+
+.ini-logo { position: relative; margin: max(3.2vh, env(safe-area-inset-top)) 0 0; padding: 0 16px; width: 100%; box-sizing: border-box; display: flex; justify-content: center; font-size: 0; }
+.ini-logo img { width: min(78vw, 330px); height: auto; max-height: 19vh; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6)); }
+.ini-lema { color: #fff6e2 !important; position: relative; margin: 0.35rem 16px 0; max-width: 340px; text-wrap: balance; text-align: center; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 2px 0 #000, 0 0 6px #000; }
+
+.ini-pie { position: relative; margin-top: auto; width: 100%; box-sizing: border-box; padding: 0 16px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ini-nota { color: #f6ead0 !important; background: rgba(8,5,3,0.6); padding: 4px 10px; border-radius: 8px; margin: 0; max-width: 300px; text-align: center; font-size: 0.78rem; line-height: 1.3; color: #f1e3c0; text-shadow: 0 1px 0 #000, 0 0 5px #000; }
+.ini-menu { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+
+.ini-btn { appearance: none; border: 0; background-color: transparent; background-repeat: no-repeat; background-position: center; background-size: 100% 100%; cursor: pointer; display: flex; align-items: center; justify-content: center; width: min(78vw, 270px); min-height: 46px; padding: 0 30px; color: var(--t-txt); font-family: inherit; font-weight: 800; font-size: 1.02rem; line-height: 1.1; letter-spacing: 0.03em; text-shadow: 0 1px 0 var(--t-sombra), 0 0 4px var(--t-sombra); background-image: var(--b-sec); -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.55)); transition: transform 0.08s, filter 0.08s; }
+.ini-btn--prin { width: min(70vw, 250px); aspect-ratio: 400 / 209; min-height: 100px; background-image: var(--b-prin); font-size: 1.12rem; padding: 0 34px; }
+.ini-btn:active { transform: translateY(2px) scale(0.985); filter: brightness(0.88) drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+.ini-btn--prin:active { background-image: var(--b-prin-p); filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
+.ini-btn:focus-visible, .ini-red:focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; border-radius: 12px; }
+
+.ini-redondos { display: flex; justify-content: center; gap: 22px; }
+.ini-red { appearance: none; border: 0; background: none; color: #f6ead0; cursor: pointer; min-width: 64px; min-height: 64px; padding: 2px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: inherit; font-weight: 700; font-size: 0.7rem; line-height: 1.1; text-shadow: 0 1px 0 #000, 0 0 4px #000; -webkit-tap-highlight-color: transparent; }
+.ini-red__ico { width: 46px; height: 46px; background-size: contain; background-repeat: no-repeat; background-position: center; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.6)); }
+.ini-red:active .ini-red__ico { transform: scale(0.92); }
+.ini-red--sonido .ini-red__ico { background-image: var(--r-sonido); }
+.ini-red--ayuda .ini-red__ico { background-image: var(--r-ayuda); }
+.ci-inicio .ini-version { margin: 0; color: #e6d7b0 !important; opacity: 1; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
+
+/* Cada civilización trae su propio arte de botones (arte-comic/interfaz/<civ>/). */
+.ci-inicio[data-civ-ini="mexica"] { --b-prin: url('../../../arte-comic/interfaz/mexica/boton-normal.webp'); --b-prin-p: url('../../../arte-comic/interfaz/mexica/boton-pulsado.webp'); --b-sec: url('../../../arte-comic/interfaz/mexica/boton-largo.webp'); --r-sonido: url('../../../arte-comic/interfaz/mexica/redondo-sonido.webp'); --r-ayuda: url('../../../arte-comic/interfaz/mexica/redondo-ayuda.webp'); --t-txt: #fff3d2; --t-sombra: #0a3a3a; }
+.ci-inicio[data-civ-ini="japon"] { --b-prin: url('../../../arte-comic/interfaz/japon/boton-normal.webp'); --b-prin-p: url('../../../arte-comic/interfaz/japon/boton-pulsado.webp'); --b-sec: url('../../../arte-comic/interfaz/japon/boton-largo.webp'); --r-sonido: url('../../../arte-comic/interfaz/japon/redondo-sonido.webp'); --r-ayuda: url('../../../arte-comic/interfaz/japon/redondo-ayuda.webp'); --t-txt: #fff4e0; --t-sombra: #3a0a0a; }
+.ci-inicio[data-civ-ini="nordicos"] { --b-prin: url('../../../arte-comic/interfaz/nordicos/boton-normal.webp'); --b-prin-p: url('../../../arte-comic/interfaz/nordicos/boton-pulsado.webp'); --b-sec: url('../../../arte-comic/interfaz/nordicos/boton-largo.webp'); --r-sonido: url('../../../arte-comic/interfaz/nordicos/redondo-sonido.webp'); --r-ayuda: url('../../../arte-comic/interfaz/nordicos/redondo-ayuda.webp'); --t-txt: #ffe9c4; --t-sombra: #000; }
+.ci-inicio[data-civ-ini="roma"] { --b-prin: url('../../../arte-comic/interfaz/roma/boton-normal.webp'); --b-prin-p: url('../../../arte-comic/interfaz/roma/boton-pulsado.webp'); --b-sec: url('../../../arte-comic/interfaz/roma/boton-largo.webp'); --r-sonido: url('../../../arte-comic/interfaz/roma/redondo-sonido.webp'); --r-ayuda: url('../../../arte-comic/interfaz/roma/redondo-ayuda.webp'); --t-txt: #4a2308; --t-sombra: #fff6; }
+
+/* Pantallas muy bajitas (320x568): todo un poco más compacto. */
+@media (max-height: 640px) {
+  .ini-logo img { max-height: 15vh; }
+  .ini-lema { font-size: 0.72rem; margin-top: 0.2rem; }
+  .ini-btn--prin { min-height: 84px; width: min(62vw, 210px); font-size: 1rem; }
+  .ini-red__ico { width: 40px; height: 40px; }
+  .ini-red { min-height: 58px; }
+}
+/* Horizontal (móvil tumbado): logo a la izquierda, menú a la derecha. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ci-inicio { flex-direction: row; align-items: stretch; }
+  .ini-velo { background: linear-gradient(to left, rgba(8,5,3,0.9) 0%, rgba(8,5,3,0.75) 42%, rgba(8,5,3,0) 68%); }
+  .ini-logo { width: 50%; margin: 0; padding: 0 12px; align-items: center; }
+  .ini-logo img { width: 100%; max-height: 46vh; }
+  .ini-lema { display: none; }
+  .ini-pie { position: absolute; right: 0; top: 0; bottom: 0; width: 50%; margin: 0; justify-content: center; padding: 6px 12px max(6px, env(safe-area-inset-bottom)); gap: 4px; }
+  .ini-btn--prin { min-height: 0; width: min(22vw, 150px); font-size: 0.9rem; padding: 0 24px; }
+  .ini-btn { min-height: 44px; width: min(36vw, 210px); }
+  .ini-red { min-height: 54px; }
+  .ini-red__ico { width: 34px; height: 34px; }
+  .ini-nota { display: none; }
+  .ini-redondos { gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ini-fondo { animation: none; transform: scale(1.04); transition-duration: 0.01s; }
+  .ini-btn { transition: none; }
+}
+
+/* «Partida nueva» abierta desde la portada (marca .ci-sin-hud): sigue sin verse el HUD del juego y detrás queda la portada, oscurecida. */
+.ci:has(.ci-sin-hud) > :not(.ci-modal) { visibility: hidden !important; }
+.ci-modal:has(.ci-sin-hud) { background: linear-gradient(rgba(8,5,3,0.82), rgba(8,5,3,0.9)), url('../../../arte-comic/interfaz/portada/portada-mexica.webp') center / cover no-repeat #0b0705; z-index: 60; }

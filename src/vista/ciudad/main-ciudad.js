@@ -18,6 +18,7 @@ function cargarEstilos() {
     enlace.addEventListener('load', ok, { once: true }); enlace.addEventListener('error', ok, { once: true });
     document.head.append(enlace);
     const temas = document.createElement('link'); temas.id = 'ci-temas'; temas.rel = 'stylesheet'; temas.href = new URL('./temas-civ.css', import.meta.url).href; document.head.append(temas); // temas por civilización (data-civ)
+    const menus = document.createElement('link'); menus.id = 'ci-menus-civ'; menus.rel = 'stylesheet'; menus.href = new URL('./menus-civ.css', import.meta.url).href; document.head.append(menus); // menús con el estilo de cada civilización (marcos, tarjetas, botones de arte)
     const transf = document.createElement('link'); transf.id = 'ci-transformacion'; transf.rel = 'stylesheet'; transf.href = new URL('./transformacion.css', import.meta.url).href; document.head.append(transf); // la transformación: forma, guía del ritual y barras de la ficha
   });
 }

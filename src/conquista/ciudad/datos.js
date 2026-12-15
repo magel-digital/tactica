@@ -13,6 +13,7 @@
 import { CULTOS, ARQUETIPOS, AURA_HEROE, COSTES_CULTO, RITUAL } from './cultos-datos.js';
 import { MEJORAS_MEXICA } from './mejoras-mexica.js';
 import { habilidadesJapon } from './cultos-japon.js';
+import { YACIMIENTOS_CULTO, FUENTES_CULTO, FUENTES_CULTO_CON_MINA } from './yacimientos-culto.js';
 export { CULTOS, ARQUETIPOS, AURA_HEROE, COSTES_CULTO, RITUAL };
 
 // ---------------------------------------------------------------
@@ -55,7 +56,7 @@ export const NOMBRE_RECURSO = { comida: 'comida', madera: 'madera', piedra: 'pie
 // Se empieza con muy poco: lo justo para un obrero más y casi una casa. La primera decisión es ir a por madera y comida.
 export const RECURSOS_INICIALES = { comida: 50, madera: 35, piedra: 0, mineral: 0 };
 // Cómo se llama cada fuente en el desglose de lo que entra por turno («Caza +14 · Campo +8 · Corral +3»).
-export const ETIQUETA_FUENTE = { cobre: 'Mina', oro: 'Mina', venado: 'Caza', guajolote: 'Caza', pesca: 'Pesca', silvestre: 'Recolección', milpa: 'Campo', corral: 'Corral', bosque: 'Bosque', cantera: 'Cantera', yacimiento: 'Mina' };
+export const ETIQUETA_FUENTE = { cobre: 'Mina', oro: 'Mina', venado: 'Caza', guajolote: 'Caza', pesca: 'Pesca', silvestre: 'Recolección', milpa: 'Campo', corral: 'Corral', bosque: 'Bosque', cantera: 'Cantera', yacimiento: 'Mina', ...Object.fromEntries(FUENTES_CULTO.map((f) => [f, YACIMIENTOS_CULTO[f].mina ? 'Mina' : 'Recolección'])) };
 // Trabajo persistente y destinos lejanos: la unidad con destino camina sola cada turno; se para si ve un soldado enemigo a esta distancia o menos.
 // Órdenes que duran (fase 6): a cuántas casillas cuenta como «cercano» un soldado para darle una orden al grupo de un toque; y cuántos obreros seguidos se pueden encargar.
 export const ORDENES = { radioGrupo: 4, obrerosSeguidosMax: 5 };
@@ -82,6 +83,7 @@ export const PRODUCCION = {
   yacimiento: 9,    // obsidiana: el obrero está pegado a un yacimiento que tiene una mina terminada de su ciudad
   oro: 20,          // fase 15: oro (4.ª edad): los yacimientos más ricos, en el centro del mapa; mismo contador de mineral
   cobre: 14,        // fase 15: cobre (3.ª edad): yacimientos más ricos y más lejos de casa; suma al mismo contador de mineral
+  ...Object.fromEntries(FUENTES_CULTO.map((f) => [f, YACIMIENTOS_CULTO[f].rinde])), // los yacimientos de los cultos (suman al favor): cifras en yacimientos-culto.js
 };
 // Campo (milpa) terminado: comida fija por turno sin obrero, según la edad; la chinampa (campo pegado al agua en la 2.ª edad) suma un extra.
 // Datos por civilización (fase 16): lo que cambia de nombre o de cultivo de una a otra. Empezó con la mexica (hoy también Japón y los nórdicos); una civilización nueva añade su entrada y su nombre de molino sin tocar reglas.
@@ -261,10 +263,10 @@ export const MILPA = { porEdad: [18, 22, 26, 31], extraChinampa: 5 }; // fase 16
 // Corral: comida fija por turno sin obrero, poca y sin agotarse, según la edad. Máximo de corrales por ciudad (para que no sustituya a todo lo demás).
 export const CORRAL = { porEdad: [4, 5, 6, 7], maxPorCiudad: 3 };
 // Cuánto contiene cada fuente antes de agotarse (la pesca no se agota: se guarda como «inagotable»).
-export const CANTIDAD_NODO = { bosque: 60, silvestre: 60, cantera: 100, venado: 80, guajolote: 55, pesca: 9999, yacimiento: 300, cobre: 700, oro: 1500 };
+export const CANTIDAD_NODO = { bosque: 60, silvestre: 60, cantera: 100, venado: 80, guajolote: 55, pesca: 9999, yacimiento: 300, cobre: 700, oro: 1500, ...Object.fromEntries(FUENTES_CULTO.map((f) => [f, YACIMIENTOS_CULTO[f].cantidad])) }; // los yacimientos de los cultos: ver yacimientos-culto.js
 export const INAGOTABLE = 9999;
 // Fase 15: las fuentes que son yacimientos de mineral (hace falta una mina terminada encima). El cobre solo se explota desde la edad indicada.
-export const FUENTES_YACIMIENTO = ['yacimiento', 'cobre', 'oro'];
+export const FUENTES_YACIMIENTO = ['yacimiento', 'cobre', 'oro', ...FUENTES_CULTO_CON_MINA]; // las de los cultos que piden mina (carbón, cenote…) también; el copal y las hierbas se recogen sin edificio
 export const EDAD_MINA_COBRE = 3;
 export const EDAD_MINA_FUENTE = { yacimiento: 1, cobre: 3, oro: 4 }; // desde qué edad se puede levantar una mina sobre cada tipo de yacimiento
 
@@ -377,6 +379,7 @@ export const EDIFICIOS_CERRADOS = {
 export const ORDEN_CONSTRUIBLES = ['casa', 'milpa', 'corral', 'granero', 'lenera', 'canteria', 'guerreros', 'puesto', 'empalizada', 'atalaya', 'dardos', 'cuadra', 'mina', 'mercado', 'templo', 'magia', 'maravilla', 'puerta', 'molino', 'principal'];
 // Fase 14 (solo tiempo real): qué recursos acepta cada edificio de entrega. El principal acepta todo; la mina, el mineral del yacimiento que tiene debajo.
 export const ENTREGA = { principal: ['comida', 'madera', 'piedra', 'mineral'], granero: ['comida'], lenera: ['madera'], canteria: ['piedra'], mina: ['mineral'], molino: ['comida'] };
+export const ENTREGA_FAVOR = ['principal', 'mina']; // el recurso del culto (`favor`, de sus yacimientos) se entrega aquí; aparte de ENTREGA para no cambiar la tabla de los recursos de siempre
 // Fase 16: hay edificios que solo reciben lo que sale de cierta fuente (la casa de molienda, solo la cosecha de los campos) y que pagan más por ella (`bonoPorEdad`, por edad).
 export const ENTREGA_SOLO_FUENTE = { molino: 'milpa' };
 export const MOLINO = { bonoPorEdad: [0, 0.25, 0.3, 0.35] };
@@ -406,7 +409,7 @@ export const AUMENTO_MAZA_A_OBRAS = 2;     // la maza hace el doble de daño a l
 // recoge: qué fuentes trabaja y a qué fracción (los guerreros cazan a la mitad).
 // reglas: el tipo del combate de batalla que se usa solo para sus búsquedas internas. figura: dibujo de assets/figuras/ o null (aldeano, dibujado en código).
 // ---------------------------------------------------------------
-const TODAS = { bosque: 1, silvestre: 1, cantera: 1, venado: 1, guajolote: 1, pesca: 1, yacimiento: 1, cobre: 1, oro: 1 };
+const TODAS = { bosque: 1, silvestre: 1, cantera: 1, venado: 1, guajolote: 1, pesca: 1, yacimiento: 1, cobre: 1, oro: 1, ...Object.fromEntries(FUENTES_CULTO.map((f) => [f, 1])) };
 export const UNIDADES = {
   aldeano: {
     nombre: 'Obrero', edad: 1, en: 'principal', coste: { comida: 35 }, turnos: 1, esAldeano: true, reglas: 'zapador', recoge: TODAS,

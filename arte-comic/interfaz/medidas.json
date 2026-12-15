@@ -1,0 +1,290 @@
+{
+  "japon/bonif-1": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "japon/bonif-2": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "japon/bonif-3": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "japon/bonif-4": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "japon/bonif-5": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "japon/bonif-6": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "japon/bonif-7": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "japon/boton-desactivado": {
+    "alto": 184,
+    "ancho": 400
+  },
+  "japon/boton-largo": {
+    "alto": 87,
+    "ancho": 560
+  },
+  "japon/boton-normal": {
+    "alto": 184,
+    "ancho": 400
+  },
+  "japon/boton-pulsado": {
+    "alto": 184,
+    "ancho": 400
+  },
+  "japon/emblema-misterio": {
+    "alto": 256,
+    "ancho": 222
+  },
+  "japon/emblema-pacto": {
+    "alto": 256,
+    "ancho": 219
+  },
+  "japon/emblema-saber": {
+    "alto": 256,
+    "ancho": 219
+  },
+  "japon/redondo-ajustes": {
+    "alto": 196,
+    "ancho": 200
+  },
+  "japon/redondo-atras": {
+    "alto": 196,
+    "ancho": 200
+  },
+  "japon/redondo-ayuda": {
+    "alto": 195,
+    "ancho": 200
+  },
+  "japon/redondo-sonido": {
+    "alto": 195,
+    "ancho": 200
+  },
+  "mexica/bonif-1": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "mexica/bonif-2": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "mexica/bonif-3": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "mexica/bonif-4": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "mexica/bonif-5": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "mexica/bonif-6": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "mexica/bonif-7": {
+    "alto": 160,
+    "ancho": 151
+  },
+  "mexica/boton-desactivado": {
+    "alto": 185,
+    "ancho": 400
+  },
+  "mexica/boton-largo": {
+    "alto": 84,
+    "ancho": 560
+  },
+  "mexica/boton-normal": {
+    "alto": 183,
+    "ancho": 400
+  },
+  "mexica/boton-pulsado": {
+    "alto": 183,
+    "ancho": 400
+  },
+  "mexica/emblema-misterio": {
+    "alto": 256,
+    "ancho": 220
+  },
+  "mexica/emblema-pacto": {
+    "alto": 256,
+    "ancho": 222
+  },
+  "mexica/emblema-saber": {
+    "alto": 256,
+    "ancho": 223
+  },
+  "mexica/redondo-ajustes": {
+    "alto": 200,
+    "ancho": 200
+  },
+  "mexica/redondo-atras": {
+    "alto": 200,
+    "ancho": 198
+  },
+  "mexica/redondo-ayuda": {
+    "alto": 200,
+    "ancho": 199
+  },
+  "mexica/redondo-sonido": {
+    "alto": 200,
+    "ancho": 198
+  },
+  "nordicos/bonif-1": {
+    "alto": 160,
+    "ancho": 150
+  },
+  "nordicos/bonif-2": {
+    "alto": 160,
+    "ancho": 151
+  },
+  "nordicos/bonif-3": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "nordicos/bonif-4": {
+    "alto": 160,
+    "ancho": 151
+  },
+  "nordicos/bonif-5": {
+    "alto": 160,
+    "ancho": 152
+  },
+  "nordicos/bonif-6": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "nordicos/bonif-7": {
+    "alto": 160,
+    "ancho": 151
+  },
+  "nordicos/boton-desactivado": {
+    "alto": 217,
+    "ancho": 400
+  },
+  "nordicos/boton-largo": {
+    "alto": 82,
+    "ancho": 560
+  },
+  "nordicos/boton-normal": {
+    "alto": 218,
+    "ancho": 400
+  },
+  "nordicos/boton-pulsado": {
+    "alto": 217,
+    "ancho": 400
+  },
+  "nordicos/emblema-misterio": {
+    "alto": 256,
+    "ancho": 228
+  },
+  "nordicos/emblema-pacto": {
+    "alto": 256,
+    "ancho": 226
+  },
+  "nordicos/emblema-saber": {
+    "alto": 256,
+    "ancho": 226
+  },
+  "nordicos/redondo-ajustes": {
+    "alto": 200,
+    "ancho": 196
+  },
+  "nordicos/redondo-atras": {
+    "alto": 200,
+    "ancho": 196
+  },
+  "nordicos/redondo-ayuda": {
+    "alto": 200,
+    "ancho": 196
+  },
+  "nordicos/redondo-sonido": {
+    "alto": 200,
+    "ancho": 196
+  },
+  "roma/bonif-1": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "roma/bonif-2": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "roma/bonif-3": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "roma/bonif-4": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "roma/bonif-5": {
+    "alto": 160,
+    "ancho": 154
+  },
+  "roma/bonif-6": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "roma/bonif-7": {
+    "alto": 160,
+    "ancho": 153
+  },
+  "roma/boton-desactivado": {
+    "alto": 216,
+    "ancho": 400
+  },
+  "roma/boton-largo": {
+    "alto": 94,
+    "ancho": 560
+  },
+  "roma/boton-normal": {
+    "alto": 209,
+    "ancho": 400
+  },
+  "roma/boton-pulsado": {
+    "alto": 216,
+    "ancho": 400
+  },
+  "roma/emblema-misterio": {
+    "alto": 256,
+    "ancho": 234
+  },
+  "roma/emblema-pacto": {
+    "alto": 256,
+    "ancho": 234
+  },
+  "roma/emblema-saber": {
+    "alto": 256,
+    "ancho": 235
+  },
+  "roma/redondo-ajustes": {
+    "alto": 199,
+    "ancho": 200
+  },
+  "roma/redondo-atras": {
+    "alto": 199,
+    "ancho": 200
+  },
+  "roma/redondo-ayuda": {
+    "alto": 199,
+    "ancho": 200
+  },
+  "roma/redondo-sonido": {
+    "alto": 199,
+    "ancho": 200
+  }
+}

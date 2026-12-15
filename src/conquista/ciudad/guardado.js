@@ -16,6 +16,7 @@ import {
 import { BONIF_CIV } from './bonif-datos.js';
 import { vestir } from './traje.js';
 import { transformarCivilizacion } from './transformacion.js';
+import { FUENTES_CULTO } from './yacimientos-culto.js';
 import { construirMapaVertical } from './mapa.js';
 
 export const FORMATO = 3;
@@ -23,7 +24,7 @@ const entero = (n, min = 0, max = 1e6) => Number.isInteger(n) && n >= min && n <
 // Fase 12: en tiempo real las obras, los entrenos y las mejoras avanzan a trocitos de turno, así que esas cifras pueden llevar decimales.
 const numero = (n, min = 0, max = 1e6) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const TERRENOS = new Set(['.', 'B', 'A', 'R']);
-const FUENTES = new Set(['bosque', 'silvestre', 'cantera', 'venado', 'guajolote', 'pesca', 'yacimiento', 'cobre', 'oro']);
+const FUENTES = new Set(['bosque', 'silvestre', 'cantera', 'venado', 'guajolote', 'pesca', 'yacimiento', 'cobre', 'oro', ...FUENTES_CULTO]); // las de los yacimientos de los cultos (nodos de tipo `favor`)
 const MAX_TURNOS_AVANCE = Math.max(...AVANCES_EDAD.map((a) => a.turnos));
 
 // Fase 15: añade a una partida guardada que aún no los tiene los yacimientos de cobre (3.ª edad) y de oro (4.ª) del mapa (los que caen en una casilla libre de llano). No cambia nada más.
@@ -102,9 +103,9 @@ export function motivoInvalido(e) {
   if (!Array.isArray(e.sitios) || e.sitios.length > 16 || e.sitios.some((x) => !x || !SITIOS[x.tipo] || typeof x.id !== 'string' || !entero(x.fila, 0, FILAS - 1) || !entero(x.columna, 0, COLUMNAS - 1) || (x.dueno !== null && !BANDOS.includes(x.dueno)))) return 'sitios imposibles';
   if (!Array.isArray(e.nodos)) return 'reservas imposibles';
   completarYacimientos(e); // fase 15: las partidas de antes de la 3.ª y la 4.ª edad no tienen yacimientos de cobre ni de oro: se les ponen
-  if (e.nodos.length > 500) return 'reservas imposibles';
+  if (e.nodos.length > 560) return 'reservas imposibles';
   for (const n of e.nodos) {
-    if (!n || !RECURSOS.includes(n.tipo) || !FUENTES.has(n.fuente) || !entero(n.fila, 0, FILAS - 1) || !entero(n.columna, 0, COLUMNAS - 1) || !entero(n.cantidad, 0, 10000)) return 'reserva imposible';
+    if (!n || !(RECURSOS.includes(n.tipo) || n.tipo === 'favor') || !FUENTES.has(n.fuente) || !entero(n.fila, 0, FILAS - 1) || !entero(n.columna, 0, COLUMNAS - 1) || !entero(n.cantidad, 0, 10000)) return 'reserva imposible';
   }
   if (!Array.isArray(e.unidades) || e.unidades.length > 200 || !Array.isArray(e.edificios) || e.edificios.length > 300) return 'demasiadas unidades o edificios';
   const ocupadas = new Set(), ids = new Set();
@@ -121,9 +122,12 @@ export function motivoInvalido(e) {
     if (u.puesto === undefined) u.puesto = null;
     if (u.campo === undefined) u.campo = null; // fase 16: el campo o corral que trabaja
     if (u.campo !== null && typeof u.campo !== 'string') return 'campo asignado imposible';
+    if (u.pacto !== undefined && (typeof u.pacto !== 'boolean' || (u.pacto && u.tipo !== 'aldeano'))) // fase 3 (pactos): obrero del pacto; solo existe si lo es (las partidas viejas no lo traen y el valor por defecto es «no»)
+      return 'obrero del pacto imposible';
+    for (const k of ['restoVida', 'restoPacto']) if (u[k] !== undefined && !numero(u[k], 0, 1000)) return 'resto de pacto imposible';
     if (u.cadena === undefined) u.cadena = null; // fase 15: tramos de muro que le quedan por levantar
     if (u.cadena !== null && !(Array.isArray(u.cadena) && u.cadena.length <= 60 && u.cadena.every((id) => typeof id === 'string'))) return 'cadena de obras imposible';
-    if (u.carga !== null && !(u.carga && RECURSOS.includes(u.carga.recurso) && entero(u.carga.cantidad, 0, 1000))) return 'carga imposible';
+    if (u.carga !== null && !(u.carga && (RECURSOS.includes(u.carga.recurso) || u.carga.recurso === 'favor') && entero(u.carga.cantidad, 0, 1000))) return 'carga imposible';
     if (u.puesto !== null && !(Array.isArray(u.puesto) && u.puesto.length === 2 && u.puesto.every(Number.isInteger))) return 'puesto imposible';
     if (u.postura !== null && u.postura !== 'defender') return 'postura imposible';
     if (u.volverA !== null && !(Array.isArray(u.volverA) && u.volverA.length === 2 && u.volverA.every(Number.isInteger))) return 'tarea anterior imposible';
@@ -161,6 +165,7 @@ export function motivoInvalido(e) {
       if (b.mejora === undefined) b.mejora = null;
       if (b.mejora !== null && !(b.mejora && entero(b.mejora.aNivel, 2, 4) && numero(b.mejora.restante, -1, 10))) return 'mejora de muro imposible';
     }
+    if (b.pacto !== undefined && (typeof b.pacto !== 'boolean' || (b.pacto && !(e.jugadores[b.bando]?.convertido && CULTOS[e.jugadores[b.bando].forma]?.via === 'pacto')))) return 'edificio del pacto imposible'; // fase 3 (pactos): edificio levantado por obreros del pacto; solo existe si lo es
     if (b.tipo === 'corral') { if (b.acumulado === undefined) b.acumulado = 0; if (!entero(b.acumulado, 0, 2000)) return 'comida del corral imposible'; } // fase 16: lo que ha criado y nadie ha recogido
     if (b.guarnicion !== undefined) { // v 13-25: obreros refugiados en el edificio principal
       if (b.tipo !== 'principal' || !Array.isArray(b.guarnicion) || b.guarnicion.length > 6) return 'guarnición imposible';

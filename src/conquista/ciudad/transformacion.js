@@ -6,6 +6,7 @@
 import { CULTOS, UNIDADES, EDIFICIOS, idCulto } from './datos.js';
 import { unidadesDe, bonoDe } from './estado.js';
 import { ROL_DE_BASE } from './cultos-transforma.js';
+import { asegurarYacimientosCulto } from './yacimientos-mapa.js';
 
 // El id del culto cuya forma tiene ya la civilización de ese bando, o null si aún es la común.
 export const formaDe = (estado, bando) => estado.jugadores[bando]?.forma ?? null;
@@ -28,7 +29,11 @@ export function nombreTransformado(estado, bando, tipo) {
   return t?.edificios?.[tipo]?.nombre ?? EDIFICIOS[tipo]?.etiqueta ?? tipo;
 }
 // { nombre, arte } del edificio de ese tipo en la civilización transformada, o null (aún es la común o ese tipo no tiene versión). `arte` es relativo a `arte-comic/` (transformado/<culto>/<tipo>.webp).
-export const edificioTransformado = (estado, bando, tipo) => tablaDe(estado, bando)?.edificios?.[tipo] ?? null;
+// `e` (opcional, el edificio concreto): en un Pacto la civilización antigua se queda y solo se ve transformado lo que levantaron los obreros del pacto (`e.pacto`); en Saber y Misterio cambian todos. Sin `e` se devuelve la versión del culto (la usan los menús de construir del obrero del pacto).
+export function edificioTransformado(estado, bando, tipo, e = null) {
+  if (e && CULTOS[formaDe(estado, bando)]?.via === 'pacto' && e.pacto !== true) return null;
+  return tablaDe(estado, bando)?.edificios?.[tipo] ?? null;
+}
 // Los tipos base cuyo sustituto en ese culto es solo «el más parecido» (otro papel, p. ej. el jinete que pasa a infantería en el Saber): sirve para saber qué dibujos faltan.
 export function sustitutosAproximados(id) {
   const c = CULTOS[id];
@@ -53,6 +58,7 @@ export function transformarCivilizacion(estado, bando) {
   const j = estado.jugadores[bando];
   if (!j?.culto || !CULTOS[j.culto]?.transforma) return { culto: null, unidades: 0, ids: [] };
   j.forma = j.culto;
+  asegurarYacimientosCulto(estado, bando); // el recurso del culto sale de un yacimiento: aparece su lote alrededor de la base (yacimientos-mapa.js)
   const ids = [];
   for (const u of unidadesDe(estado, bando)) {
     const nuevo = tipoTransformado(estado, bando, u.tipo);

@@ -1,0 +1,231 @@
+/* Menús del juego con el estilo de cada civilización: marcos, cabeceras, tarjetas de unidad/edificio/mejora con su botón de arte («Entrenar»), pestañas,
+   cuadros (☰) y barra de abajo. Para quién: quien juega (móvil). Módulo: Conquista · ciudad (pantalla). Se carga DESPUÉS de temas-civ.css y solo se activa con data-civ.
+   Diseño de guía (no se recorta, se rehace con CSS): docs/arte-cultos/interfaz/menus-edificio/ y menus-paneles/. Botones y emblemas: arte-comic/interfaz/<civ>/ (recortes ya hechos).
+   Solo degradados, bordes, sombras y SVG en data-URI: sin imágenes nuevas y sin filtros pesados. Cuenta pura (rutas, temas): menus-civ-puro.js. */
+
+/* ============================== Variables por civilización ============================== */
+.ci[data-civ="mexica"] {
+  --m-btn: url(../../../arte-comic/interfaz/mexica/boton-normal.webp); --m-btn-p: url(../../../arte-comic/interfaz/mexica/boton-pulsado.webp); --m-btn-d: url(../../../arte-comic/interfaz/mexica/boton-desactivado.webp); --m-largo: url(../../../arte-comic/interfaz/mexica/boton-largo.webp);
+  --m-ajustes: url(../../../arte-comic/interfaz/mexica/redondo-ajustes.webp);
+  --m-lbl: #fffbe6; --m-lbl-sh: 0 1px 0 #04201f, 0 0 4px #04201f; --m-lbl-d: #a9c4b4;
+  --m-marco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='28' height='28' fill='none' stroke='%23d9b34c' stroke-width='2'/%3E%3Crect x='4' y='4' width='22' height='22' fill='none' stroke='%232bb5a6' stroke-width='2'/%3E%3Cg fill='%23d9b34c'%3E%3Crect width='9' height='9'/%3E%3Crect x='21' width='9' height='9'/%3E%3Crect y='21' width='9' height='9'/%3E%3Crect x='21' y='21' width='9' height='9'/%3E%3C/g%3E%3Cg fill='%230a3f3d'%3E%3Crect x='3' y='3' width='3' height='3'/%3E%3Crect x='24' y='3' width='3' height='3'/%3E%3Crect x='3' y='24' width='3' height='3'/%3E%3Crect x='24' y='24' width='3' height='3'/%3E%3C/g%3E%3C/svg%3E");
+  --m-hoja: linear-gradient(#0c4745, #062425); --m-cuerpo: none;
+  --m-card: linear-gradient(#10605a, #0a403d); --m-card-b: #2bb5a6; --m-card-t: #f4f1d2; --m-card-s: #bfe3d3; --m-name: #ffd86b; --m-cs: #f4f1d2;
+  --m-cab: linear-gradient(#11625c, #08342f); --m-cab-t: #ffd86b; --m-cab-s: #bfe3d3; --m-cab-b: #d9b34c; --m-dib: #07302f;
+  --m-radio: 5px; --m-fuente: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; --m-mayus: uppercase;
+}
+.ci[data-civ="japon"] {
+  --m-btn: url(../../../arte-comic/interfaz/japon/boton-normal.webp); --m-btn-p: url(../../../arte-comic/interfaz/japon/boton-pulsado.webp); --m-btn-d: url(../../../arte-comic/interfaz/japon/boton-desactivado.webp); --m-largo: url(../../../arte-comic/interfaz/japon/boton-largo.webp);
+  --m-ajustes: url(../../../arte-comic/interfaz/japon/redondo-ajustes.webp);
+  --m-lbl: #fff4de; --m-lbl-sh: 0 1px 0 #3a0a10, 0 0 4px #3a0a10; --m-lbl-d: #b9b0a6;
+  --m-marco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Crect x='2' y='2' width='26' height='26' fill='none' stroke='%23a81a24' stroke-width='4'/%3E%3Crect x='4.5' y='4.5' width='21' height='21' fill='none' stroke='%23f2c98a' stroke-width='1'/%3E%3Cg fill='%23f4a0b0' stroke='%23b04a62' stroke-width='.5'%3E%3Cg id='f'%3E%3Ccircle cx='5' cy='2.6' r='2.3'/%3E%3Ccircle cx='7.5' cy='4.3' r='2.3'/%3E%3Ccircle cx='6.6' cy='7.2' r='2.3'/%3E%3Ccircle cx='3.4' cy='7.2' r='2.3'/%3E%3Ccircle cx='2.5' cy='4.3' r='2.3'/%3E%3C/g%3E%3Cuse href='%23f' x='20'/%3E%3Cuse href='%23f' y='20'/%3E%3Cuse href='%23f' x='20' y='20'/%3E%3C/g%3E%3Cg fill='%23f2c98a'%3E%3Ccircle cx='5' cy='5' r='1.3'/%3E%3Ccircle cx='25' cy='5' r='1.3'/%3E%3Ccircle cx='5' cy='25' r='1.3'/%3E%3Ccircle cx='25' cy='25' r='1.3'/%3E%3C/g%3E%3C/svg%3E");
+  --m-hoja: linear-gradient(#3a0f17, #1d080c); --m-cuerpo: linear-gradient(#f3e4c0, #e6d1a2);
+  --m-card: linear-gradient(#f9ecc9, #e9d3a1); --m-card-b: #8a5a2b; --m-card-t: #3a2412; --m-card-s: #6a4a2c; --m-name: #5a1a12; --m-cs: #3a2412;
+  --m-cab: linear-gradient(#f6e8c6, #e3cb98); --m-cab-t: #5a1a12; --m-cab-s: #6a4a2c; --m-cab-b: #8a5a2b; --m-dib: #f0dcb0;
+  --m-radio: 3px; --m-fuente: 'Yu Mincho', 'Hiragino Mincho ProN', Georgia, 'Times New Roman', serif; --m-mayus: none;
+}
+.ci[data-civ="nordicos"] {
+  --m-btn: url(../../../arte-comic/interfaz/nordicos/boton-normal.webp); --m-btn-p: url(../../../arte-comic/interfaz/nordicos/boton-pulsado.webp); --m-btn-d: url(../../../arte-comic/interfaz/nordicos/boton-desactivado.webp); --m-largo: url(../../../arte-comic/interfaz/nordicos/boton-largo.webp);
+  --m-ajustes: url(../../../arte-comic/interfaz/nordicos/redondo-ajustes.webp);
+  --m-lbl: #e8f1fa; --m-lbl-sh: 0 1px 0 #05080d, 0 0 4px #05080d; --m-lbl-d: #8795a8;
+  --m-marco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Crect x='1.5' y='1.5' width='27' height='27' fill='none' stroke='%235b677b' stroke-width='3'/%3E%3Crect x='4.5' y='4.5' width='21' height='21' fill='none' stroke='%230b0f16' stroke-width='2'/%3E%3Cg fill='%23424d60' stroke='%238fa0b8' stroke-width='1'%3E%3Crect x='.5' y='.5' width='9' height='9'/%3E%3Crect x='20.5' y='.5' width='9' height='9'/%3E%3Crect x='.5' y='20.5' width='9' height='9'/%3E%3Crect x='20.5' y='20.5' width='9' height='9'/%3E%3C/g%3E%3Cg fill='%23d7e3f1'%3E%3Ccircle cx='5' cy='5' r='1.8'/%3E%3Ccircle cx='25' cy='5' r='1.8'/%3E%3Ccircle cx='5' cy='25' r='1.8'/%3E%3Ccircle cx='25' cy='25' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  --m-hoja: linear-gradient(#2a3342, #151a25); --m-cuerpo: none;
+  --m-card: linear-gradient(#364156, #1d2431); --m-card-b: #6b788d; --m-card-t: #e8f1fa; --m-card-s: #a9bdd1; --m-name: #f2f7fc; --m-cs: #e8f1fa;
+  --m-cab: linear-gradient(#3b475c, #1a202c); --m-cab-t: #f2f7fc; --m-cab-s: #a9bdd1; --m-cab-b: #8fa0b8; --m-dib: #10151e;
+  --m-radio: 2px; --m-fuente: 'Palatino Linotype', 'Book Antiqua', Georgia, serif; --m-mayus: uppercase;
+}
+.ci[data-civ="roma"] {
+  --m-btn: url(../../../arte-comic/interfaz/roma/boton-normal.webp); --m-btn-p: url(../../../arte-comic/interfaz/roma/boton-pulsado.webp); --m-btn-d: url(../../../arte-comic/interfaz/roma/boton-desactivado.webp); --m-largo: url(../../../arte-comic/interfaz/roma/boton-largo.webp);
+  --m-ajustes: url(../../../arte-comic/interfaz/roma/redondo-ajustes.webp);
+  --m-lbl: #7f1619; --m-lbl-sh: 0 1px 0 rgba(255,250,235,0.9); --m-lbl-d: #8a7c62;
+  --m-marco: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Crect x='2' y='2' width='26' height='26' fill='none' stroke='%23b8893a' stroke-width='2'/%3E%3Crect x='5' y='5' width='20' height='20' fill='none' stroke='%23d9a94e' stroke-width='1'/%3E%3Cg fill='%23b8893a' stroke='%236b4a18' stroke-width='.6'%3E%3Ccircle cx='5' cy='5' r='4.5'/%3E%3Ccircle cx='25' cy='5' r='4.5'/%3E%3Ccircle cx='5' cy='25' r='4.5'/%3E%3Ccircle cx='25' cy='25' r='4.5'/%3E%3C/g%3E%3Cg fill='%237f1619'%3E%3Ccircle cx='5' cy='5' r='2'/%3E%3Ccircle cx='25' cy='5' r='2'/%3E%3Ccircle cx='5' cy='25' r='2'/%3E%3Ccircle cx='25' cy='25' r='2'/%3E%3C/g%3E%3C/svg%3E");
+  --m-hoja: linear-gradient(#f8f2df, #e9dcb9); --m-cuerpo: none;
+  --m-card: linear-gradient(#fffaf0, #efe4c6); --m-card-b: #c7a05a; --m-card-t: #3a2412; --m-card-s: #6a4a2c; --m-name: #3a2412; --m-cs: #3a2412;
+  --m-cab: linear-gradient(#b82c2f, #7f1619); --m-cab-t: #fff6e2; --m-cab-s: #f3d9a8; --m-cab-b: #d9a94e; --m-dib: #fbf5e3;
+  --m-radio: 7px; --m-fuente: 'Palatino Linotype', 'Book Antiqua', Georgia, serif; --m-mayus: uppercase;
+}
+
+/* ============================== Tarjeta (hoja) y cuadros: marco con remaches/adornos ============================== */
+.ci[data-civ] .ci-hoja, .ci[data-civ] .ci-modal__caja {
+  background: var(--m-hoja); border: 10px solid transparent; border-image: var(--m-marco) 10 stretch; outline: 0; border-radius: 0; color: var(--m-card-t);
+  box-shadow: 0 8px 22px rgba(0,0,0,0.5); background-clip: padding-box;
+}
+.ci[data-civ] .ci-hoja { padding: 4px 4px 4px; }
+.ci[data-civ] .ci-modal__caja { padding: 10px 8px 10px; box-sizing: border-box; }
+.ci[data-civ="japon"] .ci-hoja, .ci[data-civ="japon"] .ci-modal__caja { background: var(--t-flor), var(--m-hoja); background-clip: padding-box; }
+.ci[data-civ="nordicos"] .ci-hoja, .ci[data-civ="nordicos"] .ci-modal__caja { box-shadow: 0 8px 22px rgba(0,0,0,0.55), inset 0 0 18px rgba(143,211,255,0.08); }
+/* Japón y Roma: el cuerpo es un pergamino/mármol claro dentro del marco; Mexica y nórdicos, oscuro */
+.ci[data-civ="japon"] .ci-hoja__cuerpo { background: var(--m-cuerpo); border: 1px solid #8a5a2b; border-radius: 3px; padding: 4px 5px; margin-top: 4px; }
+.ci[data-civ="japon"] .ci-hoja__cuerpo, .ci[data-civ="japon"] .ci-hoja__txt, .ci[data-civ="japon"] .ci-uso { color: #3a2412; }
+.ci[data-civ="japon"] .ci-hoja__cuerpo .ci-nota, .ci[data-civ="japon"] .ci-hoja__cuerpo .ci-det { color: #4a3220; }
+.ci[data-civ] .ci-hoja__cuerpo { padding-top: 2px; }
+
+/* ============================== Cabecera: dibujo del edificio y rótulo ============================== */
+.ci[data-civ] .ci-hoja__cab { gap: 6px; padding: 3px 5px 4px; margin-bottom: 2px; background: var(--m-cab); border: 1.5px solid var(--m-cab-b); border-radius: var(--m-radio); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
+.ci[data-civ] .ci-hoja__cab > b { color: var(--m-cab-t); font-family: var(--m-fuente); font-size: 1.1rem; line-height: 1.1; letter-spacing: 0.02em; text-shadow: 0 1px 0 rgba(0,0,0,0.35); text-transform: var(--m-mayus); }
+.ci[data-civ="roma"] .ci-hoja__cab > b { text-shadow: 0 1px 0 rgba(60,10,10,0.6); }
+.ci[data-civ] .ci-hoja__cab > span:not(.ci-vida) { color: var(--m-cab-s); font-style: italic; }
+.ci[data-civ] .ci-hoja__cab::after { height: 3px; margin-top: 2px; opacity: 0.8; }
+.ci[data-civ] .ci-hoja__cab .ci-i, .ci[data-civ] .ci-hoja__cab .ci-plegar, .ci[data-civ] .ci-hoja__cab .ci-x { color: var(--m-cab-t); border-color: var(--m-cab-b); }
+.ci[data-civ] .ci-hoja__cab .ci-vida { color: var(--m-cab-t); background: rgba(0,0,0,0.28); border-color: var(--m-cab-b); }
+.ci[data-civ="japon"] .ci-hoja__cab .ci-vida { color: #8f1d20; background: rgba(143,29,32,0.08); border-color: #8f1d20; }
+.ci-hoja__dib { flex: 0 0 auto; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--m-radio, 5px); background: var(--m-dib, rgba(0,0,0,0.25)); border: 1.5px solid var(--m-cab-b, #d9b34c); overflow: hidden; box-shadow: inset 0 0 6px rgba(0,0,0,0.35); }
+.ci-hoja__dib img { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+.ci[data-civ] .ci-hoja__cab > .ci-hoja__dib { order: 0; flex: 0 0 40px; min-width: 40px; margin: 0; font-style: normal; }
+.ci[data-civ] .ci-hoja__cab--dib { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto auto; column-gap: 6px; row-gap: 0; align-items: center; }
+.ci[data-civ] .ci-hoja__cab--dib > .ci-hoja__dib { grid-column: 1; grid-row: 1 / span 2; }
+.ci[data-civ] .ci-hoja__cab--dib > b { grid-column: 2; grid-row: 1; }
+.ci[data-civ] .ci-hoja__cab--dib > span:not(.ci-vida):not(.ci-hoja__dib) { grid-column: 2; grid-row: 2; font-size: 0.7rem; }
+.ci[data-civ] .ci-hoja__cab--dib > .ci-vida { grid-column: 3 / span 3; grid-row: 2; justify-self: end; margin: 0; }
+.ci[data-civ] .ci-hoja__cab--dib > .ci-i { grid-column: 3; grid-row: 1; margin: 0; }
+.ci[data-civ] .ci-hoja__cab--dib > .ci-plegar { grid-column: 4; grid-row: 1; margin: 0; }
+.ci[data-civ] .ci-hoja__cab--dib > .ci-x { grid-column: 5; grid-row: 1; margin: 0; }
+.ci[data-civ] .ci-hoja__cab::after { display: none; }
+
+/* ============================== Pestañas (Crear / Mejoras / Defensa) con el botón de arte ============================== */
+.ci[data-civ] .ci-pest { gap: 3px; margin-top: 4px; }
+.ci[data-civ] .ci-pest__b { background: var(--m-btn-p) center / 100% 100% no-repeat; border: 0; border-radius: 0; min-height: 40px; color: var(--m-lbl); opacity: 0.85; font-family: var(--m-fuente); font-weight: 800; text-transform: var(--m-mayus); letter-spacing: 0.04em; font-size: 0.74rem; text-shadow: var(--m-lbl-sh); }
+.ci[data-civ] .ci-pest__b--on { background-image: var(--m-btn); opacity: 1; }
+.ci[data-civ] .ci-pest__b:active { background-image: var(--m-btn-p); }
+.ci[data-civ] .ci-pest__b[data-urgente="1"]::after { top: 3px; right: 6px; }
+
+/* ============================== Tarjetas de unidad: dibujo, nombre, costes con icono y botón «Entrenar» ============================== */
+.ci[data-civ] .ci-hoja__acc:has(> .ci-btn[data-acc="crear"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] {
+  grid-column: 1 / -1; display: grid; grid-template-columns: 46px minmax(0, 1fr) 92px; grid-template-rows: auto auto 1fr; grid-template-areas: "ico nom bot" "ico cos bot" "ico mot bot";
+  column-gap: 7px; row-gap: 1px; align-items: center; justify-items: start; text-align: left; min-height: 58px; padding: 5px 5px 5px 5px; overflow: hidden; position: relative;
+  background: var(--m-card); border: 1.5px solid var(--m-card-b); border-radius: var(--m-radio); color: var(--m-card-t); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.3); text-shadow: none;
+}
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] .ci-b-ico { grid-area: ico; width: 44px; height: 44px; padding: 1px; border-radius: var(--m-radio); background: var(--m-dib); border: 1.5px solid var(--m-card-b); box-sizing: border-box; image-rendering: pixelated; justify-self: center; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] .ci-b-glifo { grid-area: ico; justify-self: center; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] .ci-b-t { grid-area: nom; font-family: var(--m-fuente); color: var(--m-name); text-transform: var(--m-mayus); font-size: 0.82rem; letter-spacing: 0.02em; line-height: 1.1; text-align: left; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] small { grid-area: cos; color: var(--m-card-s); font-size: 0.68rem; text-align: left; line-height: 1.25; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] small.ci-b-mot { grid-area: mot; }
+.ci[data-civ="roma"] .ci-hoja__acc > .ci-btn[data-acc="crear"] small.ci-b-mot, .ci[data-civ="japon"] .ci-hoja__acc > .ci-btn[data-acc="crear"] small.ci-b-mot { color: #8f1d20; }
+.ci[data-civ="mexica"] .ci-hoja__acc > .ci-btn[data-acc="crear"] small.ci-b-mot, .ci[data-civ="nordicos"] .ci-hoja__acc > .ci-btn[data-acc="crear"] small.ci-b-mot { color: #ffb9a3; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"]::after {
+  content: "Entrenar"; grid-area: bot; justify-self: end; align-self: center; box-sizing: border-box; width: 92px; height: 42px; display: grid; place-items: center; pointer-events: none;
+  background: var(--m-btn) center / 100% 100% no-repeat; color: var(--m-lbl); text-shadow: var(--m-lbl-sh); font-family: var(--m-fuente); font-weight: 800; font-size: 0.62rem; letter-spacing: 0.03em; text-transform: uppercase; padding-bottom: 3px;
+}
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"]:active::after { background-image: var(--m-btn-p); }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"].ci-btn--no { opacity: 1; border-style: solid; background: var(--m-card); }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"].ci-btn--no .ci-b-ico, .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"].ci-btn--no .ci-b-t, .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"].ci-btn--no small:not(.ci-b-mot) { opacity: 0.55; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"].ci-btn--no::after { background-image: var(--m-btn-d); color: var(--m-lbl-d); opacity: 0.9; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"]:not(.ci-btn--no):active { transform: translateY(1px); }
+/* El resto de botones de la tarjeta de un cuartel (punto de reunión, desmantelar…): fichas del mismo estilo, de dos en dos */
+.ci[data-civ] .ci-hoja__acc:has(> .ci-btn[data-acc="crear"]) > .ci-btn:not([data-acc="crear"]) { grid-column: auto; min-height: 44px; background: var(--m-card); border: 1.5px solid var(--m-card-b); border-radius: var(--m-radio); color: var(--m-card-t); text-shadow: none; }
+.ci[data-civ] .ci-hoja__acc:has(> .ci-btn[data-acc="crear"]) > .ci-btn:not([data-acc="crear"]) .ci-b-t { color: var(--m-name); font-family: var(--m-fuente); }
+.ci[data-civ] .ci-hoja__acc:has(> .ci-btn[data-acc="crear"]) > .ci-btn:not([data-acc="crear"]) small { color: var(--m-card-s); }
+.ci[data-civ] .ci-hoja__acc:has(> .ci-btn[data-acc="crear"]) > .ci-btn--no:not([data-acc="crear"]) { opacity: 0.6; }
+
+/* Costes con icono (menus-civ-puro.js): «75 [icono] 10 [icono] · 27 s»; el nombre del recurso sigue en el texto pero fuera de la vista */
+.ci-cs { display: inline-flex; align-items: center; gap: 1px; margin-right: 4px; white-space: nowrap; font-weight: 700; }
+.ci-cs__i { width: 14px; height: 14px; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
+.ci-cs__n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ci[data-civ] .ci-btn small .ci-cs { color: var(--m-cs); }
+.ci[data-civ] .ci-hoja__acc .ci-btn .ci-b-ico.ci-cs__i { width: 14px; height: 14px; }
+
+/* ============================== Construir: fichas del mismo estilo, 3 por fila (sin tapar más mapa que hoy) ============================== */
+.ci[data-civ] .ci-hoja__acc > .ci-btn--gran:not([data-acc="crear"]), .ci[data-civ] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]) {
+  background: var(--m-card); border: 1.5px solid var(--m-card-b); border-radius: var(--m-radio); color: var(--m-card-t); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 2px 3px rgba(0,0,0,0.3); text-shadow: none;
+}
+.ci[data-civ] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]) .ci-b-t { color: var(--m-name); font-family: var(--m-fuente); text-transform: var(--m-mayus); letter-spacing: 0.01em; font-size: 0.7rem; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]) small { color: var(--m-card-s); }
+.ci[data-civ] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]).ci-btn--no { opacity: 0.78; border-style: solid; }
+.ci[data-civ] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]) .ci-b-ico { background: var(--m-dib); border-radius: var(--m-radio); image-rendering: pixelated; }
+.ci[data-civ="roma"] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]).ci-btn--no .ci-b-mot, .ci[data-civ="japon"] .ci-hoja__acc > .ci-btn:not([data-acc="crear"]).ci-btn--no .ci-b-mot { color: #8f1d20; }
+.ci[data-civ] .ci-grupo { font-family: var(--m-fuente); text-transform: var(--m-mayus); letter-spacing: 0.06em; font-size: 0.7rem; text-align: center; color: var(--m-cab-t); background: var(--m-cab); border: 1px solid var(--m-cab-b); border-radius: var(--m-radio); padding: 1px 6px; }
+.ci[data-civ="japon"] .ci-grupo { color: #5a1a12; }
+
+/* ============================== Mejoras (investigar) en tarjetas, con su rótulo ============================== */
+.ci[data-civ] .ci-hoja__mas { position: relative; margin-top: 12px; padding-top: 12px; gap: 5px; border-top: 2px solid var(--m-cab-b); }
+.ci[data-civ] .ci-hoja__mas:not(:has(> [data-acc="investigar"])) { margin-top: 6px; padding-top: 4px; border-top: 0; }
+.ci[data-civ] .ci-hoja__mas:not(:has(> [data-acc="investigar"]))::before { display: none; }
+.ci[data-civ] .ci-hoja__mas::before { content: "Mejoras"; position: absolute; top: -9px; left: 50%; transform: translateX(-50%); padding: 0 12px; font-family: var(--m-fuente); font-weight: 800; font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-cab-t); background: var(--m-cab); border: 1.5px solid var(--m-cab-b); border-radius: 99px; line-height: 16px; }
+.ci[data-civ] .ci-hoja__mas > .ci-btn { background: var(--m-card); border: 1.5px solid var(--m-card-b); border-radius: var(--m-radio); color: var(--m-card-t); text-shadow: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 2px 3px rgba(0,0,0,0.3); }
+.ci[data-civ] .ci-hoja__mas > .ci-btn .ci-b-t { color: var(--m-name); font-family: var(--m-fuente); }
+.ci[data-civ] .ci-hoja__mas > .ci-btn small, .ci[data-civ] .ci-hoja__mas > .ci-btn .ci-mtxt { color: var(--m-card-s); }
+.ci[data-civ] .ci-hoja__mas > .ci-btn .ci-b-ico { background: var(--m-dib); border: 1px solid var(--m-card-b); border-radius: var(--m-radio); padding: 1px; image-rendering: pixelated; }
+.ci[data-civ] .ci-hoja__mas > .ci-btn.ci-btn--no { opacity: 0.72; border-style: solid; }
+.ci[data-civ="roma"] .ci-hoja__mas .ci-b-mot, .ci[data-civ="japon"] .ci-hoja__mas .ci-b-mot { color: #8f1d20; }
+.ci[data-civ="japon"] .ci-hoja__mas { border-top-color: #8a5a2b; }
+
+
+/* ============================== Ritual del culto (guía «La Compuerta Mayor»…): panel con marco, pasos, barra y «Iniciar ritual» de arte ============================== */
+.ci[data-civ] .ci-guia { background: var(--m-card); border: 8px solid transparent; border-image: var(--m-marco) 10 stretch; border-radius: 0; background-clip: padding-box; color: var(--m-card-t); box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+.ci[data-civ] .ci-guia__cab { background: var(--m-cab); border-radius: var(--m-radio); border: 1px solid var(--m-cab-b); margin: 0 0 4px; }
+.ci[data-civ] .ci-guia__cab b { color: var(--m-cab-t); font-family: var(--m-fuente); font-size: 0.86rem; text-transform: var(--m-mayus); letter-spacing: 0.03em; }
+.ci[data-civ] .ci-guia__cab > span, .ci[data-civ] .ci-guia__x { color: var(--m-cab-s); }
+.ci[data-civ] .ci-guia__como, .ci[data-civ] .ci-guia__t, .ci[data-civ] .ci-guia__ofi { color: var(--m-card-t); }
+.ci[data-civ] .ci-guia__t small, .ci[data-civ] .ci-guia__corte { color: var(--m-card-s); }
+.ci[data-civ] .ci-guia__n, .ci[data-civ] .ci-guia__prog b { color: var(--m-name); }
+.ci[data-civ] .ci-guia__m { border-color: var(--m-card-s); color: var(--m-card-s); }
+.ci[data-civ] .ci-guia__f--ok .ci-guia__m { background: var(--t-ok); border-color: var(--t-ok); color: #fff; }
+.ci[data-civ] .ci-guia__btn { background: var(--m-cab); border: 1.5px solid var(--m-cab-b); border-radius: var(--m-radio); color: var(--m-cab-t); font-family: var(--m-fuente); }
+.ci[data-civ] .ci-guia__btn--suave { background: transparent; border-color: var(--m-card-b); color: var(--m-card-t); }
+.ci[data-civ] .ci-guia__btn--cancelar { background: transparent; border-color: #b5503c; color: #b5503c; }
+.ci[data-civ="mexica"] .ci-guia__btn--cancelar, .ci[data-civ="nordicos"] .ci-guia__btn--cancelar { color: #ffb9a3; border-color: #ffb9a3; }
+.ci[data-civ] .ci-guia__barra { border: 1px solid var(--m-card-b); background: var(--t-pista); border-radius: 99px; }
+.ci[data-civ] .ci-guia__barra i { background: var(--t-relleno); }
+.ci[data-civ] .ci-guia__ini { background: var(--m-largo) center / 100% 100% no-repeat; border: 0; border-radius: 0; min-height: 42px; color: var(--m-lbl); text-shadow: var(--m-lbl-sh); font-family: var(--m-fuente); text-transform: var(--m-mayus); letter-spacing: 0.05em; padding-bottom: 3px; }
+.ci[data-civ] .ci-guia__ini:active:not(:disabled) { background-image: var(--m-btn-p); }
+.ci[data-civ] .ci-guia__ini:disabled { background-image: var(--m-btn-d); color: var(--m-lbl-d); opacity: 0.9; }
+.ci[data-civ] .ci-guia__conf { background: rgba(120,40,20,0.12); border-color: #b5503c; }
+.ci[data-civ] .ci-guia__conf p { color: var(--m-card-t); }
+
+/* ============================== Cuadros (☰, árbol, avisos…): botones de arte largos ============================== */
+.ci[data-civ] .ci-modal__caja h2 { font-family: var(--m-fuente); color: var(--t-tit); }
+.ci[data-civ] .ci-modal__caja .ci-btn { background: var(--m-largo) center / 100% 100% no-repeat; border: 0; border-radius: 0; min-height: 46px; color: var(--m-lbl); text-shadow: var(--m-lbl-sh); font-family: var(--m-fuente); font-weight: 800; letter-spacing: 0.03em; padding: 6px 18px; box-shadow: none; box-sizing: border-box; max-width: 100%; min-width: 0; text-wrap: balance; }
+.ci[data-civ] .ci-modal__caja { overflow-x: hidden; }
+.ci[data-civ] .ci-modal__caja .ci-btn small, .ci[data-civ] .ci-modal__caja .ci-btn b { color: inherit; }
+.ci[data-civ] .ci-modal__caja .ci-btn:active { background-image: var(--m-btn-p); background-size: 100% 100%; }
+.ci[data-civ] .ci-modal__caja .ci-btn--sec { opacity: 0.95; }
+.ci[data-civ] .ci-modal__caja .ci-btn--no, .ci[data-civ] .ci-modal__caja .ci-btn:disabled { background-image: var(--m-btn-d); color: var(--m-lbl-d); opacity: 0.8; }
+.ci[data-civ] .ci-modal__caja .ci-btn--on { outline: 0; box-shadow: 0 0 0 2px #ffe27a; border-radius: 6px; }
+.ci[data-civ] .ci-modal__caja > .ci-x { background: var(--m-ajustes) center / 100% 100% no-repeat; border: 0; border-radius: 50%; color: transparent; width: 36px; height: 36px; font-size: 0; right: -4px; top: -4px; }
+.ci[data-civ] .ci-modal__caja > .ci-x::before { content: "\00d7"; color: var(--m-lbl); font-size: 1.5rem; line-height: 36px; text-shadow: var(--m-lbl-sh); }
+.ci[data-civ] .ci-modal__bot { gap: 5px; }
+.ci[data-civ] .ci-modal__caja .ci-btn { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; }
+.ci[data-civ="nordicos"] .ci-modal__caja .ci-btn { justify-content: flex-start; padding-left: 40px; padding-right: 30px; text-align: left; }
+/* Japón: el cuadro es un pergamino dentro del marco lacado (botones rojos sobre pergamino, como en el diseño) */
+.ci[data-civ="japon"] .ci-modal__caja { --t-panel-s: #4a3220; --t-panel-t: #3a2412; --t-tit: #8f1d20; background: var(--t-flor), var(--m-cuerpo); background-clip: padding-box; color: #3a2412; }
+.ci[data-civ="japon"] .ci-modal__caja .ci-vol, .ci[data-civ="japon"] .ci-modal__caja label, .ci[data-civ="japon"] .ci-modal__caja p { color: #3a2412; }
+
+/* ============================== Barra de arriba y de abajo ============================== */
+.ci[data-civ] .ci-redondo[data-acc="menu"] { background: var(--m-ajustes) center / 100% 100% no-repeat; border: 0; border-radius: 50%; color: transparent; font-size: 0; }
+.ci[data-civ] .ci-redondo[data-acc="menu"]::before { content: "\2630"; color: var(--m-lbl); font-size: 1.15rem; text-shadow: var(--m-lbl-sh); line-height: 1; }
+/* Emblema del culto elegido tras convertir: se pinta en el chip de favor (data-culto = saber | misterio | pacto, lo pone interfaz.js). La barra de abajo no se toca: no caben cuatro redondos sin quitar sitio al mapa. */
+.ci[data-civ="mexica"][data-culto="saber"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/mexica/emblema-saber.webp) center / contain no-repeat; }
+.ci[data-civ="mexica"][data-culto="misterio"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/mexica/emblema-misterio.webp) center / contain no-repeat; }
+.ci[data-civ="mexica"][data-culto="pacto"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/mexica/emblema-pacto.webp) center / contain no-repeat; }
+.ci[data-civ="japon"][data-culto="saber"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/japon/emblema-saber.webp) center / contain no-repeat; }
+.ci[data-civ="japon"][data-culto="misterio"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/japon/emblema-misterio.webp) center / contain no-repeat; }
+.ci[data-civ="japon"][data-culto="pacto"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/japon/emblema-pacto.webp) center / contain no-repeat; }
+.ci[data-civ="nordicos"][data-culto="saber"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/nordicos/emblema-saber.webp) center / contain no-repeat; }
+.ci[data-civ="nordicos"][data-culto="misterio"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/nordicos/emblema-misterio.webp) center / contain no-repeat; }
+.ci[data-civ="nordicos"][data-culto="pacto"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/nordicos/emblema-pacto.webp) center / contain no-repeat; }
+.ci[data-civ="roma"][data-culto="saber"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/roma/emblema-saber.webp) center / contain no-repeat; }
+.ci[data-civ="roma"][data-culto="misterio"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/roma/emblema-misterio.webp) center / contain no-repeat; }
+.ci[data-civ="roma"][data-culto="pacto"] .ci-chip--favor .ci-ico { background: url(../../../arte-comic/interfaz/roma/emblema-pacto.webp) center / contain no-repeat; }
+.ci[data-civ][data-culto] .ci-chip--favor .ci-ico img { opacity: 0; }
+.ci[data-civ][data-culto] .ci-chip--favor .ci-ico { width: 30px; height: 30px; }
+
+@media (max-width: 340px) {
+  .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] { grid-template-columns: 40px minmax(0, 1fr) 74px; column-gap: 5px; }
+  .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"]::after { width: 74px; height: 34px; font-size: 0.62rem; }
+  .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"] .ci-b-ico { width: 38px; height: 38px; }
+  .ci[data-civ] .ci-hoja__cab > b { font-size: 0.86rem; overflow-wrap: break-word; }
+  .ci[data-civ] .ci-hoja__cab--dib { grid-template-columns: 32px minmax(0, 1fr) auto auto auto; column-gap: 4px; }
+  .ci[data-civ] .ci-hoja__cab > .ci-hoja__dib { flex-basis: 32px; min-width: 32px; width: 32px; height: 32px; }
+  .ci-hoja__dib img { width: 28px; height: 28px; }
+  .ci[data-civ] .ci-pest__b { min-height: 34px; }
+  .ci[data-civ] .ci-hoja__cab { padding: 2px 4px 3px; }
+  .ci[data-civ] .ci-modal__caja .ci-btn { padding: 5px 14px; font-size: 0.8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ci[data-civ] .ci-hoja__acc > .ci-btn:active, .ci[data-civ] .ci-hoja__acc > .ci-btn[data-acc="crear"]:not(.ci-btn--no):active { transform: none; }
+}
+
+/* Los deslizadores de sonido (☰) no deben ensanchar el cuadro en pantallas estrechas (320 px) */
+.ci[data-civ] .ci-sonido input[type="range"] { min-width: 0; width: 40px; }
+.ci[data-civ] .ci-sonido { min-width: 0; max-width: 100%; }

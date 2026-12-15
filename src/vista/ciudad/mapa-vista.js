@@ -17,7 +17,7 @@
 import { crearGestos, factorDeRueda } from '../camara.js';
 import { cargarImagen, urlFigura, medirFigura, CAJA_FIGURA } from '../arte.js';
 import {
-  FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio, formaDe, edificioTransformado
+  FILAS, COLUMNAS, EDIFICIOS, CIUDADES, UNIDADES, SITIOS, MEJORAS, AVANCES_EDAD, turnosDeEntrenar, edadDe, esChinampa, esVisiblePara, estaEscondida, casillaVista, casillaExplorada, edificiosRivalesConocidos, civDe, figuraDe, esAldeano, edificioEn, principal, trabajoDeEdificio, formaDe, edificioTransformado, CULTOS, idCulto
 } from '../../conquista/ciudad/index.js';
 import { clavesConRespaldo, DIBUJOS, ALIAS_RECURSOS, urlFiguraCiudad } from './catalogo-dibujos.js';
 import { posturaDeManada } from './fauna-puro.js';
@@ -25,8 +25,12 @@ import { figuraDeObreroTransformado } from './guia-ritual-puro.js';
 import { rellenosDeMuro, formaDeMuro, esTramoDeMuro } from './muro-vista-puro.js';
 import { pintarEscenario, tirasDeAgua, arbolesSueltos, listaDeDecorado, MARGEN, TROZO } from './escenario.js';
 import { fotogramaDeUnidad, anchoDeFotograma, figuraAnimada, urlTiraAldeano, miradaDe, decidirPuntero, elegirToque, encadenarDeslize, posicionDeslize, limitesVerticales, centroParaVer, pedirCuadro, rectsDeSuelo, trozosQueToca } from './pantalla-puro.js';
+import { FUENTES_CULTO } from '../../conquista/ciudad/yacimientos-culto.js';
 import { cargarArte, textura, dibujoDe, spriteAldeano, imagenObrero, ICONOS, pedirTransformado, dibujoCargado } from './arte-ciudad.js';
 import { claveTransformado } from './catalogo-dibujos.js';
+import { formaVisible, claveDeTerritorio, duracionDe } from './transformacion-visual-puro.js';
+import { crearSueloTransformado, lienzoDeDecoracion, RES as RES_SUELO_T } from './suelo-transformado.js';
+import { nuevaOnda, progresoDe, radioActual, cambioEn, pasoEn, temblorDe, dibujarOnda } from './onda-transformacion.js';
 
 const TS = 112;              // tamaño de una casilla en la capa del suelo (píxeles)
 const ZOOM_MAX = 120;
@@ -50,6 +54,9 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   const trozos = new Map(); // 'f,c' del trozo → { lienzo, clave, uso }
   let generacion = 0, copiaSuelo = null, claveMapa = '', usoTrozos = 0, pintadosAhora = 0, trozosFaltan = false;
   let arteListo = false;
+  // La transformación: suelo nuevo de tu culto (siempre que `formaDe` lo diga) y, durante 4-6 s al acabar el ritual, la onda que lo va revelando (onda-transformacion.js).
+  const sueloT = crearSueloTransformado();
+  let onda = null, tOnda = 1;           // animación en curso (o null) y su avance 0..1 en este cuadro
   const transformados = new Set();       // edificios que en la celebración ya han pasado a su dibujo nuevo
   const saltos = new Map();              // id de edificio → { t0 } mientras da su saltito de cambio de edad
   const edadVista = {};                  // bando → edad que se dibuja (para cambiar el aspecto justo en la celebración)
@@ -232,6 +239,21 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   }
   let tiempoCapa = 0;
   // Agua con movimiento suave: dos capas de la textura que se deslizan despacio en sentidos distintos, recortadas a las casillas de agua.
+  // El suelo de tu culto sobre la hierba: un solo dibujo recortado a lo que se ve. Con la onda en marcha solo se enseña dentro del círculo que ya ha cruzado.
+  function dibujarSueloTransformado() {
+    const J = estado.bandoJugador, forma = formaVisible(estado, J);
+    if (!forma) return;
+    const lienzo = sueloT.obtener(estado, J, forma, claveDeTerritorio(estado, J), tirasAgua);
+    if (!lienzo) return;
+    const s = cam.zoom, k = RES_SUELO_T;
+    const c0 = Math.max(0, cam.x - W / 2 / s), c1 = Math.min(COLUMNAS, cam.x + W / 2 / s + 0.05), f0 = Math.max(0, cam.y - H / 2 / s), f1 = Math.min(FILAS, cam.y + H / 2 / s + 0.05);
+    if (c1 <= c0 || f1 <= f0) return;
+    ctx.save();
+    if (onda) { const R = radioActual(onda, tOnda); if (R !== Infinity) { ctx.beginPath(); ctx.arc(px(onda.centro.columna), py(onda.centro.fila), Math.max(0, R) * s, 0, 6.2832); ctx.clip(); } }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+    ctx.drawImage(lienzo, c0 * k, f0 * k, (c1 - c0) * k, (f1 - f0) * k, px(c0), py(f0), (c1 - c0) * s, (f1 - f0) * s);
+    ctx.restore();
+  }
   function dibujarAgua(ahora) {
     const ag = img('agua'); if (!ag || !tirasAgua.length) return;
     const s = cam.zoom, lado = s * 3.4, t = reducirMovimiento ? 0 : ahora / 1000;
@@ -347,13 +369,14 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
   // Objetos de la escena (se ordenan de arriba abajo para que se tapen bien)
   // ---------------------------------------------------------------
   const transfPedidos = new Set(); // cultos cuyos dibujos de ciudad transformada ya se han pedido
-  function dibujoEdificio(e) {
+  function dibujoEdificio(e, antiguo = false) { // antiguo = true: el dibujo de antes de transformarse (para fundirlo con el nuevo mientras pasa la onda)
     // Civilización transformada (docs/TRANSFORMACION.md): si ese tipo de edificio tiene versión del culto y su imagen ya cargó, se dibuja esa; si no, el de siempre.
-    const forma = !e.recuerdo && e.terminado ? formaDe(estado, e.bando) : null;
+    const forma = !antiguo && !e.recuerdo && e.terminado ? formaDe(estado, e.bando) : null;
+    if (forma === 'mexica-pacto' && e.tipo === 'mina' && estado.nodos.some((n) => n.fuente === 'cenote' && n.fila === e.fila && n.columna === e.columna)) { const alt = dibujoDe('yacimiento-culto/altar-cenote'); if (alt && dibujoCargado('yacimiento-culto/altar-cenote')) return alt; } // la mina sobre un cenote es el altar
     if (forma) {
       if (!transfPedidos.has(forma)) { transfPedidos.add(forma); pedirTransformado(forma).then(() => pedir()); }
       const k = claveTransformado(forma, e.tipo);
-      if (edificioTransformado(estado, e.bando, e.tipo)?.arte && dibujoCargado(k)) return dibujoDe(k);
+      if (edificioTransformado(estado, e.bando, e.tipo, e)?.arte && dibujoCargado(k)) return dibujoDe(k); // en un Pacto, solo los edificios del pacto (`e.pacto`) se ven transformados
     }
     const edad = (e.tipo === 'empalizada' || e.tipo === 'puerta') && e.nivel ? e.nivel : e.recuerdo ? (e.edad ?? 1) : transformados.has(e.id) ? edadDe(estado, e.bando) : edadDeDibujo(e.bando); // un recuerdo se dibuja como se vio
     const civ = civDe(estado, e.bando);
@@ -449,17 +472,20 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     for (const c of civ === 'mexica' ? ['mexica'] : [civ, 'mexica']) for (let ed = edad; ed >= 1; ed -= 1) { const d = dibujoDe(`muro-${c}-${pieza}-${ed}`); if (d) return d; }
     return null;
   }
+  // La rodaja del tramo en vertical se dibuja algo más grande que su recorte: así caben 2 por casilla en vez de 3 y el muro no parece una cadena apretada de cuentas.
+  const ESCALA_LADO_MURO = 1.4, ESTRECHO_LADO_MURO = 0.8; // y se estrecha al 80 % para que la pared no engorde
   function dibujarMuro(e, d, cx, base, s, grande) {
     const civ = civDe(estado, e.bando), edad = edadDeTramo(e);
     const lado = dibujoMuro('lado', civ, edad), pilar = dibujoMuro('pilar', civ, edad);
     if (!d || !lado || !pilar) { for (const dy of rellenosDeMuro(estado.edificios, e)) pieza(d, cx, base + dy * s, grande); pieza(d, cx, base, grande); return; }
-    const f = formaDeMuro(estado.edificios, e, lado.alto);
+    const f = formaDeMuro(estado.edificios, e, lado.alto * ESCALA_LADO_MURO);
+    const cuerpoLado = (dy) => { ctx.save(); ctx.translate(cx, 0); ctx.scale(ESTRECHO_LADO_MURO, 1); ctx.translate(-cx, 0); pieza(lado, cx, base + dy * s, ESCALA_LADO_MURO); ctx.restore(); };
     if (f.frente) {
       if (f.recorte) { ctx.save(); ctx.beginPath(); if (f.recorte === 'derecha') ctx.rect(cx - s * 0.03, base - s * 4, s * 2, s * 5); else ctx.rect(cx - s * 2 + s * 0.03, base - s * 4, s * 2, s * 5); ctx.clip(); }
       pieza(d, cx, base, grande);
       if (f.recorte) ctx.restore();
-    } else pieza(lado, cx, base, 1);
-    for (const dy of f.ladoAbajo) pieza(lado, cx, base + dy * s, 1); // la rodaja se repite hacia abajo hasta tocar el tramo de abajo
+    } else cuerpoLado(0);
+    for (const dy of f.ladoAbajo) cuerpoLado(dy); // la rodaja se repite hacia abajo hasta tocar el tramo de abajo
     if (f.pilar) pieza(pilar, cx, base, 1);
   }
   function dibujarEdificio(e) {
@@ -492,7 +518,12 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const campo = e.tipo === 'milpa';
       if (d && e.tipo !== 'empalizada' && e.tipo !== 'puerta') sombra(cx, base - s * 0.02, d.ancho * s * grande * (campo ? 0.95 : 0.85), 0.55); // sombra de contacto bajo el edificio
       if (esTramoDeMuro(e)) dibujarMuro(e, d, cx, base, s, grande);
-      else pieza(d, cx, base, grande, 1, false, campo ? { balanceo: 0.6, fase: fase(e.fila, e.columna) } : null); // los campos se mecen un poco
+      else {
+        const ch = onda && e.bando === estado.bandoJugador ? cambioEn(onda, tOnda, e.fila, e.columna) : 1; // mientras pasa la onda, el dibujo de antes se funde con el nuevo
+        const antes = ch < 1 ? dibujoEdificio(e, true) : null;
+        if (antes && antes !== d) { pieza(antes, cx, base, grande, 1); if (ch > 0.01) pieza(d, cx, base, grande, ch); }
+        else pieza(d, cx, base, grande, 1, false, campo ? { balanceo: 0.6, fase: fase(e.fila, e.columna) } : null); // los campos se mecen un poco
+      }
       if (e.tipo === 'corral') guajolotesDeCorral(e, cx, base, d);
       if (marcas.sinTrabajo?.has(e.id) && s >= 28) etiqueta('sin trabajar', cx, base - s * 0.42, '#f2c98a'); // fase 16: el campo sin obrero no da nada
       const guardado = e.tipo === 'corral' ? marcas.corrales?.get(e.id) : null;
@@ -514,7 +545,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     if (d) rectEdificios.push({ x0: cx - d.ancho * s * grande / 2, x1: cx + d.ancho * s * grande / 2, y0: base - d.alto * s * grande, y1: base, o: e.fila + 0.9, f: e.fila, c: e.columna }); // para ver quién queda tapado y para acertar el toque
   }
 
-  const defDe = (u) => (esAldeano(u) && figuraDeObreroTransformado(estado, u.bando)) || figuraDe(civDe(estado, u.bando), u.tipo, u.id); // el obrero de una civilización transformada tiene su propio dibujo
+  const defDe = (u) => (esAldeano(u) && figuraDeObreroTransformado(estado, u.bando, u)) || figuraDe(civDe(estado, u.bando), u.tipo, u.id); // el obrero de una civilización transformada tiene su propio dibujo
   function figura(u) {
     const def = defDe(u);
     if (!def) return null;
@@ -585,7 +616,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     };
     const dxu = sacudidaEn(u.fila, u.columna, tiempo);
     if (dxu) { ctx.save(); ctx.translate(dxu, 0); }
-    if (esAldeano(u) && !figuraDeObreroTransformado(estado, u.bando) && !figuraDe(civDe(estado, u.bando), 'aldeano', u.id)) {
+    if (esAldeano(u) && !figuraDeObreroTransformado(estado, u.bando, u) && !figuraDe(civDe(estado, u.bando), 'aldeano', u.id)) {
       const im = imagenObrero(u.id);
       if (im) { // obrero u obrera de perfil: su cuerpo mide lo mismo que el de los guerreros (0,79 casillas de pies a coronilla)
         const k = (s * 0.79) / im.height;
@@ -751,11 +782,14 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1a120d'; ctx.fillRect(0, 0, W, H);
     if (!estado) return;
+    if (onda) { tOnda = onda.fijo ?? progresoDe(onda, ahora); if (tOnda >= 1) { onda = null; tOnda = 1; } else {
+        if (onda.encuadrar && tOnda >= 0.05) { onda.encuadrar = false; if (cam.zoom > 32) cam.zoom = 32; cam.x = onda.centro.columna; cam.y = onda.centro.fila - ((insetArriba + H - insetAbajo) / 2 - H / 2) / cam.zoom; tween = null; inercia = null; acotar(); } // bajo el destello: la cámara se aleja un poco y se centra en el edificio principal para que se vea salir la onda
+        const sh = temblorDe(onda, tOnda, cam.zoom); ctx.translate(sh.x, sh.y); } } // temblor suave de cámara mientras sale la onda
     if (arteListo && !copiaSuelo) pintarSuelo();
     if (trozosFaltan) pedir();
     const s = cam.zoom;
     dibujarAgua(ahora);
-    if (arteListo) dibujarCapa();
+    if (arteListo) { dibujarCapa(); dibujarSueloTransformado(); }
     // Casillas marcadas
     const marco = (lista, relleno, borde, trazo = 2) => {
       for (const [f, c] of lista) {
@@ -788,6 +822,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       if (n.fuente === 'silvestre' || n.fuente === 'venado' || n.fuente === 'guajolote') cosas.push({ o: n.fila + 0.45, nodo: n });
       if (n.fuente === 'pesca') cosas.push({ o: n.fila + 0.05, nodo: n });
       if (['yacimiento', 'cobre', 'oro'].includes(n.fuente) && !estado.edificios.some((e) => e.fila === n.fila && e.columna === n.columna)) cosas.push({ o: n.fila + 0.5, nodo: n });
+      if (n.tipo === 'favor' && FUENTES_CULTO.includes(n.fuente) && !estado.edificios.some((e) => e.fila === n.fila && e.columna === n.columna)) cosas.push({ o: n.fila + 0.5, nodo: n }); // yacimientos de culto: con una mina o un altar encima se ve el edificio
     }
     for (const a of sueltos) if (aLaVista(a.f, a.c) && casillaExplorada(estado, J, a.f, a.c)) cosas.push({ o: a.f + 0.97, suelto: a }); // árboles de adorno, pocos y lejos de la ciudad
     for (const x of estado.sitios ?? []) if (aLaVista(x.fila, x.columna) && casillaExplorada(estado, J, x.fila, x.columna)) cosas.push({ o: x.fila + 0.45, sitio: x }); // los sitios aparecen al explorarlos
@@ -815,6 +850,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
         const fs = fase(n.fila, n.columna);
         if (n.fuente === 'pesca') { pieza(dibujoDe('pesca'), cx, py(n.fila + 0.6), 1); remolino(cx, py(n.fila + 0.62), fs); }
         else if (['yacimiento', 'cobre', 'oro'].includes(n.fuente)) pieza(dibujoCiv(n.fuente === 'yacimiento' ? 'yacimiento' : `yacimiento-${n.fuente}`), cx, py(n.fila + 0.92), 1);
+        else if (FUENTES_CULTO.includes(n.fuente)) pieza(dibujoDe(`yacimiento-culto/${n.fuente}`), cx, py(n.fila + 0.92), 1);
         else if (n.fuente === 'silvestre') pieza(dibujoCiv('maiz-silvestre'), cx, py(n.fila + 0.92), 1, 1, false, { balanceo: 1.2, fase: fs });
         else {
           const cuantos = Math.max(1, Math.ceil(3 * n.cantidad / n.max));
@@ -823,7 +859,14 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       } else if (it.e) dibujarEdificio(it.e);
       else {
         const esMia = it.u.bando === J && estado.bandoActivo === J;
+        const paso = onda && it.u.bando === J ? pasoEn(onda, tOnda, visual.get(it.u.id)?.f ?? it.u.fila, visual.get(it.u.id)?.c ?? it.u.columna) : 0; // la onda los cruza: destello y saltito al cambiar de forma
+        if (paso > 0.01) {
+          const ux = px((visual.get(it.u.id)?.c ?? it.u.columna) + 0.5), uy = py((visual.get(it.u.id)?.f ?? it.u.fila) + 0.9), gr = ctx.createRadialGradient(ux, uy - s * 0.3, 0, ux, uy - s * 0.3, s * 0.8);
+          gr.addColorStop(0, `rgba(255,255,255,${(0.7 * paso).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = gr; ctx.fillRect(ux - s, uy - s * 1.2, s * 2, s * 1.6);
+          ctx.save(); ctx.translate(ux, uy); ctx.scale(1 + 0.14 * paso, 1 + 0.14 * paso); ctx.translate(-ux, -uy);
+        }
         const p = dibujarUnidad(it.u, esMia);
+        if (paso > 0.01) ctx.restore();
         if (it.u.pv < it.u.pvMax) barra(p.cx, p.base - s * 0.95, s * 0.6, it.u.pv / it.u.pvMax);
         posiciones.push({ u: it.u, ...p });
       }
@@ -916,6 +959,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
       }
     }
+    if (onda) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); dibujarOnda(ctx, onda, tOnda, { W, H, zoom: s, px, py }); } // la onda, el destello, la viñeta y las partículas van encima de todo y sin temblor
   }
 
   // ---------------------------------------------------------------
@@ -942,7 +986,7 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       if (Math.hypot(inercia.vx, inercia.vy) < 0.02) { inercia = null; ultimaInercia = ahora; }
     }
     for (const [id, a] of acciones) if (ahora - a.t0 >= 600) acciones.delete(id); // fase 27: acciones ya acabadas (aunque su figura no estuviera a la vista)
-    const vida = acciones.size > 0 || !!inercia || !!tween || trozosFaltan || animando > 0 || efectos.length > 0 || saltos.size > 0 || deslizes.size > 0 || suavizando() || procesosVistos || (marcas.seleccion && !reducirMovimiento);
+    const vida = acciones.size > 0 || !!inercia || !!tween || trozosFaltan || animando > 0 || efectos.length > 0 || !!onda || saltos.size > 0 || deslizes.size > 0 || suavizando() || procesosVistos || (marcas.seleccion && !reducirMovimiento);
     // Vida de fondo (llamas, humo, animales, agua): unos 12 pintados por segundo, y nada con «reducir movimiento» ni con la pestaña oculta.
     const ambiente = !reducirMovimiento && !!estado && arteListo && !document.hidden && contenedor.offsetParent !== null;
     const toca = ambiente && (corriendo ? ahora - ultimoAmbiente >= intervaloCorriendo() : ahora - ultimoAmbiente > 80);
@@ -1172,6 +1216,27 @@ export function crearMapaVista(contenedor, { reducirMovimiento = false, velocida
       const p = posicionDeslize(d, ahora); visual.set(id, { f: p.f, c: p.c, alfa: 1 }); pedir();
     },
     fijarPulso(ms) { msPulso = ms; },
+    // La transformación de tu civilización (docs/TRANSFORMACION-2.md): lanza la onda de 4-6 s (1,8 s con «reducir movimiento») desde el edificio principal. Devuelve su duración en ms,
+    // o 0 si no se lanza (sin forma, sin paleta o ya hay una en marcha: el doble disparo no repite nada). El suelo nuevo no depende de esto: sale siempre de `formaDe`.
+    iniciarOnda(forma = null) {
+      const J = estado?.bandoJugador, f = forma ?? (estado ? formaVisible(estado, J) : null);
+      if (!estado || !f || (onda && progresoDe(onda, performance.now()) < 1)) return 0;
+      const a = nuevaOnda(estado, J, f, performance.now(), reducirMovimiento); if (!a) return 0;
+      a.dur = duracionDe(reducirMovimiento) / vel; a.encuadrar = !reducirMovimiento; onda = a; tOnda = 0; pedir();
+      return a.dur;
+    },
+    // Pide con tiempo los dibujos de la forma (edificios, soldados y obrero): si no, al transformarse habría un instante con las figuras en blanco. Se llama al empezar el ritual.
+    precargarForma(forma) {
+      if (!estado || !CULTOS[forma]) return;
+      if (!transfPedidos.has(forma)) { transfPedidos.add(forma); pedirTransformado(forma).then(() => pedir()); }
+      const civ = civDe(estado, estado.bandoJugador), defs = Object.values(CULTOS[forma].transforma?.soldados ?? {}).map((c) => figuraDe(civ, `${idCulto(forma)}_${c}`, 0)).filter(Boolean);
+      defs.push([`culto-obrero_${idCulto(forma)}`, 1]);
+      for (const d of defs) { const url = urlFiguraCiudad(d[0], d[1]); if (!figuras.has(url)) { figuras.set(url, null); cargarImagen(url).then((im) => { figuras.set(url, im); if (im) medidas.set(url, medirFigura(im)); pedir(); }); } }
+    },
+    precalentarSuelo(forma) { setTimeout(() => { try { lienzoDeDecoracion(forma); } catch { /* sin lienzo (pruebas): nada */ } }, 600); }, // pinta con tiempo el suelo del culto (cuesta 20-60 ms de golpe): se pide al empezar el ritual, que dura mucho más
+    get transformando() { return !!onda; },
+    cortarOnda() { onda = null; tOnda = 1; pedir(); },
+    fijarProgresoOnda(t) { if (!onda) return false; onda.fijo = t == null ? undefined : Math.min(0.999, Math.max(0, t)); pedir(); return true; }, // para mirar un instante concreto de la animación (pruebas y capturas)
     // Lo peor del suelo en los últimos 3 minutos: la vez que más bandas y más ms juntó en un solo cuadro (para el marcador).
     peorSuelo() { const lim = performance.now() - 180000; let bandas = 0, ms = 0; for (const [t, b, m] of registroSuelo) if (t >= lim) { bandas = Math.max(bandas, b); ms = Math.max(ms, m); } return { bandas, ms }; },
     costeReciente() { const c = costeCuadros.slice(-60); return { media: c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0, max: c.length ? Math.max(...c) : 0, dibujos: nDibujos, trozos: trozos.size, ema: costeEma, cadencia: intervaloCorriendo() }; }, // fase 21: para el marcador `&medir=1`

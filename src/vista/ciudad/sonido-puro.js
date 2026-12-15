@@ -25,6 +25,7 @@ export const CATALOGO = {
   ritual: { dur: 2.2, vol: 0.8, gap: 4000, nivel: 1 },
   ritualCancelado: { dur: 0.8, vol: 0.7, gap: 3000, nivel: 1 },
   transformacion: { dur: 3.2, vol: 1, gap: 6000, nivel: 1 },
+  onda: { dur: 3.3, vol: 0.55, gap: 6000, nivel: 2 }, // la onda que cambia el suelo al transformarse (grave que crece, aire que barre y un brillo final); suena con «suave»
 };
 export const NOMBRES_SONIDO = Object.keys(CATALOGO);
 

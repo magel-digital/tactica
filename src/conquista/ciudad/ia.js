@@ -22,6 +22,7 @@ import {
 } from './estado.js';
 import { aplicar, sitiosDeObra, motivoNoConstruir, motivoNoAvanzar, motivoNoInvestigar, objetivosDe, obrasParaAyudar } from './acciones.js';
 import { preverAtaque } from './combate.js';
+import { cierreActivo, filasDeEntrenamiento } from './cierre-antiguo.js';
 import { motivoNoReclutar, recursoQueRecoge, tieneMina, motivoNoEntrenar, obrerosParaEntrenar, ingresosPorTurno, golpeadoHace } from './economia.js';
 
 // ---------------------------------------------------------------
@@ -263,7 +264,9 @@ function decidirEconomia(estado, bando) {
     for (const cg of entrenadores) {
       if (ahorrando || ahorra3) break;
       if (aldeanos.some((u) => u.destino?.tipo === 'entrenar' && u.destino.edificio === cg.id)) continue; // ya hay un obrero de camino a esa casa: no se manda otro ni se repite la orden
-      const ofertas = EDIFICIOS[cg.tipo].culto
+      const ofertas = cierreActivo(estado, bando) && cg.tipo === 'guerreros'
+        ? filasDeEntrenamiento(estado, bando, cg.tipo).filter((f) => f.edad <= edad).sort((a, b) => b.edad - a.edad).map((f) => f.unidad) // convertida (Saber/Misterio): el cuartel entrena lo del culto
+        : EDIFICIOS[cg.tipo].culto
         ? ENTRENAMIENTO[cg.tipo].filter((f) => f.edad <= edad).sort((a, b) => b.edad - a.edad).map((f) => f.unidad) // los cultos: lo más nuevo primero (el héroe y la criatura solo uno: lo comprueba motivoNoEntrenar)
         : TROPA_POR_EDAD[edad].filter((t) => UNIDADES[t].en === cg.tipo).sort((a, b) => (b === preferido) - (a === preferido));
       for (const tipo of ofertas) {

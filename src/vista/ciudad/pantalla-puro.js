@@ -180,7 +180,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
   if (e.tipo === 'principal') {
     const pob = estado.jugadores[J];
     const motObrero = e.produccion ? R.motivoNoEncolar(estado, e, 'aldeano') : R.motivoNoReclutar(estado, e, 'aldeano'); // v 13-33: ya creando, cada toque añade uno a la cola
-    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: R.aldeanoTransformado(estado, J) ? `Crear ${R.aldeanoTransformado(estado, J).nombre.toLowerCase()}` : 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Un obrero nuevo: recoge y construye.' });
+    P({ acc: 'reclutar', datos: { u: 'aldeano', n: 1 }, titulo: R.aldeanoTransformado(estado, J) && !R.esPacto(estado, J) ? `Crear ${R.aldeanoTransformado(estado, J).nombre.toLowerCase()}` : 'Crear obrero', sub: `${R.costeTexto(UNIDADES.aldeano.coste)} · ${turnosTxt(UNIDADES.aldeano.turnos)}`, motivo: motObrero, icono: { tipo: 'tropa', valor: 'aldeano' }, info: 'Un obrero nuevo: recoge y construye.' });
     if (pob.culto && pob.edad >= R.RITUAL.edadMinima && !pob.convertido && R.principal(estado, J)?.id === e.id) { // el ritual de conversión del culto
       const cu = R.CULTOS[pob.culto], rit = R.ritualDe(pob.culto);
       P({ acc: 'ritual', datos: {}, titulo: pob.ritual ? 'Ritual en marcha' : `Ritual: ${rit.nombre ?? cu.nombre}`, sub: pob.ritual ? `quedan ${Math.ceil(pob.ritual.restante * 1.5)} s` : `${R.costeRitualTexto(pob.culto)} · ${Math.round(rit.pulsos * 1.5)} s`, motivo: R.motivoNoRitual(estado, J), icono: { tipo: 'glifo', valor: '✦' }, info: `${rit.resumen ? `${rit.resumen} ` : ''}Al terminar, tu civilización se transforma (obreros, soldados y ciudad cambian): ${rit.conversionTexto ?? cu.conversionTexto ?? 'un extra para siempre'}. ${cu.usoTexto ? cu.usoTexto + ' ' : ''}Si el rival derriba el edificio del culto antes de que acabe, se corta y pierdes parte del coste.` });
@@ -220,7 +220,7 @@ export function accionesDeEdificio(estado, J, e, { activo = true, confirmaDesman
     for (const da of RECURSOS) for (const r of RECURSOS) if (da !== r) M({ acc: 'comerciar', datos: { da, r }, titulo: `${NOMBRE_RECURSO[da]} → ${NOMBRE_RECURSO[r]}`, sub: `${MERCADO.lote} por ${recibe}`, motivo: R.motivoNoComerciar(estado, e, da, r), icono: { tipo: 'glifo', valor: '⇄' }, info: '' });
   }
   if (ENTRENAMIENTO?.[e.tipo]) { // v 13-29: el edificio militar CREA su tropa directamente (cola, coste completo, población); la conversión de un obrero sigue en las reglas pero ya no se anuncia
-    for (const fila of ENTRENAMIENTO[e.tipo]) {
+    for (const fila of R.filasDeEntrenamiento(estado, J, e.tipo)) { // convertida (Saber/Misterio): solo lo del culto, y el cuartel ofrece sus soldados
       if (fila.civ && fila.civ !== R.civDe(estado, J)) continue; // fase 28: las tropas especiales de otra civilización ni se enseñan
       const t = fila.unidad, re = UNIDADES[t].reentrena, cerrada = fila.edad > edad;
       const mot = cerrada ? `Pide la ${R.nombreEdad(fila.edad)}.` : R.motivoNoCrear(estado, e, t);

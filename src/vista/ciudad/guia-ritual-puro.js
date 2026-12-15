@@ -85,8 +85,10 @@ export function tarjetaDeForma(id) {
 export const OBREROS_CON_DIBUJO = new Set(Object.keys(CULTOS).filter((id) => CULTOS[id].transforma?.aldeano?.arte));
 // Los obreros nuevos, ya recortados (`aldeano.figura`, arte-comic/transformado/<culto>/obrero.webp): tools/preparar-arte-obreros.py los deja también como culto-obrero_<culto>-1.png.
 const OBREROS_CON_FIGURA = new Set(Object.keys(CULTOS).filter((id) => CULTOS[id].transforma?.aldeano?.figura));
-export function figuraDeObreroTransformado(estado, bando) {
+// `u` (opcional, el obrero concreto): en un Pacto solo los obreros del pacto (`u.pacto`) se ven transformados; sin `u` (o fuera de un Pacto) vale para toda la civilización.
+export function figuraDeObreroTransformado(estado, bando, u = null) {
   const f = R.formaDe(estado, bando);
+  if (u && f && R.CULTOS[f]?.via === 'pacto' && u.pacto !== true) return null;
   return f && (OBREROS_CON_DIBUJO.has(f) || OBREROS_CON_FIGURA.has(f)) ? [`culto-obrero_${R.idCulto(f)}`, 1] : null;
 }
 

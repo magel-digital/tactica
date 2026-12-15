@@ -1,6 +1,15 @@
 /* La transformación de la civilización: cuadro «Elige tu forma», panel de la guía del ritual, aviso final y barras de la ficha de unidad.
    Para quién: interfaz.js. No toca ciudad.css ni temas-civ.css; se carga después de ellos (main-ciudad.js). Colores por civilización con [data-civ]. */
 
+/* Título grande de la animación de transformación: el mismo aviso de siempre («¡Te has transformado en X!» y el lema), encima del mapa y sin tapar los toques */
+.ci-ondatit { position: absolute; left: 0; right: 0; top: 17%; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 14px; text-align: center; pointer-events: none; opacity: 0; animation: ci-ondatit var(--ot-ms, 5200ms) ease-out both; }
+.ci-ondatit b { font-size: clamp(1.7rem, 8.4vw, 3rem); line-height: 1.05; font-weight: 900; letter-spacing: 0.01em; color: #fffaf0; text-shadow: 0 0 14px var(--ot-halo, #ffd890), 0 0 34px var(--ot-acento, #ffb060), 0 2px 3px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9); }
+.ci-ondatit span { font-size: clamp(0.95rem, 4.4vw, 1.35rem); font-weight: 700; color: var(--ot-halo, #ffd890); text-shadow: 0 2px 3px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.75); }
+@keyframes ci-ondatit { 0% { opacity: 0; transform: scale(0.82); filter: blur(6px); } 9% { opacity: 1; transform: scale(1.06); filter: blur(0); } 15% { transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+.ci-ondatit--quieta { animation-name: ci-ondatit-quieta; }
+@keyframes ci-ondatit-quieta { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ci-ondatit { animation-name: ci-ondatit-quieta; } }
+
 /* Reglas que faltaban para clases que ya usaba el marcado */
 .ci-culto { min-height: 0; text-align: left; }
 .ci-culto__txt { display: block; font-size: 0.8rem; line-height: 1.3; color: #e3d3b3; }

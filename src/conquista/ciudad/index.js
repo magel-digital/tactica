@@ -24,4 +24,6 @@ export * from './cultos.js'
 export * from './bonif-civ.js'
 export * from './ritual.js'
 export * from './transformacion.js'
+export * from './cierre-antiguo.js'
+export * from './pacto.js'
 export { BONIF_CIV, bonifPorId, EDAD_DEL_TRAMO } from './bonif-datos.js';

@@ -85,6 +85,12 @@ const RECETAS = {
     [262, 392, 523, 659].forEach((f) => nota(b, 1.6, f, { dur: 1.4, a: 0.06, d: 0.7, arm: CALIDO, g: 0.2 }));
     campana(b, 1.6, 1046, 0.35, 0.9); eco(b, [[180, 0.32], [370, 0.2], [600, 0.1]]); return b;
   },
+  onda: () => { // la onda de la transformación: un grave que crece y sube, un soplo que barre de oscuro a brillante y un centelleo suave al final (discreta, sin melodía)
+    const b = hacer(3.3);
+    nota(b, 0, 55, { dur: 2.8, a: 1.1, d: 1.3, arm: SUAVE, g: 0.6, glis: 82 }); nota(b, 0.1, 110, { dur: 2.6, a: 1.2, d: 1.1, arm: [1, 0.15], g: 0.22, glis: 165 });
+    ruido(b, 0.15, 2.4, { f: 180, f2: 4200, q: 1.1, a: 1.1, d: 0.7, g: 0.3, semilla: 111 });
+    [1320, 1760, 2349].forEach((f, i) => campana(b, 1.5 + i * 0.22, f, 0.1, 0.35)); eco(b, [[170, 0.28], [340, 0.14]]); return b;
+  },
 };
 
 // Lista de nombres y generador. Siempre devuelve una tabla de muestras (o null si el nombre no existe). Es determinista: dos llamadas dan lo mismo.

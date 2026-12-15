@@ -26,7 +26,9 @@ import { partidaDeBatalla, aUnidadDeBatalla, preverAtaque, enAlcance, esObjetivo
 import { iniciarTurno, motivoNoReclutar, empezarReclutar, motivoNoEncolar, encolarReclutar, motivoNoEntrenar, obrerosParaEntrenar, costeDeEntrenar, turnosDeEntrenar, entrarAEntrenar, crearEnEdificio, costePagadoDe, motivoNoCrear, metasDe, rebrotar, faltaTexto, recursoQueRecoge, motivoNoReparar, golpeadoHace } from './economia.js';
 import { casillaLibreCerca, crearUnidad } from './estado.js';
 import { cancelarTrabajos } from './cola.js';
+import { puedeExplotar, YACIMIENTOS_CULTO } from './yacimientos-culto.js';
 import { aplicarMuro, aplicarMejoraMuro } from './muro.js';
+import { marcarZonaDelPacto, motivoZonaDelPacto, convertirObreroDelPacto, ascenderEnElAltar, tributoDeEdificio, motivoTributoDeEdificio, saleDelPacto, puedeAyudarEnObra, danoExtraDelPacto, anularDanoDelPacto } from './pacto.js';
 import { repartirDestinos } from './grupo.js';
 import { elegirBendicion } from './bendiciones.js';
 import { elegirCulto, seguirComun } from './cultos.js';
@@ -69,7 +71,7 @@ function casillaLibreParaObra(estado, bando, f, c, tipo = 'casa') {
   return !estado.edificios.some((e) => e.bando && e.bando !== bando && Math.abs(e.fila - f) + Math.abs(e.columna - c) <= OBRA.distanciaEnemigo);
 }
 // ¿Se puede levantar una mina aquí? Sobre un yacimiento con reservas, sin nada encima y sin edificios enemigos a 2 casillas.
-export const yacimientoDisponible = (estado, bando, n) => !!n && FUENTES_YACIMIENTO.includes(n.fuente) && edadDe(estado, bando) >= (EDAD_MINA_FUENTE[n.fuente] ?? 1); // el cobre, desde la 3.ª edad; el oro, desde la 4.ª
+export const yacimientoDisponible = (estado, bando, n) => !!n && FUENTES_YACIMIENTO.includes(n.fuente) && puedeExplotar(estado, bando, n.fuente) && edadDe(estado, bando) >= (EDAD_MINA_FUENTE[n.fuente] ?? 1); // el cobre, desde la 3.ª edad; el oro, desde la 4.ª
 function casillaDeMina(estado, bando, f, c) {
   const n = nodoEn(estado, f, c);
   if (edificioPegado(estado, 'mina', f, c)) return false;
@@ -109,6 +111,7 @@ export function sitiosDeObra(estado, u, tipo) {
   for (const x of estado.nodos) if (x.cantidad > 0 && x.fila >= 0 && x.columna >= 0 && x.fila < filasN && x.columna < colsN) hayNodo[x.fila * colsN + x.columna] = 1;
   const zonaPropia = new Uint8Array(filasN * colsN);
   for (const x of estado.edificios) if (x.bando === u.bando && x.terminado) marca(zonaPropia, x, OBRA.radio, true);
+  const zonaPacto = new Uint8Array(filasN * colsN), bloqueaPacto = !u.pacto && marcarZonaDelPacto(estado, u.bando, zonaPacto, filasN, colsN); // fase 3 (pactos): en el suelo del pacto no crecen los edificios de siempre
   const sustituye = tipo === 'atalaya' || tipo === 'puerta';
   // ¿Vale la casilla como solar de obra (no mina)? Mismas condiciones que casillaLibreParaObra, con las consultas ya marcadas; lo raro (tramos que se sustituyen) va por la regla de siempre.
   const solarLibre = (f, c, ix) => {
@@ -121,6 +124,7 @@ export function sitiosDeObra(estado, u, tipo) {
       const ix = f * colsN + c;
       if (tipo === 'mina' ? (!hayNodo[ix] || !casillaDeMina(estado, u.bando, f, c)) : !solarLibre(f, c, ix)) continue;
       if (tipo === 'principal' && principales(estado, u.bando).some((p) => Math.abs(p.fila - f) + Math.abs(p.columna - c) < SEGUNDA_BASE.distancia)) continue;
+      if (bloqueaPacto && zonaPacto[ix] === 1) continue;
       const zona = zonaPropia[ix] === 1; // = enZonaPropia(estado, bando, f, c), marcada una vez
       if (!zona && !(libres && casillaExplorada(estado, u.bando, f, c))) continue;
       let mejor = null;
@@ -136,13 +140,15 @@ export function sitiosDeObra(estado, u, tipo) {
 }
 
 // Por qué no se puede levantar ESE edificio en ESA casilla (frase para quien juega); null si el solar vale.
-export function motivoNoSolar(estado, bando, tipo, f, c) {
+export function motivoNoSolar(estado, bando, tipo, f, c, obrero = null) {
   if (!enMapa(f, c)) return 'Esa casilla no existe.';
+  if (obrero && tipo !== 'mina') { const zp = motivoZonaDelPacto(estado, obrero, f, c); if (zp) return zp; } // fase 3 (pactos)
   if (tipo === 'mina') {
     if (!casillaDeMina(estado, bando, f, c)) {
       const n = nodoEn(estado, f, c);
       if (n?.fuente === 'cobre' && !yacimientoDisponible(estado, bando, n)) return `El cobre solo se explota desde la ${EDADES[2]}.`;
       if (n?.fuente === 'oro' && !yacimientoDisponible(estado, bando, n)) return `El oro solo se explota desde la ${EDADES[3]}.`;
+      if (n && !puedeExplotar(estado, bando, n.fuente)) return `Ese yacimiento (${YACIMIENTOS_CULTO[n.fuente].nombre}) es de un culto: solo lo explota quien se ha transformado a ${YACIMIENTOS_CULTO[n.fuente].cultos.map((id) => CULTOS[id]?.nombre ?? id).join(' o ')}.`;
       return edificioPegado(estado, 'mina', f, c) && n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Deja al menos una casilla libre entre dos edificios (solo las empalizadas y los campos pueden ir pegados).' : n && FUENTES_YACIMIENTO.includes(n.fuente) ? 'Ese yacimiento está ocupado o hay un enemigo muy cerca.' : 'La mina va sobre un yacimiento libre (de obsidiana o, desde la 3.ª edad, de cobre).';
     }
   } else if (!casillaLibreParaObra(estado, bando, f, c, tipo)) {
@@ -162,7 +168,7 @@ export function motivoNoSolar(estado, bando, tipo, f, c) {
 }
 
 // Motivo por el que este bando no puede construir ese edificio ahora (null si puede).
-export function motivoNoConstruir(estado, bando, tipo, sobreMuro = false) {
+export function motivoNoConstruir(estado, bando, tipo, sobreMuro = false, obrero = null) {
   const def = EDIFICIOS[tipo];
   if (!def || !ORDEN_CONSTRUIBLES.includes(tipo)) return 'Eso no se puede construir.';
   if (def.soloVivo && !estado.vivo) return 'Ese edificio solo se construye en el modo en tiempo real.';
@@ -174,6 +180,7 @@ export function motivoNoConstruir(estado, bando, tipo, sobreMuro = false) {
   if (tipo === 'maravilla' && edificiosDe(estado, bando, 'maravilla').length) return 'Ya tienes una Maravilla: solo se puede levantar una.';
   if (tipo === 'corral' && edificiosDe(estado, bando, 'corral').length >= CORRAL.maxPorCiudad) return `Ya tienes ${CORRAL.maxPorCiudad} corrales: es el máximo.`;
   if (tipo === 'mina' && !estado.nodos.some((n) => yacimientoDisponible(estado, bando, n) && n.cantidad > 0 && !edificioEn(estado, n.fila, n.columna))) return 'No queda ningún yacimiento libre.';
+  if (obrero) { const tr = motivoTributoDeEdificio(estado, bando, obrero, tipo); if (tr) return tr; } // fase 3 (pactos): el primer edificio del pacto exige un tributo
   return null;
 }
 
@@ -184,7 +191,7 @@ export function obrasParaAyudar(estado, u) {
   const lejano = u.movido ? null : alcanzables(estado, u, 60).coste;
   const lista = [];
   for (const e of edificiosDe(estado, u.bando).filter((x) => !x.terminado)) {
-    if (u.obra === e.id) continue;
+    if (u.obra === e.id || !puedeAyudarEnObra(u, e)) continue;
     let mejor = null;
     for (const [vf, vc] of vecinos4(e.fila, e.columna)) {
       const k = `${vf},${vc}`;
@@ -348,20 +355,25 @@ function construir(estado, u, orden) {
   if (u.actuado) falla('Ese obrero ya ha actuado este turno.');
   const tipo = orden.edificio;
   const sobreMuro = !!tramoSustituible(estado, u.bando, orden.fila, orden.columna, tipo) && tipo === 'atalaya'; // fase 16: la torre sobre un tramo propio cuesta menos
-  const motivo = motivoNoConstruir(estado, u.bando, tipo, sobreMuro);
+  const motivo = motivoNoConstruir(estado, u.bando, tipo, sobreMuro, u);
   if (motivo) falla(motivo);
+  const zp = tipo === 'mina' ? null : motivoZonaDelPacto(estado, u, orden.fila, orden.columna);
+  if (zp) falla(zp);
   const sitio = sitiosDeObra(estado, u, tipo).find((s) => s.fila === orden.fila && s.columna === orden.columna);
   if (!sitio && tipo === 'mina') falla(motivoNoSolar(estado, u.bando, tipo, orden.fila, orden.columna) ?? 'La mina va sobre un yacimiento libre.');
-  if (!sitio) falla(motivoNoSolar(estado, u.bando, tipo, orden.fila, orden.columna) ?? 'Ahí no puede llegar ese obrero.');
+  if (!sitio) falla(motivoNoSolar(estado, u.bando, tipo, orden.fila, orden.columna, u) ?? 'Ahí no puede llegar ese obrero.');
   recordarTarea(estado, u);
   let sucesos;
   if (estado.vivo) { u.destino = null; u.tarea = null; u.postura = null; sucesos = []; } // tiempo real: nadie se mueve al dar la orden; camina el pulso siguiente
   else if (sitio.desde) sucesos = moverA(estado, u, sitio.desde[0], sitio.desde[1]);
   else sucesos = caminarHacia(estado, u, orden.fila, orden.columna);
   for (const [r, n] of Object.entries(costeDeEdificio(estado, u.bando, tipo, sobreMuro))) recursosDe(estado, u.bando)[r] -= n;
+  for (const [r, n] of Object.entries(tributoDeEdificio(estado, u.bando, u, tipo))) recursosDe(estado, u.bando)[r] -= n; // fase 3: tributo de entrada del pacto
+  const delPacto = saleDelPacto(estado, u, tipo);
   const viejo = tramoSustituible(estado, u.bando, orden.fila, orden.columna, tipo);
   if (viejo) estado.edificios.splice(estado.edificios.indexOf(viejo), 1); // el tramo se cambia por la torre o la puerta (se paga entera: el tramo no se devuelve)
   const e = nuevoEdificio(estado, tipo, u.bando, [orden.fila, orden.columna], { terminado: false });
+  if (delPacto) e.pacto = true; // lo levanta un obrero del pacto: es un edificio del pacto (con su zona)
   if (viejo && tipo === 'atalaya') e.sobreMuro = true;
   if (viejo && tipo === 'puerta') e.progreso = 0; // la torre sobre el muro sigue cerrando el paso, también a los tuyos
   u.obra = e.id; u.repara = null; if (u.cadena) u.cadena = null; u.actuado = true; u.movido = true;
@@ -786,7 +798,11 @@ export function resolverGolpes(estado, intentos, primero) {
     const pct = bonoDe(estado, u.bando, 'danoPct'); // fase 25: Tezcatlipoca, Vulcano, Susanoo: más daño, con el resto guardado en la unidad para que no se pierda (sin azar)
     if (pct > 0 && antes.objetivo - prev.pvObjetivoFinal > 0) { u.restoDano = (u.restoDano ?? 0) + (antes.objetivo - prev.pvObjetivoFinal) * pct; const extra = Math.floor(u.restoDano + 1e-9); if (extra > 0) { u.restoDano -= extra; rival.pv -= extra; } }
     if (!edificio) salpicar(estado, u, rival, antes.objetivo - prev.pvObjetivoFinal, null);
+    const xp = danoExtraDelPacto(estado, u); // fase 3 (pactos): +daño de las unidades del pacto dentro de su zona
+    if (xp > 0 && antes.objetivo - prev.pvObjetivoFinal > 0) { u.restoPacto = (u.restoPacto ?? 0) + (antes.objetivo - prev.pvObjetivoFinal) * xp; const ex = Math.floor(u.restoPacto + 1e-9); if (ex > 0) { u.restoPacto -= ex; rival.pv -= ex; } }
+    if (!edificio) rival.pv += anularDanoDelPacto(estado, rival, antes.objetivo - prev.pvObjetivoFinal); // y +vida efectiva: parte del golpe recibido se anula
     u.pv -= antes.atacante - prev.pvAtacanteFinal;
+    u.pv += anularDanoDelPacto(estado, u, antes.atacante - prev.pvAtacanteFinal);
     if (!edificio && rival.pv <= 0 && u.pv > 0 && esSoldado(rival)) { // botín (Saqueo, Triunfo) y favor en los Pactos: matar a un soldado enemigo
       const bt = bonoDe(estado, u.bando, 'botin'); if (bt) { const rc = recursosDe(estado, u.bando); rc.comida += bt; rc.madera += bt; }
       const jk = estado.jugadores[u.bando]; if (jk.culto && CULTOS[jk.culto]?.via === 'pacto') jk.recursos.favor = (jk.recursos.favor ?? 0) + (CULTOS[jk.culto].favorPorBaja ?? RITUAL.favorPorBaja);
@@ -1101,6 +1117,8 @@ function aplicarOrden(estado, orden) {
     case 'ayudar': return ayudar(estado, propia(estado, orden.unidad), orden);
     case 'mejorarMuro': return aplicarMejoraMuro(estado, orden, falla); // fase 16: mejorar un tramo (o toda la muralla) al nivel de la edad
     case 'muro': return aplicarMuro(estado, orden, orden.unidad ? propia(estado, orden.unidad) : null, falla); // fase 15: muro seguido
+    case 'obrerodelpacto': { const u = propia(estado, orden.unidad); try { return [convertirObreroDelPacto(estado, u)]; } catch (e) { return falla(e.message); } } // fase 3 (pactos): un obrero común se sacrifica y pasa a ser del pacto
+    case 'ascenso': { const u = propia(estado, orden.unidad); try { return [ascenderEnElAltar(estado, u)]; } catch (e) { return falla(e.message); } } // fase 3 (mexica · pacto): un soldado antiguo se sacrifica en el altar del cenote y vuelve como esqueleto
     case 'reclutar': return reclutar(estado, orden);
     case 'cancelar': return cancelar(estado, orden);
     case 'reparar': return reparar(estado, propia(estado, orden.unidad), orden); // v 13-21

@@ -9,9 +9,11 @@
 // Fase 8: una sola regla para recoger (encima o pegado a la fuente).
 // Fase 14 (tiempo real): lo que se recoge se lleva a pie a un edificio de entrega (`carga`, `edificioDeEntrega`, destino `entregar`); torre y obras por edad.
 
+import { regeneracionDelPacto, cosechaDeSacerdotes } from './pacto.js';
 import {
   BENDICIONES, CULTOS, GRUPOS, ENTRENAMIENTO, PRODUCCION, EDIFICIOS, UNIDADES, MEJORAS, SITIOS, TOMA_SITIO, PUNTOS, TIEMPO_REAL, DESTINO, REPARTO, BRASAS, GUARNICION, DEFENSA_PRINCIPAL, REBROTE, RITUAL, ENTRENAMIENTO_COLA, CREAR_COLA, RECURSOS, TROPA_POR_EDAD, NOMBRE_RECURSO, INAGOTABLE, CAZA, EDADES, BANDOS, ETIQUETA_FUENTE, FUENTES_YACIMIENTO, REPARACION, DESCANSO, CURA, MOLINO, CORRAL_TRABAJO, VOCAB,
 } from './datos.js';
+import { puedeExplotar, favorExtraDe, NOMBRE_FUENTE_CULTO } from './yacimientos-culto.js';
 import {
   casillaExplorada, unidadesDe, edificiosDe, esAldeano, esSoldado, nodoEn, vecinos4, terrenoEn, ponerTerreno, casillaLibreCerca, crearUnidad,
   recursosDe, civDe, puedePagar, poblacion, topePoblacion, edadDe, distancia, pasoHaciaMetas, alcanzables, esVisiblePara, rivalesVisibles, edificioPorId, unidadEn, edificioEn, enMapa, comidaDeMilpa, comidaDeCorral, bonoDe, pvMaxDe, sitiosDe, sitioEn, aceptaEntrega, trabajoDeEdificio, costeDeEdificio, datosAtalaya, datosPrincipal, obreroDeCampo, topeDeCorral, ajustarCoste,
@@ -19,6 +21,7 @@ import {
 
 import { planDeMejoraMuro } from './muro.js';
 import { tipoTransformado } from './transformacion.js';
+import { motivoCerrado, ofreceElCuartel } from './cierre-antiguo.js'; // fase 2: tras convertirse (Saber/Misterio) lo antiguo se cierra y el cuartel ofrece lo del culto
 
 const sumar = (a, b) => { for (const r of RECURSOS) a[r] = (a[r] ?? 0) + (b[r] ?? 0); return a; };
 
@@ -67,6 +70,7 @@ export function recursoQueRecoge(estado, u) {
     const factor = factores[n.fuente];
     if (!factor) return;
     if (FUENTES_YACIMIENTO.includes(n.fuente) && !tieneMina(estado, u.bando, n)) return; // el yacimiento solo rinde con una mina terminada de tu ciudad encima
+    if (!puedeExplotar(estado, u.bando, n.fuente)) return; // los yacimientos de un culto (carbón, copal…) solo los trabaja quien se ha transformado a ese culto
     const donde = POSICION[n.fuente];
     if (donde === 'encima' && !encima) return;
     if (donde === 'pegada' && encima) return;
@@ -157,7 +161,7 @@ export function siguienteObra(estado, u, desde = null) {
     for (let i = 0; i < cola.length; i += 1) for (const o of muros) {
       if (visto.has(o.id) || Math.max(Math.abs(o.fila - cola[i].fila), Math.abs(o.columna - cola[i].columna)) > 1) continue;
       visto.add(o.id); cola.push(o);
-      if (!o.terminado && o.tipo === 'empalizada' && !ocupado(o)) { u.obra = o.id; return true; }
+      if (!o.terminado && o.tipo === 'empalizada' && !ocupado(o) && (!o.pacto || u.pacto)) { u.obra = o.id; return true; }
     }
   }
   return false;
@@ -368,7 +372,10 @@ function motivoDeOferta(estado, edificio, tipo) {
   const def = UNIDADES[tipo];
   const bando = edificio.bando;
   const fila = def && def.en !== edificio.tipo ? ENTRENAMIENTO[edificio.tipo]?.find((f) => f.unidad === tipo) : null; // v 13-25: la unidad mágica también se entrena en el edificio de la magia, desde la edad de su fila
-  if (!def || def.esAldeano || (def.en !== edificio.tipo && !fila)) return 'Ese edificio no entrena eso.';
+  const enCuartel = !!def && ofreceElCuartel(estado, bando, edificio.tipo, tipo); // el cuartel del culto ofrece sus soldados
+  if (!def || def.esAldeano || (def.en !== edificio.tipo && !fila && !enCuartel)) return 'Ese edificio no entrena eso.';
+  const cerrado = motivoCerrado(estado, bando, tipo); // la tropa corriente ya no se entrena tras convertirse
+  if (cerrado) return cerrado;
   if (!edificio.terminado) return 'La obra aún no está terminada.';
   if (def.civ) { if (civDe(estado, bando) !== def.civ) return 'Esa tropa es de otra civilización: la tuya no puede entrenarla.'; if (edadDe(estado, bando) < def.edad) return 'Aún no se conoce esa tropa: falta avanzar de edad.'; } // unidad especial de una civilización (fase 28)
   else if (fila ? edadDe(estado, bando) < fila.edad : !TROPA_POR_EDAD[edadDe(estado, bando)].includes(tipo)) return 'Aún no se conoce esa tropa: falta avanzar de edad.';
@@ -622,6 +629,8 @@ function tomarSitios(estado, bando, lineas) {
 // { bando, turno, entra: {comida, madera, piedra, mineral}, lineas: [texto…], atacado: [texto…], edadNueva: número | null }
 export function iniciarTurno(estado, bando) {
   const entra = Object.fromEntries(RECURSOS.map((r) => [r, 0]));
+  let favorCosechado = 0; // el recurso del culto que sacan los obreros de sus yacimientos (va a `recursos.favor`, no a `entra`)
+  const abonar = (recurso, n, fuente) => { if (recurso === 'favor') favorCosechado += n; else { entra[recurso] += n; favorCosechado += favorExtraDe(estado, bando, fuente, n); } }; // el oro del Pacto japonés y el cobre del Saber romano también dan favor
   const lineas = [];
   lejosPulso = []; sinTareaPulso = 0;
   // Fase 12 (tiempo real): un pulso vale 1/pulsosPorTurno de turno. `k` es esa fracción (1 en el modo por turnos) y `porPulso` reparte una cifra por turno
@@ -653,7 +662,7 @@ export function iniciarTurno(estado, bando) {
   for (const u of propias.filter((x) => x.destino && ['ir', 'entrenar', 'entregar'].includes(x.destino.tipo) && !x.obra)) {
     if (u.destino.tipo !== 'entregar') { darPasoDeDestino(estado, u, lineas); continue; }
     const dep = pasoDeEntrega(estado, u, lineas); // fase 14: quien lleva su carga camina al edificio de entrega y, al llegar, suma lo que traía
-    if (dep) { entra[dep.recurso] += dep.n; recogidas.push({ unidad: u.id, fila: u.fila, columna: u.columna, recurso: dep.recurso, n: dep.n }); }
+    if (dep) { abonar(dep.recurso, dep.n, u.fuenteCarga); recogidas.push({ unidad: u.id, fila: u.fila, columna: u.columna, recurso: dep.recurso, n: dep.n }); }
   }
 
   // 1. Obras: cada aldeano que sigue junto a su obra suma un turno de trabajo.
@@ -699,7 +708,7 @@ export function iniciarTurno(estado, bando) {
       if (u.carga && u.carga.recurso !== r.recurso) u.carga = null; // otra cosa distinta: la carga de antes se pierde
       const cuanto = r.fuente === 'corral' ? r.nodo.cantidad : Math.min(porPulso(u, 'cosecha', Math.min(r.cuanto, r.nodo.cantidad)), r.nodo.cantidad); // el corral se vacía entero
       if (r.nodo.cantidad < INAGOTABLE) r.nodo.cantidad -= cuanto;
-      entra[r.recurso] += cuanto;
+      abonar(r.recurso, cuanto, r.fuente);
       if (pegado.tipo === 'molino') entra[r.recurso] += porPulso(u, 'molienda', r.cuanto * (MOLINO.bonoPorEdad[Math.min(estado.jugadores[bando].edad, 4) - 1] + bonoDe(estado, bando, 'molienda')));
       if (cuanto > 0) recogidas.push({ unidad: u.id, fila: u.fila, columna: u.columna, recurso: r.recurso, n: cuanto });
     } else {
@@ -733,14 +742,14 @@ export function iniciarTurno(estado, bando) {
     u.tarea = r.fuente; // se acuerda de lo que recogía: si se agota, irá solo a otra reserva del mismo tipo
     const cuanto = Math.min(porPulso(u, 'cosecha', Math.min(r.cuanto, r.nodo.cantidad)), r.nodo.cantidad);
     if (r.nodo.cantidad < INAGOTABLE) r.nodo.cantidad -= cuanto;
-    entra[r.recurso] += cuanto;
+    abonar(r.recurso, cuanto, r.fuente);
     if (r.nodo.cantidad <= 0) {
       agotar(u, r);
       if (!buscarSiguienteReserva(estado, u, r.fuente, lineas)) { u.tarea = null; sinReserva.push(r.fuente); }
     }
   }
   if (agotadas.length) {
-    const nombre = { bosque: 'madera', cantera: 'piedra', silvestre: 'comida', venado: 'caza', guajolote: 'caza', yacimiento: VOCAB.yacimiento, cobre: 'cobre', oro: 'oro' };
+    const nombre = { bosque: 'madera', cantera: 'piedra', silvestre: 'comida', venado: 'caza', guajolote: 'caza', yacimiento: VOCAB.yacimiento, cobre: 'cobre', oro: 'oro', ...NOMBRE_FUENTE_CULTO };
     lineas.push(`Se ha agotado ${agotadas.length === 1 ? 'una reserva' : `${agotadas.length} reservas`} de ${[...new Set(agotadas.map((t) => nombre[t]))].join(' y ')}: ${sinReserva.length ? 'no queda otra del mismo tipo: hay gente libre.' : lejos.length ? 'las que quedan están lejos.' : 'sigue solo hacia la siguiente.'}`);
   }
 
@@ -758,6 +767,7 @@ export function iniciarTurno(estado, bando) {
   if (jugador.culto) jugador.recursos.favor = (jugador.recursos.favor ?? 0) + porPulso(jugador, 'favorCulto', edificiosDe(estado, bando).filter((x) => x.terminado && EDIFICIOS[x.tipo]?.culto).length * (CULTOS[jugador.culto]?.favorPorEdificio ?? RITUAL.favorPorTurno)); // el favor del culto: sube con sus edificios
   entra.comida += porPulso(jugador, 'cosechaManantial', sitiosDe(estado, bando, 'manantial').length * SITIOS.manantial.comida);
   sumar(jugador.recursos, entra);
+  if (favorCosechado) jugador.recursos.favor = (jugador.recursos.favor ?? 0) + favorCosechado;
   sumar(jugador.cosechado, entra);
 
   // 3c. Mejoras en marcha: cada edificio que investiga avanza un turno; al acabar, la mejora ya es de todo el bando.
@@ -848,6 +858,8 @@ export function iniciarTurno(estado, bando) {
 
   // 5c. Curación (fase 15): los sacerdotes y el templo menor devuelven vida a las unidades propias heridas.
   aplicarCuras(estado, bando, vivo);
+  cosechaDeSacerdotes(estado, bando); // fase 3 (mexica · pacto): el sacerdote pegado al altar del cenote cosecha almas
+  regeneracionDelPacto(estado, bando); // fase 3 (pactos): las unidades del pacto dentro de su zona se regeneran despacio
 
   // 5d. La Maravilla (fase 15): terminada y en pie, cuenta atrás de los turnos de su dueño; a cero, gana. Si cae (o la obra se derriba), se acaba la cuenta.
   const mar = estado.maravilla;
@@ -920,7 +932,7 @@ export function ingresosPorTurno(estado, bando) {
   const inc = Object.fromEntries(RECURSOS.map((r) => [r, 0]));
   for (const u of unidadesDe(estado, bando)) {
     const x = recursoQueRecoge(estado, u);
-    if (x) inc[x.recurso] += Math.min(x.cuanto, x.nodo.cantidad);
+    if (x && inc[x.recurso] !== undefined) inc[x.recurso] += Math.min(x.cuanto, x.nodo.cantidad);
   }
   for (const e of edificiosDe(estado, bando, 'milpa').filter((m) => m.terminado && (!estado.vivo || obreroDeCampo(estado, m)))) inc.comida += comidaDeMilpa(estado, e);
   for (const e of edificiosDe(estado, bando, 'corral').filter((m) => m.terminado && (!estado.vivo || obreroDeCampo(estado, m)))) inc.comida += comidaDeCorral(estado, e);
@@ -934,7 +946,7 @@ export function ingresosDetalle(estado, bando) {
   const suma = (r, fuente, n) => { const k = ETIQUETA_FUENTE[fuente]; det[r][k] = (det[r][k] ?? 0) + n; };
   for (const u of unidadesDe(estado, bando)) {
     const x = recursoQueRecoge(estado, u);
-    if (x) suma(x.recurso, x.fuente, Math.min(x.cuanto, x.nodo.cantidad));
+    if (x && det[x.recurso]) suma(x.recurso, x.fuente, Math.min(x.cuanto, x.nodo.cantidad));
   }
   for (const e of edificiosDe(estado, bando, 'milpa').filter((m) => m.terminado && (!estado.vivo || obreroDeCampo(estado, m)))) suma('comida', 'milpa', comidaDeMilpa(estado, e));
   for (const e of edificiosDe(estado, bando, 'corral').filter((m) => m.terminado && (!estado.vivo || obreroDeCampo(estado, m)))) suma('comida', 'corral', comidaDeCorral(estado, e));

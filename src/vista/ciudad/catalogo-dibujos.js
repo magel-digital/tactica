@@ -22,6 +22,7 @@
 import { CIVILIZACIONES, CULTOS, idCulto } from '../../conquista/ciudad/datos.js';
 import { MEDIDAS_CULTOS } from './cultos-medidas.js';
 import { MEDIDAS_TRANSFORMADO } from './transformado-medidas.js';
+import { MEDIDAS_YACIMIENTOS_CULTO } from './yacimientos-culto-medidas.js';
 import { urlFigura } from '../arte.js';
 
 export const VISTA_DIBUJOS = 'frontal alta';
@@ -413,6 +414,11 @@ for (const [id, c] of Object.entries(CULTOS)) {
 for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_TRANSFORMADO)) {
   const [culto, tipo] = k.split('/');
   DIBUJOS[`transformado/${k}`] = { imagen: `arte-comic/transformado/${k}.webp`, ancho, ancla: [0.5, tipo === 'obrero' ? 1 : 0.97], proporcion, provisional: false, culto, pedido: `${CULTOS[culto]?.nombre ?? culto}: ${tipo} transformado.` };
+}
+// Los yacimientos de culto del mapa (fuentes de yacimientos-culto.js: carbon, copal, cenote, azufre, espiritu, runas, estano, hierbas) y el altar que se levanta sobre el cenote: clave `yacimiento-culto/<fuente>`
+// (`yacimiento-culto/altar-cenote`), imagen arte-comic/yacimientos-culto/<fuente>.webp, preparada con tools/preparar-arte-yacimientos.py.
+for (const [k, [ancho, proporcion]] of Object.entries(MEDIDAS_YACIMIENTOS_CULTO)) {
+  DIBUJOS[`yacimiento-culto/${k}`] = { imagen: `arte-comic/yacimientos-culto/${k}.webp`, ancho, ancla: [0.5, 0.92], proporcion, provisional: false, pedido: `Yacimiento de culto: ${k}.` };
 }
 export const claveTransformado = (culto, tipo) => `transformado/${culto}/${tipo}`;
 // Ruta de la figura de una unidad: las mexicas están en assets/figuras (precargadas); las japonesas, en arte-comic/japon/figuras (solo se piden si juega Japón).

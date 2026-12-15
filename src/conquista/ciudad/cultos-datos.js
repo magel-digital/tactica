@@ -1,3 +1,4 @@
+import { COMO_SE_CONSIGUE, FUENTES_DE_CULTO } from './yacimientos-culto.js';
 import { aplicarJapon } from './cultos-japon.js';
 // Los cultos (doc. `docs/DISENO-CULTOS.md`): cada civilización tiene tres, Saber, Misterio y Pacto. El culto SUSTITUYE a los dioses y bendiciones de antes.
 // Para quién: quien ajuste el equilibrio o añada un culto. Módulo: Conquista · ciudad (datos puros, sin imports: `datos.js` los vuelca en EDIFICIOS, UNIDADES y ENTRENAMIENTO).
@@ -295,7 +296,7 @@ const TAM_DE_LA_VIA = { saber: 3, misterio: 3, pacto: 2 }; // casillas de lado d
 // Estilo de cada vía (cifras de ejemplo, se afinan al jugar): Saber = pocos, caros y resistentes, que tardan en salir; Misterio = el punto medio; Pacto = muchos, baratos y rápidos, pero frágiles.
 export const ESTILO_DE_LA_VIA = { saber: { coste: 1.2, pv: 1.1, turnos: 1.15 }, misterio: { coste: 1, pv: 1, turnos: 1 }, pacto: { coste: 0.8, pv: 0.9, turnos: 0.85 } };
 const RITUALES = { ...RITUALES_MEXICA }; // ritual propio de cada culto (coste, oficiantes, duración, conversión); el que no tiene usa el de la vía
-for (const [id, c] of Object.entries(CULTOS)) { for (const s of c.soldados) { const h = HABILIDADES_MEXICA[`${id}:${s.clave}`]; if (h) s.habilidad = h; } c.estilo = ESTILO_DE_LA_VIA[c.via]; c.recurso = RECURSO_DEL_CULTO[id]; c.ritual = RITUALES[id] ?? c.ritual ?? null; c.conversion = RITUALES[id]?.conversion ?? c.conversion ?? CONVERSION_DE_LA_VIA[c.via]; c.tamGigante = TAM_DE_LA_VIA[c.via]; }
+for (const [id, c] of Object.entries(CULTOS)) { for (const s of c.soldados) { const h = HABILIDADES_MEXICA[`${id}:${s.clave}`]; if (h) s.habilidad = h; } c.estilo = ESTILO_DE_LA_VIA[c.via]; c.recurso = RECURSO_DEL_CULTO[id]; c.comoSeConsigue = COMO_SE_CONSIGUE[id]; c.yacimientos = FUENTES_DE_CULTO[id]; c.ritual = RITUALES[id] ?? c.ritual ?? null; c.conversion = RITUALES[id]?.conversion ?? c.conversion ?? CONVERSION_DE_LA_VIA[c.via]; c.tamGigante = TAM_DE_LA_VIA[c.via]; }
 for (const [id, c] of Object.entries(CULTOS)) c.transforma = TRANSFORMA[id]; // lo que pasa a ser cada soldado y el obrero al acabar el ritual (ver transformacion.js)
 aplicarJapon(CULTOS, COSTES_CULTO); // lo propio de Japón: ritual, conversión y uso del recurso (cultos-japon.js); va después del bucle de arriba para que mande su conversión
 vestirRoma(CULTOS, COSTES_CULTO); // lo propio de Roma (ritual, conversión y gasto del recurso del culto): cultos-roma.js

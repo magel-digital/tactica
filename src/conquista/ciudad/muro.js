@@ -8,6 +8,7 @@
 
 import { MURO, EDIFICIOS, MURO_MEJORA } from './datos.js';
 import { motivoNoSolar } from './acciones.js';
+import { esPacto, enZonaDelPacto } from './pacto.js';
 import {
   enMapa, esAldeano, unidadesDe, nuevoEdificio, recursosDe, puedePagar, costeDeEdificio, vecinos4, pasoHaciaMetas, distancia, edadDe, nivelDe, edificioPorId, edificiosDe,
 } from './estado.js';
@@ -86,13 +87,16 @@ export function aplicarMuro(estado, orden, elegido, falla) {
   if (plan.error) falla(plan.error);
   if (!plan.casillas.length) falla(plan.saltadas[0]?.motivo ?? 'No se puede levantar ningún tramo ahí.');
   if (!plan.caben) falla(faltaTexto(estado, bando, plan.costeTramo) ?? 'No hay recursos para ningún tramo.');
-  const obreros = obrerosParaMuro(estado, bando, plan.pagables[0], elegido).slice(0, plan.casillas.length); // nunca más obreros que tramos
+  const delPacto = !!elegido?.pacto && esPacto(estado, bando); // fase 3 (pactos): un muro de obreros del pacto es del pacto; los demás no pueden levantarlo en su zona
+  if (!delPacto && plan.casillas.some(([f, c]) => enZonaDelPacto(estado, bando, f, c))) falla('Ese suelo es del pacto: ahí no crecen tus edificios de siempre. Traza el muro fuera de la zona o usa un obrero del pacto.');
+  const obreros = obrerosParaMuro(estado, bando, plan.pagables[0], elegido).filter((x) => !esPacto(estado, bando) || !!x.pacto === delPacto).slice(0, plan.casillas.length); // nunca más obreros que tramos
   if (!obreros.length) falla('No hay ningún obrero libre que pueda llegar hasta el muro.');
   for (const [r, n] of Object.entries(plan.coste)) recursosDe(estado, bando)[r] -= n;
   // Muro de una vez: TODOS los tramos trazados quedan encargados. Los que no se pueden pagar ahora quedan marcados `sinPagar`: el obrero los cobra al llegar y,
   // si aún no hay recursos, espera con un aviso y sigue solo en cuanto los haya (ver paso 1 de iniciarTurno).
   const obras = plan.casillas.map(([f, c], k) => nuevoEdificio(estado, TIPO, bando, [f, c], { terminado: false }));
   obras.forEach((e, k) => { if (k >= plan.caben) e.sinPagar = true; });
+  if (delPacto) for (const e of obras) e.pacto = true;
   obreros.forEach((u, i) => { // los tramos se reparten por turnos entre los obreros: el primero para el primer obrero, el segundo para el segundo…
     const suyos = obras.filter((_, k) => k % obreros.length === i);
     if (!u.volverA && (recursoQueRecoge(estado, u) || u.tarea)) u.volverA = [u.fila, u.columna];

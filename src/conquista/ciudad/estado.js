@@ -10,7 +10,7 @@
 
 import { MOVIMIENTO } from '../../reglas/datos.js';
 import {
-  FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, DEFENSA_PRINCIPAL, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
+  FILAS, COLUMNAS, BANDOS, VISION, SIGILO, RECURSOS_INICIALES, POBLACION, UNIDADES, EDIFICIOS, INICIO, BONO_ATALAYA, DEFENSA_PRINCIPAL, BOSQUE, MILPA, CORRAL, EDADES, MEJORAS, SITIOS, TIEMPO_REAL, ENTREGA, ENTREGA_FAVOR, ATALAYA_DISPARO, ATALAYA_POR_EDAD,
   CULTOS, AURA_HEROE, AVANCES_EDAD, BENDICIONES, BENDICION, MERCADO, CALZADAS, MARAVILLA, TORRE_SOBRE_MURO, ENTREGA_SOLO_FUENTE, CORRAL_TRABAJO, CIVILIZACIONES, IA, fijarMapa, alCambiarMapa, SEGUNDA_BASE,
 } from './datos.js';
 import { vestir } from './traje.js';
@@ -304,7 +304,7 @@ export const tasaMercado = (estado, bando) => MERCADO.tasa + bonoDe(estado, band
 export const recibeDelMercado = (estado, bando) => Math.floor(MERCADO.lote * tasaMercado(estado, bando) + 1e-9);
 // ¿Acepta este tipo de edificio ese recurso como entrega? (solo tiempo real; ver ENTREGA en datos.js)
 // `fuente`: de dónde viene lo entregado ('milpa', 'corral', 'venado'…); la casa de molienda solo acepta la de los campos.
-export const aceptaEntrega = (tipo, recurso, fuente = null) => !!ENTREGA[tipo]?.includes(recurso) && (!ENTREGA_SOLO_FUENTE[tipo] || ENTREGA_SOLO_FUENTE[tipo] === fuente);
+export const aceptaEntrega = (tipo, recurso, fuente = null) => (recurso === 'favor' ? ENTREGA_FAVOR.includes(tipo) : !!ENTREGA[tipo]?.includes(recurso)) && (!ENTREGA_SOLO_FUENTE[tipo] || ENTREGA_SOLO_FUENTE[tipo] === fuente);
 // Fase 16 (tiempo real): ¿qué obrero trabaja este campo o corral? Uno asignado (`campo`), esté trabajando o de viaje con la carga. null si ninguno.
 export const obreroDeCampo = (estado, e) => estado.unidades.find((u) => u.campo === e.id && u.bando === e.bando) ?? null; // también mientras va a entregar lo cosechado
 // Tope de comida que guarda un corral terminado (tiempo real).
